@@ -59,14 +59,19 @@ jobs:
           const fs = require("node:fs");
           const { execFileSync } = require("node:child_process");
           const pkg = JSON.parse(fs.readFileSync("package.json", "utf8"));
+          const view = (spec) => execFileSync("npm", ["view", spec, "version", "--json"], { encoding: "utf8" });
+          const latestOf = (spec) => {
+            const parsed = JSON.parse(view(spec));
+            return Array.isArray(parsed) ? parsed[parsed.length - 1] : parsed;
+          };
+          // typescript-eslint peer requirement observed in run 48549708656: typescript >=4.8.4 <6.1.0
+          const constrained = { typescript: "typescript@>=4.8.4 <6.1.0" };
           for (const section of ["dependencies", "devDependencies"]) {
             for (const name of Object.keys(pkg[section] ?? {})) {
-              const spec = pkg[section][name];
-              if (spec === "latest") {
-                const version = execFileSync("npm", ["view", name, "version"], { encoding: "utf8" }).trim();
-                pkg[section][name] = version;
-                console.log(`${section}: ${name} -> ${version}`);
-              }
+              if (pkg[section][name] !== "latest") continue;
+              const version = latestOf(constrained[name] ?? name);
+              pkg[section][name] = version;
+              console.log(`${section}: ${name} -> ${version}`);
             }
           }
           fs.writeFileSync("package.json", JSON.stringify(pkg, null, 2) + "\n");
