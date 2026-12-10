@@ -1,9 +1,8 @@
 """Matter-authorized document metadata and immutable version endpoints."""
 
 import json
-from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
 
@@ -12,7 +11,6 @@ from .matters import require_matter_access
 from .models import AuditEvent, Document, DocumentProcessingState, DocumentVersion
 
 router = APIRouter(prefix="/matters/{matter_id}/documents", tags=["documents"])
-CsrfDependency = Annotated[None, Depends(lambda: None)]
 
 
 class VersionCreate(BaseModel):
@@ -124,6 +122,7 @@ def create_document(
         uploaded_by_id=user.id,
     )
     db.add(version)
+    db.flush()
     _audit(
         db,
         user,
@@ -181,6 +180,7 @@ def create_version(
         uploaded_by_id=user.id,
     )
     db.add(version)
+    db.flush()
     _audit(
         db,
         user,
