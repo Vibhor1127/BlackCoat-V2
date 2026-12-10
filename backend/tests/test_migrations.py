@@ -11,7 +11,15 @@ from sqlalchemy import create_engine, inspect
 from sqlalchemy.engine import Connection
 
 ROOT = Path(__file__).resolve().parents[2]
-EXPECTED_TABLES = {"users", "user_sessions", "matters", "matter_memberships"}
+EXPECTED_TABLES = {
+    "users",
+    "user_sessions",
+    "matters",
+    "matter_memberships",
+    "documents",
+    "document_versions",
+    "audit_events",
+}
 
 
 def alembic_config(connection: Connection) -> Config:
