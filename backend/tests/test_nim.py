@@ -1,6 +1,5 @@
 import httpx
 import pytest
-
 from blackcoat.config import Settings
 from blackcoat.nim import NvidiaNimProvider, ProviderContractError, ProviderDisabledError
 from pydantic import SecretStr
