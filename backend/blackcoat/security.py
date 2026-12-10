@@ -1,4 +1,4 @@
-"""Password and opaque-session primitives with no secret persistence."""
+"""Password, opaque-session and CSRF primitives with no secret persistence."""
 
 import base64
 import hashlib
@@ -16,6 +16,7 @@ SCRYPT_R = 8
 SCRYPT_P = 1
 SALT_BYTES = 16
 SESSION_TOKEN_BYTES = 32
+CSRF_TOKEN_BYTES = 32
 
 
 def hash_password(password: str) -> str:
@@ -49,26 +50,57 @@ def token_digest(token: str) -> str:
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def create_session(db: Session, user: User, ttl_minutes: int) -> tuple[UserSession, str]:
+def create_session(
+    db: Session,
+    user: User,
+    ttl_minutes: int,
+    idle_minutes: int,
+) -> tuple[UserSession, str, str]:
     token = secrets.token_urlsafe(SESSION_TOKEN_BYTES)
+    csrf_token = secrets.token_urlsafe(CSRF_TOKEN_BYTES)
+    now = datetime.now(UTC)
     record = UserSession(
         user_id=user.id,
         token_hash=token_digest(token),
-        expires_at=datetime.now(UTC) + timedelta(minutes=ttl_minutes),
+        csrf_token_hash=token_digest(csrf_token),
+        expires_at=now + timedelta(minutes=ttl_minutes),
+        idle_expires_at=now + timedelta(minutes=idle_minutes),
     )
     db.add(record)
     db.commit()
     db.refresh(record)
-    return record, token
+    return record, token, csrf_token
 
 
-def find_valid_session(db: Session, token: str) -> UserSession | None:
+def find_valid_session(
+    db: Session,
+    token: str,
+    idle_minutes: int | None = None,
+) -> UserSession | None:
     record = db.scalar(select(UserSession).where(UserSession.token_hash == token_digest(token)))
     if record is None or record.revoked_at is not None:
         return None
-    expires_at = record.expires_at
-    if expires_at.tzinfo is None:
-        expires_at = expires_at.replace(tzinfo=UTC)
-    if expires_at <= datetime.now(UTC):
+    now = datetime.now(UTC)
+    expires_at = _as_utc(record.expires_at)
+    idle_expires_at = _as_utc(record.idle_expires_at)
+    if expires_at <= now or idle_expires_at <= now:
         return None
+    if idle_minutes is not None:
+        extended = now + timedelta(minutes=idle_minutes)
+        record.idle_expires_at = min(expires_at, extended)
+        db.commit()
     return record
+
+
+def verify_csrf(record: UserSession, cookie_token: str | None, header_token: str | None) -> bool:
+    if not cookie_token or not header_token:
+        return False
+    if not hmac.compare_digest(cookie_token, header_token):
+        return False
+    return hmac.compare_digest(record.csrf_token_hash, token_digest(header_token))
+
+
+def _as_utc(value: datetime) -> datetime:
+    if value.tzinfo is None:
+        return value.replace(tzinfo=UTC)
+    return value.astimezone(UTC)

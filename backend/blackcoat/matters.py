@@ -30,9 +30,17 @@ def require_matter_access(db: DbDependency, user: CurrentUser, matter_id: str) -
             )
         )
         if membership is None:
-            # Do not reveal whether an unrelated confidential matter exists.
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Matter not found")
     return matter
+
+
+@router.get("", response_model=list[MatterView])
+def list_matters(db: DbDependency, user: CurrentUser) -> list[MatterView]:
+    query = select(Matter).where(Matter.active.is_(True)).order_by(Matter.reference)
+    if user.role != UserRole.ADMIN:
+        query = query.join(MatterMembership).where(MatterMembership.user_id == user.id)
+    matters = db.scalars(query).all()
+    return [MatterView.model_validate(matter, from_attributes=True) for matter in matters]
 
 
 @router.get("/{matter_id}", response_model=MatterView)

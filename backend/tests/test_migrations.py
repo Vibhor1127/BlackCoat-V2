@@ -24,17 +24,16 @@ def alembic_config(connection: Connection) -> Config:
 def test_upgrade_matches_models_and_downgrade_is_clean(tmp_path: Path) -> None:
     engine = create_engine(f"sqlite:///{tmp_path / 'migration-check.db'}")
     with engine.begin() as connection:
-        command.upgrade(alembic_config(connection), "head")
+        cfg = alembic_config(connection)
+        command.upgrade(cfg, "head")
 
         tables = set(inspect(connection).get_table_names())
         assert EXPECTED_TABLES <= tables
 
-        # Type comparison is disabled here because SQLite reflects timezone-aware
-        # DateTime columns as plain DATETIME. Type drift is a PostgreSQL CI concern.
         context = MigrationContext.configure(connection, opts={"compare_type": False})
         assert compare_metadata(context, Base.metadata) == []
 
-        command.downgrade(alembic_config(connection), "base")
+        command.downgrade(cfg, "base")
         remaining = set(inspect(connection).get_table_names())
         assert remaining <= {"alembic_version"}
     engine.dispose()

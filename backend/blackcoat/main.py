@@ -13,7 +13,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
-        version="0.2.0",
+        version="0.3.0",
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url=None,
     )
@@ -22,7 +22,7 @@ def create_app() -> FastAPI:
         allow_origins=settings.allowed_origins,
         allow_credentials=True,
         allow_methods=["GET", "POST"],
-        allow_headers=["Content-Type", "X-BlackCoat-Dev-Access"],
+        allow_headers=["Content-Type", "X-BlackCoat-Dev-Access", "X-CSRF-Token"],
     )
     app.include_router(research_router, prefix=settings.api_prefix)
     app.include_router(auth_router, prefix=settings.api_prefix)
