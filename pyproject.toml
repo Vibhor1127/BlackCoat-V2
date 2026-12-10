@@ -4,18 +4,20 @@ build-backend = "hatchling.build"
 
 [project]
 name = "blackcoat-v2"
-version = "0.1.0"
+version = "0.2.0"
 description = "Evidence-grounded Indian legal intelligence platform"
 requires-python = ">=3.12"
 dependencies = [
+  "alembic>=1.14,<2",
   "fastapi>=0.115,<1",
+  "httpx>=0.28,<1",
   "pydantic-settings>=2.7,<3",
+  "sqlalchemy>=2.0,<3",
   "uvicorn[standard]>=0.34,<1",
 ]
 
 [project.optional-dependencies]
 dev = [
-  "httpx>=0.28,<1",
   "pytest>=8.3,<9",
   "pytest-cov>=6,<7",
   "ruff>=0.9,<1",

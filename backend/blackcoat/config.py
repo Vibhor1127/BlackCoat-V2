@@ -21,13 +21,22 @@ class Settings(BaseSettings):
     app_name: str = "BlackCoat V2"
     api_prefix: str = "/api/v1"
     allowed_origins: list[str] = ["http://localhost:5173"]
+    database_url: str = "sqlite:///./blackcoat-dev.db"
+    session_ttl_minutes: int = 480
     nim_api_key: SecretStr | None = None
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
     nim_model: str | None = None
+    nim_timeout_seconds: float = 30.0
 
     @property
     def ai_enabled(self) -> bool:
         return self.nim_api_key is not None and self.nim_model is not None
+
+    @property
+    def session_cookie_name(self) -> str:
+        if self.environment == "production":
+            return "__Host-blackcoat_session"
+        return "blackcoat_session"
 
 
 @lru_cache

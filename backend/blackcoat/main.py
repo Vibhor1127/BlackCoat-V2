@@ -3,15 +3,17 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from .api import router
+from .api import router as research_router
+from .auth import router as auth_router
 from .config import get_settings
+from .matters import router as matters_router
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
-        version="0.1.0",
+        version="0.2.0",
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url=None,
     )
@@ -22,7 +24,9 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST"],
         allow_headers=["Content-Type", "X-BlackCoat-Dev-Access"],
     )
-    app.include_router(router, prefix=settings.api_prefix)
+    app.include_router(research_router, prefix=settings.api_prefix)
+    app.include_router(auth_router, prefix=settings.api_prefix)
+    app.include_router(matters_router, prefix=settings.api_prefix)
     return app
 
 
