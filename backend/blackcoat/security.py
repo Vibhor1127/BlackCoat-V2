@@ -22,9 +22,7 @@ def hash_password(password: str) -> str:
     if len(password) < 12:
         raise ValueError("password must contain at least 12 characters")
     salt = secrets.token_bytes(SALT_BYTES)
-    digest = hashlib.scrypt(
-        password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P
-    )
+    digest = hashlib.scrypt(password.encode(), salt=salt, n=SCRYPT_N, r=SCRYPT_R, p=SCRYPT_P)
     return "scrypt${}${}${}${}${}".format(
         SCRYPT_N,
         SCRYPT_R,
@@ -69,9 +67,7 @@ def create_session(db: Session, user: User, ttl_minutes: int) -> tuple[UserSessi
 
 
 def find_valid_session(db: Session, token: str) -> UserSession | None:
-    record = db.scalar(
-        select(UserSession).where(UserSession.token_hash == token_digest(token))
-    )
+    record = db.scalar(select(UserSession).where(UserSession.token_hash == token_digest(token)))
     if record is None or record.revoked_at is not None:
         return None
     expires_at = record.expires_at

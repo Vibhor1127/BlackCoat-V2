@@ -3,7 +3,7 @@
 from datetime import datetime, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -16,7 +16,6 @@ from .security import create_session, find_valid_session, verify_password
 router = APIRouter(prefix="/auth", tags=["authentication"])
 DbDependency = Annotated[Session, Depends(get_db)]
 SettingsDependency = Annotated[Settings, Depends(get_settings)]
-SessionCookie = Annotated[str | None, Cookie(alias="blackcoat_session")]
 
 
 class LoginRequest(BaseModel):
@@ -31,16 +30,13 @@ class UserView(BaseModel):
     role: str
 
 
-def get_current_user(
-    db: DbDependency,
-    settings: SettingsDependency,
-    blackcoat_session: SessionCookie = None,
-) -> User:
-    token = blackcoat_session
-    if settings.environment == "production":
-        # FastAPI cannot dynamically alias Cookie(), so production reads the raw
-        # __Host cookie through a dedicated header middleware in a later hardening batch.
-        token = blackcoat_session
+def read_session_token(request: Request, settings: Settings) -> str | None:
+    """Return the opaque session token from the environment-specific cookie name."""
+    return request.cookies.get(settings.session_cookie_name)
+
+
+def get_current_user(request: Request, db: DbDependency, settings: SettingsDependency) -> User:
+    token = read_session_token(request, settings)
     record = find_valid_session(db, token) if token else None
     if record is None:
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Authentication required")
@@ -54,7 +50,9 @@ CurrentUser = Annotated[User, Depends(get_current_user)]
 
 
 @router.post("/login", response_model=UserView)
-def login(payload: LoginRequest, response: Response, db: DbDependency, settings: SettingsDependency):
+def login(
+    payload: LoginRequest, response: Response, db: DbDependency, settings: SettingsDependency
+):
     email = payload.email.strip().casefold()
     user = db.scalar(select(User).where(func.lower(User.email) == email))
     if user is None or not user.active or not verify_password(payload.password, user.password_hash):
@@ -74,13 +72,14 @@ def login(payload: LoginRequest, response: Response, db: DbDependency, settings:
 
 @router.post("/logout", status_code=status.HTTP_204_NO_CONTENT)
 def logout(
+    request: Request,
     response: Response,
     db: DbDependency,
     settings: SettingsDependency,
-    blackcoat_session: SessionCookie = None,
 ) -> None:
-    if blackcoat_session:
-        record = find_valid_session(db, blackcoat_session)
+    token = read_session_token(request, settings)
+    if token:
+        record = find_valid_session(db, token)
         if record:
             record.revoked_at = datetime.now(timezone.utc)
             db.commit()

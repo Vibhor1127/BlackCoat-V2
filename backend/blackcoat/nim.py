@@ -33,7 +33,9 @@ class NvidiaNimProvider:
 
     def generate(self, prompt: str) -> Generation:
         if not self.enabled:
-            raise ProviderDisabledError("NVIDIA NIM is disabled until model and credentials are set")
+            raise ProviderDisabledError(
+                "NVIDIA NIM is disabled until model and credentials are set"
+            )
         if not prompt.strip():
             raise ValueError("prompt must not be empty")
         key = self._settings.nim_api_key
