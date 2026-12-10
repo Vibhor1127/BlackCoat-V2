@@ -6,7 +6,7 @@ from blackcoat.config import Settings, get_settings
 from blackcoat.database import get_db
 from blackcoat.main import app
 from blackcoat.models import Base, Matter, MatterMembership, User, UserSession
-from blackcoat.security import hash_password
+from blackcoat.security import hash_password, token_digest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session, sessionmaker
@@ -26,6 +26,7 @@ TEST_SETTINGS = Settings(
     login_failure_limit=3,
     login_lock_minutes=15,
 )
+IDLE_TOKEN = "idle-session-test-token"
 
 
 def override_db() -> Generator[Session, None, None]:
@@ -131,14 +132,14 @@ def test_expired_or_idle_session_is_rejected() -> None:
         db.add(
             UserSession(
                 user_id=staff.id,
-                token_hash="c86f47e6f133b502c5718e459506818d46db73dd2e119a0a487137200c807ce2",
-                csrf_token_hash="unused",
+                token_hash=token_digest(IDLE_TOKEN),
+                csrf_token_hash=token_digest("unused-csrf-token"),
                 expires_at=datetime.now(UTC) + timedelta(hours=1),
                 idle_expires_at=datetime.now(UTC) - timedelta(seconds=1),
             )
         )
         db.commit()
-    client.cookies.set(TEST_SETTINGS.session_cookie_name, "expired-test-token")
+    client.cookies.set(TEST_SETTINGS.session_cookie_name, IDLE_TOKEN)
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
