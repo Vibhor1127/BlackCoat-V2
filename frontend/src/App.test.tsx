@@ -43,7 +43,7 @@ describe('authenticated workspace', () => {
     render(<App />)
     fireEvent.click(await screen.findByText('GST-TEST-1'))
     fireEvent.change(screen.getByLabelText('Research question'), { target: { value: 'Identify missing evidence' } })
-    fireEvent.click(screen.getByRole('button', { name: /^research/i }))
+    fireEvent.click(screen.getByRole('button', { name: /^research$/i }))
     await waitFor(() => expect(screen.getByText('Evidence analysis')).toBeInTheDocument())
     expect(screen.getByText('Unverified · synthetic')).toBeInTheDocument()
   })
