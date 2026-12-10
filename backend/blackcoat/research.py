@@ -27,7 +27,10 @@ _SYNTHETIC_SOURCE = SourcePassage(
     authority="Synthetic demonstration source",
     title="Illustrative GST Notice Procedure",
     citation="Demo § 1",
-    passage="A response should identify each allegation, the evidence relied upon, and any missing material before a professional determines the legal position.",
+    passage=(
+        "A response should identify each allegation, the evidence relied upon, "
+        "and any missing material before a professional determines the legal position."
+    ),
     source_url="urn:blackcoat:synthetic:gst-001",
     verified=False,
 )
@@ -39,7 +42,11 @@ def research(query: str) -> ResearchResult:
         raise ValueError("query must contain at least 8 characters")
     return ResearchResult(
         query=cleaned,
-        answer="This development result organises the question into allegations, evidence and missing information. It is not verified legal research and must not be used for filing.",
+        answer=(
+            "This development result organises the question into allegations, evidence "
+            "and missing information. It is not verified legal research and must not be "
+            "used for filing."
+        ),
         limitations=(
             "The current source is synthetic and not a legal authority.",
             "No external AI provider or confidential client data is used.",

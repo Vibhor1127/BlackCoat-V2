@@ -3,26 +3,77 @@ name: Application CI
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
 
 concurrency:
-  group: application-ci-${{ github.ref }}
+  group: application-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   backend:
+    name: Backend validation
     runs-on: ubuntu-24.04
-    timeout-minutes: 8
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out requested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+      - name: Set up Python 3.12
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
-      - run: python -m pip install --disable-pip-version-check -e ".[dev]"
-      - run: ruff check backend
-      - run: pytest --cov=blackcoat --cov-report=term-missing --cov-fail-under=85
+          cache: pip
+          cache-dependency-path: requirements-dev.lock
+      - name: Display Python runtime
+        run: python --version
+      - name: Install locked backend dependencies
+        run: python -m pip install --disable-pip-version-check --require-hashes -r requirements-dev.lock
+      - name: Install BlackCoat backend package
+        run: python -m pip install --disable-pip-version-check --no-deps -e .
+      - name: Check backend formatting
+        run: python -m ruff format --check backend
+      - name: Lint backend
+        run: python -m ruff check backend
+      - name: Run backend tests
+        run: python -m pytest --cov=blackcoat --cov-report=term-missing --cov-fail-under=85
+
+  frontend:
+    name: Frontend validation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - name: Check out requested revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+          package-manager-cache: true
+      - name: Display Node and npm runtimes
+        run: |
+          node --version
+          npm --version
+      - name: Install locked frontend dependencies
+        run: npm ci
+      - name: Lint frontend
+        run: npm run lint
+      - name: Type-check frontend
+        run: npm run typecheck
+      - name: Run frontend tests in CI mode
+        run: npm run test -- --run
+        env:
+          CI: "true"
+      - name: Build frontend
+        run: npm run build

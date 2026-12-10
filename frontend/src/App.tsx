@@ -1,29 +1,53 @@
-import { useEffect, useState } from 'react'
-import { BookOpen, ChevronRight, CircleUserRound, FileCheck2, History, Menu, Moon, PanelLeftClose, Scale, Search, ShieldCheck, Sparkles, Sun, X } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
+import {
+  BookOpen,
+  ChevronRight,
+  CircleUserRound,
+  FileCheck2,
+  History,
+  Menu,
+  Moon,
+  PanelLeftClose,
+  Scale,
+  Search,
+  ShieldCheck,
+  Sparkles,
+  Sun,
+  X,
+} from 'lucide-react'
+
+import { type ResearchResult, runResearch } from './api'
 
 type Theme = 'light' | 'dark'
 
-const source = {
-  authority: 'Synthetic demonstration source',
-  title: 'Illustrative GST Notice Procedure',
-  citation: 'Demo § 1',
-  passage: 'A response should identify each allegation, the evidence relied upon, and any missing material before a professional determines the legal position.',
-}
-
 export function App() {
-  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('blackcoat-theme') as Theme) || 'dark')
+  const [theme, setTheme] = useState<Theme>(
+    () => (localStorage.getItem('blackcoat-theme') as Theme) || 'dark',
+  )
   const [mobileOpen, setMobileOpen] = useState(false)
   const [query, setQuery] = useState('')
-  const [submitted, setSubmitted] = useState(false)
+  const [result, setResult] = useState<ResearchResult | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(false)
 
   useEffect(() => {
     document.documentElement.dataset.theme = theme
     localStorage.setItem('blackcoat-theme', theme)
   }, [theme])
 
-  function submit(event: React.FormEvent) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (query.trim().length >= 8) setSubmitted(true)
+    if (query.trim().length < 8 || loading) return
+    setLoading(true)
+    setError(null)
+    setResult(null)
+    try {
+      setResult(await runResearch(query.trim()))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Research request failed')
+    } finally {
+      setLoading(false)
+    }
   }
 
   return <div className="app-shell">
@@ -47,10 +71,13 @@ export function App() {
         <div className="intro"><span className="eyebrow"><Sparkles size={14}/>Evidence before legal claims</span><h1>Research with the record<br/><em>in plain sight.</em></h1><p>Ask a legal research question. BlackCoat organises candidate evidence and makes every limitation visible for professional review.</p></div>
         <form className="query-box" onSubmit={submit}>
           <label htmlFor="question">Research question</label>
-          <textarea id="question" value={query} onChange={e => setQuery(e.target.value)} placeholder="e.g. Identify the allegations, available evidence and missing information in this GST notice…" maxLength={2000}/>
-          <div className="query-actions"><span>{query.length} / 2,000 · Synthetic sources only</span><button disabled={query.trim().length < 8}>Research <Search size={17}/></button></div>
+          <textarea id="question" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="e.g. Identify the allegations, available evidence and missing information in this GST notice…" maxLength={2000}/>
+          <div className="query-actions"><span>{query.length} / 2,000 · Synthetic sources only</span><button disabled={query.trim().length < 8 || loading}>{loading ? 'Researching…' : 'Research'} <Search size={17}/></button></div>
         </form>
-        {!submitted ? <div className="principles"><article><ShieldCheck/><h2>Guarded by design</h2><p>External actions and professional approvals remain human-only.</p></article><article><BookOpen/><h2>Passage-level evidence</h2><p>Answers show the text relied upon, not merely a document title.</p></article><article><FileCheck2/><h2>Honest limitations</h2><p>Synthetic and unverified material is labelled before you read it.</p></article></div> : <section className="result" aria-live="polite"><div className="result-head"><span>Development result</span><b>Professional review required</b></div><h2>Evidence analysis</h2><p>This development result organises the question into allegations, evidence and missing information. It is not verified legal research and must not be used for filing.</p><div className="source-card"><div><span className="unverified">Unverified · synthetic</span><strong>{source.title}</strong><small>{source.authority} · {source.citation}</small></div><blockquote>“{source.passage}”</blockquote></div><div className="limits"><strong>Known limitations</strong><ul><li>The current source is synthetic and not a legal authority.</li><li>No external AI provider or confidential client data is used.</li><li>Professional verification is mandatory.</li></ul></div></section>}
+        {error && <div className="error-state" role="alert"><strong>Research unavailable</strong><p>{error}</p></div>}
+        {!result && !error && !loading && <div className="principles"><article><ShieldCheck/><h2>Guarded by design</h2><p>External actions and professional approvals remain human-only.</p></article><article><BookOpen/><h2>Passage-level evidence</h2><p>Answers show the text relied upon, not merely a document title.</p></article><article><FileCheck2/><h2>Honest limitations</h2><p>Synthetic and unverified material is labelled before you read it.</p></article></div>}
+        {loading && <div className="loading-state" role="status">Reviewing the development evidence set…</div>}
+        {result && <section className="result" aria-live="polite"><div className="result-head"><span>Development result</span><b>Professional review required</b></div><h2>Evidence analysis</h2><p>{result.answer}</p>{result.sources.length === 0 ? <div className="empty-state">No supporting passages were returned.</div> : result.sources.map((source) => <div className="source-card" key={source.source_id}><div><span className="unverified">{source.verified ? 'Verified source' : 'Unverified · synthetic'}</span><strong>{source.title}</strong><small>{source.authority} · {source.citation}</small></div><blockquote>“{source.passage}”</blockquote></div>)}<div className="limits"><strong>Known limitations</strong><ul>{result.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul></div></section>}
       </section>
     </main>
   </div>
