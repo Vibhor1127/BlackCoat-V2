@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { App } from './App'
@@ -42,8 +42,11 @@ describe('authenticated workspace', () => {
       .mockResolvedValueOnce(await json(result))
     render(<App />)
     fireEvent.click(await screen.findByText('GST-TEST-1'))
-    fireEvent.change(screen.getByLabelText('Research question'), { target: { value: 'Identify missing evidence' } })
-    fireEvent.click(screen.getByRole('button', { name: /^research$/i }))
+    const question = screen.getByLabelText('Research question')
+    fireEvent.change(question, { target: { value: 'Identify missing evidence' } })
+    const researchForm = question.closest('form')
+    expect(researchForm).not.toBeNull()
+    fireEvent.click(within(researchForm as HTMLFormElement).getByRole('button', { name: /^research$/i }))
     await waitFor(() => expect(screen.getByText('Evidence analysis')).toBeInTheDocument())
     expect(screen.getByText('Unverified · synthetic')).toBeInTheDocument()
   })
