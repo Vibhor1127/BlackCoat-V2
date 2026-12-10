@@ -4,8 +4,8 @@ Revision ID: 20261210_0001
 Revises: None
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 
 revision = "20261210_0001"
 down_revision = None
@@ -23,9 +23,9 @@ def upgrade() -> None:
         sa.Column("role", sa.String(20), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.UniqueConstraint("email"),
     )
     op.create_index("ix_users_email", "users", ["email"], unique=True)
+
     op.create_table(
         "matters",
         sa.Column("id", sa.String(36), primary_key=True),
@@ -34,22 +34,22 @@ def upgrade() -> None:
         sa.Column("jurisdiction", sa.String(120), nullable=False),
         sa.Column("active", sa.Boolean(), nullable=False),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
-        sa.UniqueConstraint("reference"),
     )
     op.create_index("ix_matters_reference", "matters", ["reference"], unique=True)
+
     op.create_table(
         "user_sessions",
         sa.Column("id", sa.String(36), primary_key=True),
         sa.Column("user_id", sa.String(36), nullable=False),
         sa.Column("token_hash", sa.String(64), nullable=False),
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=False),
-        sa.Column("revoked_at", sa.DateTime(timezone=True)),
+        sa.Column("revoked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
         sa.ForeignKeyConstraint(["user_id"], ["users.id"], ondelete="CASCADE"),
-        sa.UniqueConstraint("token_hash"),
     )
     op.create_index("ix_user_sessions_user_id", "user_sessions", ["user_id"])
     op.create_index("ix_user_sessions_token_hash", "user_sessions", ["token_hash"], unique=True)
+
     op.create_table(
         "matter_memberships",
         sa.Column("id", sa.String(36), primary_key=True),
