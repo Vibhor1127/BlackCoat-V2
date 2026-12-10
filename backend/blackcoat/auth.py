@@ -1,6 +1,6 @@
 """Secure cookie authentication and current-user dependencies."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
@@ -81,7 +81,7 @@ def logout(
     if token:
         record = find_valid_session(db, token)
         if record:
-            record.revoked_at = datetime.now(timezone.utc)
+            record.revoked_at = datetime.now(UTC)
             db.commit()
     response.delete_cookie(settings.session_cookie_name, path="/")
 

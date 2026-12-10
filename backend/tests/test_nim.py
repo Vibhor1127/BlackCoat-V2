@@ -1,9 +1,9 @@
 import httpx
 import pytest
-from pydantic import SecretStr
 
 from blackcoat.config import Settings
 from blackcoat.nim import NvidiaNimProvider, ProviderContractError, ProviderDisabledError
+from pydantic import SecretStr
 
 
 def test_provider_is_disabled_without_credentials() -> None:

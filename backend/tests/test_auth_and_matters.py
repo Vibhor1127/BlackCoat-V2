@@ -1,14 +1,13 @@
 from collections.abc import Generator
 
-from fastapi.testclient import TestClient
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session, sessionmaker
-from sqlalchemy.pool import StaticPool
-
 from blackcoat.database import get_db
 from blackcoat.main import app
 from blackcoat.models import Base, Matter, MatterMembership, User
 from blackcoat.security import hash_password
+from fastapi.testclient import TestClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 engine = create_engine(
     "sqlite://",

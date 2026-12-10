@@ -1,8 +1,7 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-
 from blackcoat.models import Base, User
 from blackcoat.security import create_session, find_valid_session, hash_password, verify_password
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
 
 
 def test_password_hash_round_trip_and_wrong_password() -> None:

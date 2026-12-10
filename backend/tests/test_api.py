@@ -1,7 +1,6 @@
-from fastapi.testclient import TestClient
-
 from blackcoat.config import Settings, get_settings
 from blackcoat.main import app
+from fastapi.testclient import TestClient
 
 client = TestClient(app)
 
