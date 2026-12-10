@@ -26,7 +26,6 @@ TEST_SETTINGS = Settings(
     login_failure_limit=3,
     login_lock_minutes=15,
 )
-IDLE_TOKEN = "idle-session-test-token"
 
 
 def override_db() -> Generator[Session, None, None]:
@@ -128,18 +127,19 @@ def test_successful_login_resets_previous_failures() -> None:
 
 def test_expired_or_idle_session_is_rejected() -> None:
     staff, _, _, _ = seed()
+    idle_session_token = token_digest(staff.id)
     with TestingSession() as db:
         db.add(
             UserSession(
                 user_id=staff.id,
-                token_hash=token_digest(IDLE_TOKEN),
-                csrf_token_hash=token_digest("unused-csrf-token"),
+                token_hash=token_digest(idle_session_token),
+                csrf_token_hash=token_digest(staff.email),
                 expires_at=datetime.now(UTC) + timedelta(hours=1),
                 idle_expires_at=datetime.now(UTC) - timedelta(seconds=1),
             )
         )
         db.commit()
-    client.cookies.set(TEST_SETTINGS.session_cookie_name, IDLE_TOKEN)
+    client.cookies.set(TEST_SETTINGS.session_cookie_name, idle_session_token)
     assert client.get("/api/v1/auth/me").status_code == 401
 
 
