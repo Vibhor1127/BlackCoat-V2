@@ -1,30 +1,17 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import {
-  BookOpen,
-  ChevronRight,
-  CircleUserRound,
-  FileCheck2,
-  History,
-  Menu,
-  Moon,
-  PanelLeftClose,
-  Scale,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Sun,
-  X,
-} from 'lucide-react'
+import { BookOpen, BriefcaseBusiness, CircleUserRound, FileCheck2, LogOut, Moon, Scale, Search, ShieldCheck, Sparkles, Sun } from 'lucide-react'
 
-import { type ResearchResult, runResearch } from './api'
+import { currentUser, listMatters, login, logout, type MatterView, type ResearchResult, type UserView, runResearch } from './api'
 
 type Theme = 'light' | 'dark'
 
 export function App() {
-  const [theme, setTheme] = useState<Theme>(
-    () => (localStorage.getItem('blackcoat-theme') as Theme) || 'dark',
-  )
-  const [mobileOpen, setMobileOpen] = useState(false)
+  const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('blackcoat-theme') as Theme) || 'dark')
+  const [user, setUser] = useState<UserView | null>(null)
+  const [matters, setMatters] = useState<MatterView[]>([])
+  const [matter, setMatter] = useState<MatterView | null>(null)
+  const [checking, setChecking] = useState(true)
+  const [authError, setAuthError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [result, setResult] = useState<ResearchResult | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -35,50 +22,68 @@ export function App() {
     localStorage.setItem('blackcoat-theme', theme)
   }, [theme])
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    currentUser().then(async (authenticated) => {
+      setUser(authenticated)
+      setMatters(await listMatters())
+    }).catch(() => undefined).finally(() => setChecking(false))
+  }, [])
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (query.trim().length < 8 || loading) return
-    setLoading(true)
-    setError(null)
-    setResult(null)
+    setAuthError(null)
+    const data = new FormData(event.currentTarget)
     try {
-      setResult(await runResearch(query.trim()))
+      const authenticated = await login(String(data.get('email')), String(data.get('password')))
+      setUser(authenticated)
+      setMatters(await listMatters())
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Research request failed')
-    } finally {
-      setLoading(false)
+      setAuthError(caught instanceof Error ? caught.message : 'Sign in failed')
     }
   }
 
+  async function signOut() {
+    await logout()
+    setUser(null)
+    setMatters([])
+    setMatter(null)
+    setResult(null)
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (query.trim().length < 8 || loading) return
+    setLoading(true); setError(null); setResult(null)
+    try { setResult(await runResearch(query.trim())) }
+    catch (caught) { setError(caught instanceof Error ? caught.message : 'Research request failed') }
+    finally { setLoading(false) }
+  }
+
+  if (checking) return <div className="splash" role="status">Securing workspace…</div>
+  if (!user) return <LoginScreen onSubmit={signIn} error={authError} theme={theme} setTheme={setTheme} />
+
   return <div className="app-shell">
-    <a className="skip-link" href="#main">Skip to research workspace</a>
-    <aside className={`sidebar ${mobileOpen ? 'sidebar-open' : ''}`} aria-label="Primary navigation">
-      <div className="brand"><div className="brand-mark"><Scale size={20} /></div><div><strong>BlackCoat</strong><span>Legal intelligence</span></div><button className="icon mobile-close" onClick={() => setMobileOpen(false)} aria-label="Close menu"><X /></button></div>
-      <nav>
-        <p className="nav-label">Workspace</p>
-        <a className="nav-item active" href="#research"><Search size={18}/>Research</a>
-        <a className="nav-item" href="#documents"><FileCheck2 size={18}/>Documents<span className="soon">Soon</span></a>
-        <a className="nav-item" href="#history"><History size={18}/>History<span className="soon">Soon</span></a>
-        <p className="nav-label">Knowledge</p>
-        <a className="nav-item" href="#sources"><BookOpen size={18}/>Source registry<span className="soon">Soon</span></a>
-      </nav>
-      <div className="guard-card"><ShieldCheck size={19}/><div><strong>BlackCoat Guard</strong><span>Development-safe mode</span></div><i>Active</i></div>
-      <div className="sidebar-foot"><button className="profile"><CircleUserRound/><span><strong>Development user</strong><small>Synthetic data only</small></span><ChevronRight size={16}/></button></div>
+    <a className="skip-link" href="#main">Skip to workspace</a>
+    <aside className="sidebar" aria-label="Primary navigation">
+      <div className="brand"><div className="brand-mark"><Scale size={20}/></div><div><strong>BlackCoat</strong><span>Legal intelligence</span></div></div>
+      <nav><p className="nav-label">Workspace</p><button className={`nav-item ${!matter ? 'active' : ''}`} onClick={() => setMatter(null)}><BriefcaseBusiness size={18}/>Matters</button><button className={`nav-item ${matter ? 'active' : ''}`} disabled={!matter}><Search size={18}/>Research</button><span className="nav-item muted"><FileCheck2 size={18}/>Documents<i>Soon</i></span><p className="nav-label">Knowledge</p><span className="nav-item muted"><BookOpen size={18}/>Source registry<i>Soon</i></span></nav>
+      <div className="guard-card"><ShieldCheck size={19}/><div><strong>BlackCoat Guard</strong><span>Human authority enforced</span></div><i>Active</i></div>
+      <div className="sidebar-foot"><div className="profile"><CircleUserRound/><span><strong>{user.display_name}</strong><small>{user.role} · {user.email}</small></span></div><button className="signout" onClick={signOut}><LogOut size={15}/>Sign out</button></div>
     </aside>
-    <main id="main">
-      <header><button className="icon menu" onClick={() => setMobileOpen(true)} aria-label="Open menu"><Menu/></button><div className="crumb"><PanelLeftClose size={17}/><span>Research workspace</span></div><div className="header-actions"><span className="environment">Development</span><button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}>{theme === 'dark' ? <Sun/> : <Moon/>}</button></div></header>
-      <section className="workspace" id="research">
-        <div className="intro"><span className="eyebrow"><Sparkles size={14}/>Evidence before legal claims</span><h1>Research with the record<br/><em>in plain sight.</em></h1><p>Ask a legal research question. BlackCoat organises candidate evidence and makes every limitation visible for professional review.</p></div>
-        <form className="query-box" onSubmit={submit}>
-          <label htmlFor="question">Research question</label>
-          <textarea id="question" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="e.g. Identify the allegations, available evidence and missing information in this GST notice…" maxLength={2000}/>
-          <div className="query-actions"><span>{query.length} / 2,000 · Synthetic sources only</span><button disabled={query.trim().length < 8 || loading}>{loading ? 'Researching…' : 'Research'} <Search size={17}/></button></div>
-        </form>
-        {error && <div className="error-state" role="alert"><strong>Research unavailable</strong><p>{error}</p></div>}
-        {!result && !error && !loading && <div className="principles"><article><ShieldCheck/><h2>Guarded by design</h2><p>External actions and professional approvals remain human-only.</p></article><article><BookOpen/><h2>Passage-level evidence</h2><p>Answers show the text relied upon, not merely a document title.</p></article><article><FileCheck2/><h2>Honest limitations</h2><p>Synthetic and unverified material is labelled before you read it.</p></article></div>}
-        {loading && <div className="loading-state" role="status">Reviewing the development evidence set…</div>}
-        {result && <section className="result" aria-live="polite"><div className="result-head"><span>Development result</span><b>Professional review required</b></div><h2>Evidence analysis</h2><p>{result.answer}</p>{result.sources.length === 0 ? <div className="empty-state">No supporting passages were returned.</div> : result.sources.map((source) => <div className="source-card" key={source.source_id}><div><span className="unverified">{source.verified ? 'Verified source' : 'Unverified · synthetic'}</span><strong>{source.title}</strong><small>{source.authority} · {source.citation}</small></div><blockquote>“{source.passage}”</blockquote></div>)}<div className="limits"><strong>Known limitations</strong><ul>{result.limitations.map((limitation) => <li key={limitation}>{limitation}</li>)}</ul></div></section>}
-      </section>
+    <main id="main"><header><div className="crumb"><span>{matter ? `${matter.reference} / Research` : 'Matter dashboard'}</span></div><div className="header-actions"><span className="environment">Development</span><button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">{theme === 'dark' ? <Sun/> : <Moon/>}</button></div></header>
+      {!matter ? <MatterDashboard matters={matters} select={setMatter}/> : <ResearchWorkspace matter={matter} query={query} setQuery={setQuery} submit={submit} loading={loading} error={error} result={result}/>} 
     </main>
   </div>
+}
+
+function LoginScreen({ onSubmit, error, theme, setTheme }: { onSubmit: (event: FormEvent<HTMLFormElement>) => void; error: string | null; theme: Theme; setTheme: (theme: Theme) => void }) {
+  return <main className="login-page"><section className="login-panel"><div className="brand login-brand"><div className="brand-mark"><Scale/></div><div><strong>BlackCoat</strong><span>Professional legal intelligence</span></div></div><span className="eyebrow"><ShieldCheck size={14}/>Private workspace</span><h1>Sign in to your<br/><em>legal workspace.</em></h1><p>Sessions are time-limited. Matter access is checked by the server on every request.</p><form onSubmit={onSubmit} className="login-form"><label>Email<input name="email" type="email" autoComplete="username" required/></label><label>Password<input name="password" type="password" autoComplete="current-password" minLength={12} required/></label>{error && <div role="alert" className="error-state">{error}</div>}<button>Sign in securely</button></form><button className="theme-link" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>Switch to {theme === 'dark' ? 'light' : 'dark'} theme</button></section><aside className="login-art"><Scale/><blockquote>Evidence first.<br/>Authority always human.</blockquote><p>BlackCoat never approves, files or communicates legal work independently.</p></aside></main>
+}
+
+function MatterDashboard({ matters, select }: { matters: MatterView[]; select: (matter: MatterView) => void }) {
+  return <section className="workspace"><div className="intro compact"><span className="eyebrow"><BriefcaseBusiness size={14}/>Authorised matters</span><h1>Your matter<br/><em>workspace.</em></h1><p>Select a matter to begin evidence-grounded research. Staff see only matters assigned to them.</p></div>{matters.length === 0 ? <div className="empty-state">No matters are assigned to this account.</div> : <div className="matter-grid">{matters.map((item) => <button key={item.id} onClick={() => select(item)}><span>{item.jurisdiction}</span><strong>{item.reference}</strong><p>{item.title}</p><small>Open research workspace →</small></button>)}</div>}</section>
+}
+
+function ResearchWorkspace({ matter, query, setQuery, submit, loading, error, result }: { matter: MatterView; query: string; setQuery: (value: string) => void; submit: (event: FormEvent<HTMLFormElement>) => void; loading: boolean; error: string | null; result: ResearchResult | null }) {
+  return <section className="workspace"><div className="matter-context"><span>{matter.jurisdiction}</span><strong>{matter.reference}</strong><p>{matter.title}</p></div><div className="intro compact"><span className="eyebrow"><Sparkles size={14}/>Evidence before legal claims</span><h1>Research with the record<br/><em>in plain sight.</em></h1></div><form className="query-box" onSubmit={submit}><label htmlFor="question">Research question</label><textarea id="question" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Identify the allegations, available evidence and missing information…" maxLength={2000}/><div className="query-actions"><span>{query.length} / 2,000 · Synthetic sources only</span><button disabled={query.trim().length < 8 || loading}>{loading ? 'Researching…' : 'Research'} <Search size={17}/></button></div></form>{error && <div className="error-state" role="alert"><strong>Research unavailable</strong><p>{error}</p></div>}{loading && <div className="loading-state" role="status">Reviewing the development evidence set…</div>}{result && <section className="result" aria-live="polite"><div className="result-head"><span>Development result</span><b>Professional review required</b></div><h2>Evidence analysis</h2><p>{result.answer}</p>{result.sources.map((source) => <div className="source-card" key={source.source_id}><span className="unverified">{source.verified ? 'Verified source' : 'Unverified · synthetic'}</span><strong>{source.title}</strong><small>{source.authority} · {source.citation}</small><blockquote>“{source.passage}”</blockquote></div>)}<div className="limits"><strong>Known limitations</strong><ul>{result.limitations.map((item) => <li key={item}>{item}</li>)}</ul></div></section>}</section>
 }
