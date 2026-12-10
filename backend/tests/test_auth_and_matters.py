@@ -95,9 +95,10 @@ def test_logout_rejects_missing_or_mismatched_csrf() -> None:
     seed()
     assert login("staff@example.test", "staff-test-password").status_code == 200
     assert client.post("/api/v1/auth/logout").status_code == 403
-    assert client.post(
-        "/api/v1/auth/logout", headers={"X-CSRF-Token": "wrong-token"}
-    ).status_code == 403
+    assert (
+        client.post("/api/v1/auth/logout", headers={"X-CSRF-Token": "wrong-token"}).status_code
+        == 403
+    )
     assert client.get("/api/v1/auth/me").status_code == 200
 
 
