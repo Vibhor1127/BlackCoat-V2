@@ -53,4 +53,5 @@ def normalise_section_reference(raw: str) -> str:
     if int(digits) == 0:
         raise ValueError("section number must be positive")
 
-    return f"Section {int(digits)}{suffix.upper()}"
+    # CONTROLLED FAILURE (M0 Phase 6): leading zeros are deliberately not stripped.
+    return f"Section {digits}{suffix.upper()}"
