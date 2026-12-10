@@ -55,5 +55,8 @@ def test_research_is_disabled_in_production() -> None:
             json={"query": "Identify missing evidence"},
         )
     finally:
-        app.dependency_overrides.clear()
+        # Remove only the override this test installed. Other test modules
+        # install their own overrides (for example get_db) at import time and
+        # must not be wiped out by this cleanup.
+        app.dependency_overrides.pop(get_settings, None)
     assert response.status_code == 503
