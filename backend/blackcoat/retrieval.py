@@ -1,16 +1,17 @@
-"""PostgreSQL full-text retrieval over source-verified legal passages.
+"""PostgreSQL full-text retrieval over governed legal passages.
 
-PostgreSQL uses its native English full-text search. SQLite uses a bounded
-case-insensitive fallback for local development and tests. Only hash-verified,
-non-rejected source versions are searched.
+PostgreSQL uses native English full-text search. SQLite has a bounded fallback
+for tests and local development. By default only the version that is current
+now is searched, and historical provisions are never presented as current law.
 """
 
 from dataclasses import dataclass
+from datetime import date, datetime
 
 from sqlalchemy import Select, func, or_, select
 from sqlalchemy.orm import Session
 
-from .citations import VERIFIED_STATES
+from .legal_versions import VERIFIED_STATES, at_date, select_version
 from .models import LegalPassage, LegalSource, LegalSourceVersion
 
 
@@ -19,16 +20,44 @@ class PassageHit:
     passage_id: str
     source_id: str
     source_title: str
+    source_type: str
     citation: str
     anchor: str
+    kind: str
+    section_number: str | None
+    schedule_label: str | None
     page_number: int
     paragraph_number: int
     text: str
-    source_verified: bool
+    version_id: str
+    version_label: str
+    version_sha256: str
+    version_status: str
+    applicability_state: str
+    effective_from: str | None
+    effective_to: str | None
+    published_at: str | None
+    amended_at: str | None
+    retrieved_at: str | None
+    source_authenticated: bool
     professional_review_state: str
+    passage_review_state: str
+    professional_reviewed: bool
+    source_url: str
 
 
-def _base_query(query: str) -> Select[tuple[LegalPassage, LegalSource, LegalSourceVersion]]:
+@dataclass(frozen=True)
+class SearchFilters:
+    source_id: str | None = None
+    version_id: str | None = None
+    as_of: date | None = None
+    include_historical: bool = False
+    review_state: str = "all"
+    limit: int = 10
+    offset: int = 0
+
+
+def _base_query() -> Select[tuple[LegalPassage, LegalSource, LegalSourceVersion]]:
     return (
         select(LegalPassage, LegalSource, LegalSourceVersion)
         .join(LegalSourceVersion, LegalPassage.source_version_id == LegalSourceVersion.id)
@@ -36,16 +65,103 @@ def _base_query(query: str) -> Select[tuple[LegalPassage, LegalSource, LegalSour
         .where(
             LegalSourceVersion.verification_state.in_(VERIFIED_STATES),
             LegalSourceVersion.professional_review_state != "rejected",
-            LegalPassage.source_verified.is_(True),
+            LegalPassage.source_authenticated.is_(True),
         )
     )
 
 
-def search_passages(db: Session, query: str, limit: int) -> list[PassageHit]:
+def _applicability(version: LegalSourceVersion, moment: datetime) -> str:
+    start = version.effective_from
+    end = version.effective_to
+    if start is not None and start.tzinfo is None:
+        start = start.replace(tzinfo=moment.tzinfo)
+    if end is not None and end.tzinfo is None:
+        end = end.replace(tzinfo=moment.tzinfo)
+    if version.version_status == "repealed":
+        return "repealed"
+    if start is not None and start > moment:
+        return "not_yet_effective"
+    if end is not None and end <= moment:
+        return "historical"
+    if version.version_status != "current":
+        return "historical"
+    return "current"
+
+
+def _hit(
+    passage: LegalPassage, source: LegalSource, version: LegalSourceVersion, moment: datetime
+) -> PassageHit:
+    return PassageHit(
+        passage_id=passage.id,
+        source_id=source.id,
+        source_title=source.title,
+        source_type=source.source_type,
+        citation=passage.citation,
+        anchor=passage.anchor,
+        kind=passage.kind,
+        section_number=passage.section_number,
+        schedule_label=passage.schedule_label,
+        page_number=passage.page_number,
+        paragraph_number=passage.paragraph_number,
+        text=passage.text,
+        version_id=version.id,
+        version_label=version.version_label,
+        version_sha256=version.sha256,
+        version_status=version.version_status,
+        applicability_state=_applicability(version, moment),
+        effective_from=version.effective_from.date().isoformat()
+        if version.effective_from
+        else None,
+        effective_to=version.effective_to.date().isoformat() if version.effective_to else None,
+        published_at=version.published_at.date().isoformat() if version.published_at else None,
+        amended_at=version.amended_at.date().isoformat() if version.amended_at else None,
+        retrieved_at=version.retrieved_at.date().isoformat() if version.retrieved_at else None,
+        source_authenticated=passage.source_authenticated,
+        professional_review_state=version.professional_review_state,
+        passage_review_state=passage.review_state,
+        professional_reviewed=version.professional_review_state == "approved"
+        and passage.review_state == "accepted",
+        source_url=source.canonical_url,
+    )
+
+
+def search_passages(
+    db: Session,
+    query: str,
+    limit: int = 10,
+    *,
+    filters: SearchFilters | None = None,
+) -> list[PassageHit]:
+    filters = filters or SearchFilters(limit=limit)
     cleaned = query.strip()
     if not cleaned:
         return []
-    statement = _base_query(cleaned)
+    moment = at_date(filters.as_of)
+    statement = _base_query()
+    if filters.version_id:
+        statement = statement.where(LegalSourceVersion.id == filters.version_id)
+    if filters.source_id:
+        statement = statement.where(LegalSource.id == filters.source_id)
+    if filters.as_of is None and not filters.include_historical:
+        statement = statement.where(LegalSourceVersion.version_status == "current")
+    elif filters.as_of is not None:
+        statement = statement.where(
+            or_(
+                LegalSourceVersion.effective_from.is_(None),
+                LegalSourceVersion.effective_from <= moment,
+            ),
+            or_(
+                LegalSourceVersion.effective_to.is_(None),
+                LegalSourceVersion.effective_to > moment,
+            ),
+        )
+    if filters.review_state == "rejected":
+        statement = statement.where(LegalPassage.review_state == "rejected")
+    else:
+        statement = statement.where(LegalPassage.review_state != "rejected")
+        if filters.review_state in ("pending", "accepted"):
+            statement = statement.where(LegalPassage.review_state == filters.review_state)
+
     if db.get_bind().dialect.name == "postgresql":
         tsquery = func.plainto_tsquery("english", cleaned)
         statement = statement.where(
@@ -56,25 +172,32 @@ def search_passages(db: Session, query: str, limit: int) -> list[PassageHit]:
             LegalPassage.paragraph_number,
         )
     else:
+        escaped = cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
         statement = statement.where(
             or_(
-                LegalPassage.text.ilike(f"%{cleaned}%", escape="\\"),
-                LegalPassage.citation.ilike(f"%{cleaned}%", escape="\\"),
+                LegalPassage.text.ilike(f"%{escaped}%", escape="\\"),
+                LegalPassage.citation.ilike(f"%{escaped}%", escape="\\"),
+                LegalPassage.anchor.ilike(f"%{escaped}%", escape="\\"),
             )
         ).order_by(LegalPassage.page_number, LegalPassage.paragraph_number)
-    rows = db.execute(statement.limit(limit)).all()
-    return [
-        PassageHit(
-            passage_id=passage.id,
-            source_id=source.id,
-            source_title=source.title,
-            citation=passage.citation,
-            anchor=passage.anchor,
-            page_number=passage.page_number,
-            paragraph_number=passage.paragraph_number,
-            text=passage.text,
-            source_verified=passage.source_verified,
-            professional_review_state=version.professional_review_state,
+    rows = db.execute(statement.offset(filters.offset).limit(filters.limit)).all()
+    return [_hit(passage, source, version, moment) for passage, source, version in rows]
+
+
+def section_lookup(
+    db: Session, source_id: str, section: str, *, as_of: date | None = None
+) -> list[PassageHit]:
+    version, _ = select_version(db, source_id, as_of=as_of, include_historical=True)
+    if version is None:
+        return []
+    moment = at_date(as_of)
+    rows = db.execute(
+        _base_query()
+        .where(
+            LegalPassage.source_version_id == version.id,
+            LegalPassage.anchor == f"section:{section.upper()}",
+            LegalPassage.review_state != "rejected",
         )
-        for passage, source, version in rows
-    ]
+        .order_by(LegalPassage.page_number, LegalPassage.paragraph_number)
+    ).all()
+    return [_hit(passage, source, version_row, moment) for passage, source, version_row in rows]

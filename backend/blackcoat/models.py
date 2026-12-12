@@ -279,14 +279,26 @@ class LegalSourceVersion(Base):
     byte_size: Mapped[int] = mapped_column(Integer, default=0)
     source_url: Mapped[str] = mapped_column(String(1000), default="")
     retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    amended_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     acquisition_method: Mapped[str] = mapped_column(String(60), default="official_download")
     verification_state: Mapped[str] = mapped_column(String(40), default="quarantined")
     professional_review_state: Mapped[str] = mapped_column(String(40), default="pending")
+    version_status: Mapped[str] = mapped_column(String(20), default="current")
     supersedes_id: Mapped[str | None] = mapped_column(
         ForeignKey("legal_source_versions.id", ondelete="SET NULL"), nullable=True
     )
+    superseded_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("legal_source_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -303,6 +315,7 @@ class LegalPassage(Base):
         ),
         Index("ix_legal_passages_version_page", "source_version_id", "page_number"),
         Index("ix_legal_passages_anchor", "source_version_id", "anchor"),
+        Index("ix_legal_passages_review_state", "review_state", "professional_reviewed"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -317,6 +330,55 @@ class LegalPassage(Base):
     char_count: Mapped[int] = mapped_column(Integer, default=0)
     text_sha256: Mapped[str] = mapped_column(String(64))
     source_verified: Mapped[bool] = mapped_column(Boolean, default=False)
+    source_authenticated: Mapped[bool] = mapped_column(Boolean, default=False)
+    extraction_state: Mapped[str] = mapped_column(String(30), default="machine_extracted")
+    kind: Mapped[str] = mapped_column(String(30), default="section")
+    section_number: Mapped[str | None] = mapped_column(String(10), nullable=True)
+    subsection_label: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    schedule_label: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    review_state: Mapped[str] = mapped_column(String(20), default="pending")
+    professional_reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalVersionReview(Base):
+    """Append-only professional decision on one exact source version."""
+
+    __tablename__ = "legal_version_reviews"
+    __table_args__ = (Index("ix_legal_version_reviews_version", "source_version_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_version_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_source_versions.id", ondelete="CASCADE"), index=True
+    )
+    reviewer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    decision: Mapped[str] = mapped_column(String(20))
+    reviewed_sha256: Mapped[str] = mapped_column(String(64))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalPassageReview(Base):
+    """Append-only professional decision on one exact extracted passage."""
+
+    __tablename__ = "legal_passage_reviews"
+    __table_args__ = (Index("ix_legal_passage_reviews_passage", "passage_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    passage_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_passages.id", ondelete="CASCADE"), index=True
+    )
+    reviewer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    decision: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

@@ -25,6 +25,8 @@ EXPECTED_TABLES = {
     "legal_sources",
     "legal_source_versions",
     "legal_passages",
+    "legal_version_reviews",
+    "legal_passage_reviews",
 }
 
 

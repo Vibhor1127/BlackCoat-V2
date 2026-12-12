@@ -12,11 +12,13 @@ import hashlib
 import re
 import unicodedata
 from dataclasses import dataclass
+from datetime import date
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .models import LegalPassage, LegalSource, LegalSourceVersion
+from .legal_versions import VERIFIED_STATES, select_version
+from .models import LegalPassage, LegalSource
 
 SECTION_PATTERN = re.compile(
     r"\b(?:section|sec\.?|s\.?)\s*[-:]?\s*(\d{1,3}[A-Z]?)\b", re.IGNORECASE
@@ -29,7 +31,6 @@ ACT_ALIASES = {
     "sgst": "sgst act 2017",
     "state goods and services tax": "sgst act 2017",
 }
-VERIFIED_STATES = ("source_authentic", "professionally_verified")
 
 
 def _normalise_text(value: str) -> str:
@@ -66,15 +67,28 @@ class CitationCheck:
     source_title: str | None = None
     version_id: str | None = None
     version_label: str | None = None
+    version_status: str | None = None
+    applicability_state: str | None = None
     professional_review_state: str | None = None
+    source_authenticated: bool = False
+    professional_reviewed: bool = False
+    passage_review_state: str | None = None
+    published_at: str | None = None
     effective_from: str | None = None
     effective_to: str | None = None
+    retrieved_at: str | None = None
+    amended_at: str | None = None
+    as_of: str | None = None
     anchor: str | None = None
     passage_id: str | None = None
     reason: str = ""
 
 
-def verify_citation(db: Session, value: str) -> CitationCheck:
+def _date(value) -> str | None:
+    return value.date().isoformat() if value else None
+
+
+def verify_citation(db: Session, value: str, *, as_of: date | None = None) -> CitationCheck:
     canonical = canonical_citation(value)
     section_match = re.match(
         r"^(cgst act 2017|igst act 2017|sgst act 2017) section (\d{1,3}[A-Z]?)$",
@@ -89,25 +103,25 @@ def verify_citation(db: Session, value: str) -> CitationCheck:
             status="not_found",
             citation=value,
             canonical=canonical,
+            as_of=as_of.isoformat() if as_of else None,
             reason="No governed source has this citation identity",
         )
-    version = db.scalar(
-        select(LegalSourceVersion)
-        .where(
-            LegalSourceVersion.source_id == source.id,
-            LegalSourceVersion.verification_state.in_(VERIFIED_STATES),
-        )
-        .order_by(LegalSourceVersion.retrieved_at.desc())
-        .limit(1)
+    version, applicability = select_version(
+        db, source.id, as_of=as_of, include_historical=as_of is not None
     )
     if version is None:
         return CitationCheck(
-            status="source_unverified",
+            status="source_unverified" if as_of is None else "outside_effective_period",
             citation=value,
             canonical=canonical,
             source_id=source.id,
             source_title=source.title,
-            reason="The source exists but no version has passed hash verification",
+            as_of=as_of.isoformat() if as_of else None,
+            reason=(
+                "The source exists but no version has passed hash verification"
+                if as_of is None
+                else "No hash-verified version was in force on the requested date"
+            ),
         )
     anchor = f"section:{section_match.group(2).upper()}" if section_match else None
     passage = None
@@ -130,23 +144,50 @@ def verify_citation(db: Session, value: str) -> CitationCheck:
                 source_title=source.title,
                 version_id=version.id,
                 version_label=version.version_label,
+                version_status=version.version_status,
+                applicability_state=applicability,
+                source_authenticated=version.verification_state in VERIFIED_STATES,
                 anchor=anchor,
-                reason="The source is verified but has no passage with this section anchor",
+                as_of=as_of.isoformat() if as_of else None,
+                reason="The source is authenticated but has no passage with this anchor",
             )
+    reviewed = bool(
+        version.professional_review_state == "approved"
+        and passage is not None
+        and passage.review_state == "accepted"
+    )
+    status = "professionally_verified" if reviewed else "source_authenticated"
+    if applicability in ("superseded", "repealed"):
+        status = "not_current"
+    elif applicability == "not_yet_effective":
+        status = "not_yet_effective"
     return CitationCheck(
-        status="verified",
+        status=status,
         citation=value,
         canonical=canonical,
         source_id=source.id,
         source_title=source.title,
         version_id=version.id,
         version_label=version.version_label,
+        version_status=version.version_status,
+        applicability_state=applicability,
         professional_review_state=version.professional_review_state,
-        effective_from=version.effective_from.date().isoformat()
-        if version.effective_from
-        else None,
-        effective_to=version.effective_to.date().isoformat() if version.effective_to else None,
+        source_authenticated=version.verification_state in VERIFIED_STATES,
+        professional_reviewed=reviewed,
+        passage_review_state=passage.review_state if passage else None,
+        published_at=_date(version.published_at),
+        effective_from=_date(version.effective_from),
+        effective_to=_date(version.effective_to),
+        retrieved_at=_date(version.retrieved_at),
+        amended_at=_date(version.amended_at),
+        as_of=as_of.isoformat() if as_of else None,
         anchor=anchor,
         passage_id=passage.id if passage else None,
-        reason="Citation identity matches a hash-verified source version and passage",
+        reason=(
+            "Exact text matches a governed version; professional acceptance is complete"
+            if reviewed
+            else (
+                "Exact text matches a hash-authenticated version; professional review is incomplete"
+            )
+        ),
     )

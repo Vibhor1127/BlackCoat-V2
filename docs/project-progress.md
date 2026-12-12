@@ -129,8 +129,26 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
 5. Admin MFA, session management and immutable audit storage.
 6. NVIDIA NIM online intelligence behind the provider-independent gateway, with benchmarks.
 
+## Checkpoint — legal integrity, review and research UI
+
+- Source versions now record publication, effective, acquisition and amendment dates, a
+  version status, supersession links and exact review metadata. Current search excludes
+  superseded versions unless a historical date is requested.
+- Version review and passage acceptance use separate `legal_reviewer`/admin permission,
+  exact SHA-256 checks, append-only review records, notes, correction reasons and audit
+  events. Rejected passages never enter search results.
+- Passage extraction now records section, subsection, proviso, explanation and schedule
+  units. The CGST rebuild produced 746 passages across all 174 sections and Schedules I–III.
+- The official India Code IGST Act, 2017 was added as a second source: SHA-256
+  `a4bf7a7a…`, 113 passages, 25 sections, 63 subsections, 8 provisos and 9 explanations.
+- A legal research interface was added with full-text and section search, source and review
+  filters, `as_on` dates, historical-version control, page references, original-source
+  links, citation verification and reviewer controls.
+- Backend: 93 tests pass, 91% coverage, ruff clean. Frontend: lint, typecheck, 11 tests and
+  production build pass.
+
 ## Exact next engineering task
 
-Build the professional review workflow for legal source versions and passage-level
-acceptance, then expose citation verification in the matter workspace so answers can cite
-governed passages with visible review state.
+Run the legal APIs and migration 0009 against real PostgreSQL. Then add retrieval evaluation
+fixtures and the lexical benchmark (Recall@K, Precision@K, MRR, nDCG), followed by the
+selected structured legal-answer boundary with NVIDIA NIM disabled.
