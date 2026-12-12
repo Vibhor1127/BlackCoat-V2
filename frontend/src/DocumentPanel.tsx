@@ -10,10 +10,12 @@ import {
   uploadDocument,
   uploadVersion,
   versionContentUrl,
+  versionProcessing,
   type DocumentPageView,
   type DocumentTimelineEvent,
   type DocumentView,
   type MatterView,
+  type ProcessingView,
 } from './api'
 import './documents.css'
 
@@ -56,6 +58,9 @@ export function DocumentPanel({
   const [versionFile, setVersionFile] = useState<File | null>(null)
   const [versionUploading, setVersionUploading] = useState(false)
   const [versionError, setVersionError] = useState<string | null>(null)
+  const [jobStatus, setJobStatus] = useState<ProcessingView | null>(null)
+  const [jobNotice, setJobNotice] = useState<string | null>(null)
+  const [pollTick, setPollTick] = useState(0)
 
   // The panel is keyed by matter id, so it remounts with fresh state per matter.
   useEffect(() => {
@@ -80,6 +85,8 @@ export function DocumentPanel({
     setPages([])
     setNote('')
     setDecisionError(null)
+    setJobStatus(null)
+    setJobNotice(null)
     let detail: DocumentView
     try {
       detail = await getDocument(matter.id, documentId)
@@ -144,6 +151,37 @@ export function DocumentPanel({
   }
 
   const latest = selected ? latestVersion(selected) : undefined
+  const latestId = latest?.id
+  const latestState = latest?.processing_state
+
+  useEffect(() => {
+    if (!selected || !latestId || !latestState) return
+    if (latestState !== 'quarantined' && latestState !== 'pending') return
+    let active = true
+    const timer = window.setTimeout(() => {
+      versionProcessing(matter.id, selected.id, latestId)
+        .then(async (job) => {
+          if (!active) return
+          setJobStatus(job)
+          setJobNotice(null)
+          if (job.state === 'succeeded' || job.state === 'failed') {
+            await open(selected.id)
+          } else {
+            setPollTick((tick) => tick + 1)
+          }
+        })
+        .catch(() => {
+          if (active) setJobNotice('Processing status is unavailable. Refresh to retry.')
+        })
+    }, 2000)
+    return () => {
+      active = false
+      window.clearTimeout(timer)
+    }
+    // open is stable enough for this refresh; the values below decide when to poll.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [matter.id, selected?.id, latestId, latestState, pollTick])
+
   const reviewHistory = selected
     ? selected.versions.flatMap((version) =>
         version.approvals.map((approval) => ({ ...approval, version: version.version_number })),
@@ -153,6 +191,7 @@ export function DocumentPanel({
   const canReview =
     selected !== null &&
     latest !== undefined &&
+    latest.processing_state === 'available' &&
     (matter.matter_role === 'owner' || matter.matter_role === 'reviewer') &&
     latest.uploaded_by_id !== currentUserId &&
     !latest.approvals.some((item) => item.approver_user_id === currentUserId)
@@ -235,13 +274,15 @@ export function DocumentPanel({
                     <span className={`state state-${item.processing_state}`}>
                       {item.processing_state}
                     </span>
-                    <a
-                      className="download-link"
-                      href={versionContentUrl(selected.matter_id, selected.id, item.id)}
-                      download
-                    >
-                      <Download size={13} /> Original
-                    </a>
+                    {item.processing_state === 'available' && (
+                      <a
+                        className="download-link"
+                        href={versionContentUrl(selected.matter_id, selected.id, item.id)}
+                        download
+                      >
+                        <Download size={13} /> Original
+                      </a>
+                    )}
                   </td>
                   <td>
                     {item.approvals.length === 0 && <span className="doc-note">Unreviewed</span>}
@@ -331,8 +372,20 @@ export function DocumentPanel({
             <div className="notice" role="status">
               <ShieldAlert size={16} />
               {latest.processing_state === 'rejected'
-                ? 'This file is quarantined. Text extraction failed or was refused.'
-                : 'This file is still in quarantine. Text is not available yet.'}
+                ? 'This file is quarantined. Scanning or text extraction failed.'
+                : 'This file is still in quarantine. Background scanning and extraction are in progress.'}
+            </div>
+          )}
+          {jobStatus && (
+            <p className="doc-note">
+              Processing attempt {jobStatus.attempts} of {jobStatus.max_attempts}.
+              {jobStatus.last_error ? ` ${jobStatus.last_error}` : ''}
+            </p>
+          )}
+          {jobNotice && (
+            <div className="notice" role="status">
+              <ShieldAlert size={16} />
+              {jobNotice}
             </div>
           )}
           {latest && latest.processing_state === 'available' && pages.length === 0 && (
@@ -447,8 +500,8 @@ export function DocumentPanel({
             onChange={(event) => setFile(event.target.files?.[0] ?? null)}
           />
           <small>
-            The server hashes the file, checks its type and extracts text per page. Original
-            files are never changed.
+            The server hashes the file and holds it in quarantine. A background worker scans
+            and extracts it before it becomes available. Original files are never changed.
           </small>
           <button disabled={!file || title.trim().length === 0 || uploading}>
             {uploading ? 'Uploading…' : 'Upload document'}

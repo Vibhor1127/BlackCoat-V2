@@ -47,7 +47,9 @@ def test_research_returns_labelled_synthetic_source() -> None:
 
 
 def test_research_is_disabled_in_production() -> None:
-    app.dependency_overrides[get_settings] = lambda: Settings(environment="production")
+    app.dependency_overrides[get_settings] = lambda: Settings(
+        environment="production", malware_scan_backend="clamav"
+    )
     try:
         response = client.post(
             "/api/v1/research",

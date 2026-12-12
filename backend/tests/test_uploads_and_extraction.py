@@ -6,8 +6,10 @@ from pathlib import Path
 import pytest
 from blackcoat.config import Settings, get_settings
 from blackcoat.database import get_db
+from blackcoat.jobs import claim_next_job, process_claimed_job
 from blackcoat.main import app
 from blackcoat.models import AuditEvent, Base, DocumentVersion, Matter, MatterMembership, User
+from blackcoat.scan import MalwareScanner, ScanResult
 from blackcoat.security import hash_password
 from blackcoat.storage import LocalStorage, get_storage
 from blackcoat.uploads import _commit_or_cleanup
@@ -92,6 +94,26 @@ def pdf_bytes(*pages: str) -> bytes:
     return build_pdf(list(pages) or ["DRC-01 demand of 1,00,000"])
 
 
+class CleanScanner:
+    name = "fake-clean"
+
+    def scan(self, data: bytes) -> ScanResult:
+        return ScanResult(clean=True, engine=self.name)
+
+
+def run_worker(settings: Settings, scanner: MalwareScanner | None = None) -> None:
+    with TestingSession() as db:
+        job = claim_next_job(db, settings, "test-worker")
+        assert job is not None
+        process_claimed_job(
+            db,
+            job,
+            LocalStorage(settings.storage_local_root),
+            scanner or CleanScanner(),
+            settings,
+        )
+
+
 def upload(
     client: TestClient,
     headers: dict[str, str],
@@ -110,7 +132,7 @@ def upload(
     )
 
 
-def test_upload_hashes_stores_extracts_and_audits(tmp_path: Path) -> None:
+def test_upload_hashes_stores_extracts_and_audits(tmp_path: Path, settings: Settings) -> None:
     matter_id = seed()
     client, headers = session()
     payload = pdf_bytes("Show cause notice", "Second page detail")
@@ -118,9 +140,14 @@ def test_upload_hashes_stores_extracts_and_audits(tmp_path: Path) -> None:
     assert response.status_code == 201
     document = response.json()
     version = document["versions"][0]
-    assert version["processing_state"] == "available"
+    assert version["processing_state"] == "quarantined"
     assert version["size_bytes"] == len(payload)
     assert len(version["sha256"]) == 64
+
+    run_worker(settings)
+    document = client.get(f"{BASE}/{matter_id}/documents/{document['id']}").json()
+    version = document["versions"][0]
+    assert version["processing_state"] == "available"
 
     stored = LocalStorage(tmp_path / "objects")
     assert (
@@ -149,11 +176,12 @@ def test_upload_hashes_stores_extracts_and_audits(tmp_path: Path) -> None:
 
     timeline = client.get(f"{BASE}/{matter_id}/documents/{document['id']}/timeline").json()
     event_types = [event["event_type"] for event in timeline]
-    assert set(event_types[:3]) == {
+    assert {
         "document.created",
         "document.version_received",
+        "document.version_scan_clean",
         "document.version_extracted",
-    }
+    } <= set(event_types)
     assert event_types[-1] == "document.version_downloaded"
     with TestingSession() as db:
         assert db.scalars(select(AuditEvent)).all()
@@ -192,7 +220,7 @@ def test_upload_enforces_the_size_limit(tmp_path: Path) -> None:
     )
 
 
-def test_upload_rejects_duplicate_file_and_page_limit(tmp_path: Path) -> None:
+def test_upload_rejects_duplicate_file_and_page_limit(tmp_path: Path, settings: Settings) -> None:
     matter_id = seed()
     client, headers = session()
     payload = pdf_bytes()
@@ -205,7 +233,8 @@ def test_upload_rejects_duplicate_file_and_page_limit(tmp_path: Path) -> None:
     )
     assert duplicate.status_code == 409
 
-    app.dependency_overrides[get_settings] = lambda: make_settings(tmp_path, max_pdf_pages=1)
+    limited_settings = make_settings(tmp_path, max_pdf_pages=1)
+    app.dependency_overrides[get_settings] = lambda: limited_settings
     limited = client.post(
         f"{BASE}/{matter_id}/documents/{document_id}/versions/upload",
         files={"file": ("two-pages.pdf", pdf_bytes("one", "two"), "application/pdf")},
@@ -213,12 +242,16 @@ def test_upload_rejects_duplicate_file_and_page_limit(tmp_path: Path) -> None:
     )
     assert limited.status_code == 201
     assert limited.json()["version_number"] == 2
-    assert limited.json()["processing_state"] == "rejected"
+    assert limited.json()["processing_state"] == "quarantined"
+    run_worker(limited_settings)  # the earlier upload
+    run_worker(limited_settings)  # the two-page upload
+    detail = client.get(f"{BASE}/{matter_id}/documents/{document_id}").json()
+    assert detail["versions"][-1]["processing_state"] == "rejected"
     timeline = client.get(f"{BASE}/{matter_id}/documents/{document_id}/timeline").json()
     assert "document.version_extraction_failed" in [e["event_type"] for e in timeline]
 
 
-def test_broken_pdf_is_quarantined_not_available(tmp_path: Path) -> None:
+def test_broken_pdf_is_quarantined_not_available(tmp_path: Path, settings: Settings) -> None:
     matter_id = seed()
     client, headers = session()
     created = upload(client, headers, matter_id, pdf_bytes()).json()
@@ -229,12 +262,16 @@ def test_broken_pdf_is_quarantined_not_available(tmp_path: Path) -> None:
         headers=headers,
     )
     assert response.status_code == 201
-    assert response.json()["processing_state"] == "rejected"
+    assert response.json()["processing_state"] == "quarantined"
     version_id = response.json()["id"]
+    run_worker(settings)  # the earlier upload
+    run_worker(settings)  # the broken upload
+    detail = client.get(f"{BASE}/{matter_id}/documents/{created['id']}").json()
+    assert detail["versions"][-1]["processing_state"] == "rejected"
     download = client.get(
         f"{BASE}/{matter_id}/documents/{created['id']}/versions/{version_id}/content"
     )
-    assert download.content == broken
+    assert download.status_code == 409
 
 
 def test_upload_and_download_require_authentication_csrf_and_matter_role() -> None:

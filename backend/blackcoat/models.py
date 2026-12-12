@@ -44,6 +44,13 @@ class ApprovalDecision(StrEnum):
     REJECTED = "rejected"
 
 
+class JobState(StrEnum):
+    PENDING = "pending"
+    RUNNING = "running"
+    SUCCEEDED = "succeeded"
+    FAILED = "failed"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -152,6 +159,40 @@ class DocumentPage(Base):
     char_count: Mapped[int] = mapped_column(Integer, default=0)
     extractor: Mapped[str] = mapped_column(String(40), default="pdfplumber")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ProcessingJob(Base):
+    """Durable background work for one exact document version.
+
+    PostgreSQL is authoritative. A worker claims a row under ``FOR UPDATE SKIP
+    LOCKED`` and holds a lease, so a crashed worker can be recovered safely.
+    """
+
+    __tablename__ = "processing_jobs"
+    __table_args__ = (
+        UniqueConstraint("version_id", "job_type", name="uq_processing_job_version_type"),
+        Index("ix_processing_jobs_state_available", "state", "available_at"),
+        Index("ix_processing_jobs_lease", "state", "lease_expires_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    version_id: Mapped[str] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE"), index=True
+    )
+    job_type: Mapped[str] = mapped_column(String(60), default="document.process")
+    state: Mapped[str] = mapped_column(String(20), default=JobState.PENDING)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    max_attempts: Mapped[int] = mapped_column(Integer, default=5)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    lease_expires_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    worker_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
 
 
 class DocumentApproval(Base):

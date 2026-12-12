@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -39,11 +39,24 @@ class Settings(BaseSettings):
     max_extract_chars_per_page: int = 40_000
     upload_rate_limit_per_hour: int = 30
 
+    # Malware scanning must be configured before a file leaves quarantine.
+    malware_scan_backend: Literal["clamav", "unavailable"] = "unavailable"
+    clamav_host: str = "127.0.0.1"
+    clamav_port: int = 3310
+    clamav_timeout_seconds: float = 10.0
+    processing_lease_seconds: int = 300
+
     # Cache and rate-limit layer. PostgreSQL stays authoritative; Redis is optional.
     redis_mode: Literal["disabled", "standalone", "cluster", "sentinel"] = "disabled"
     redis_url: str = "redis://127.0.0.1:6379/0"
     redis_sentinel_master: str = "blackcoat"
     redis_timeout_seconds: float = 1.0
+
+    @model_validator(mode="after")
+    def require_scanner_in_production(self) -> "Settings":
+        if self.environment == "production" and self.malware_scan_backend != "clamav":
+            raise ValueError("Production requires the ClamAV malware scanner")
+        return self
 
     @property
     def ai_enabled(self) -> bool:

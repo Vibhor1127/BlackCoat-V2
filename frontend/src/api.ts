@@ -142,6 +142,15 @@ export function documentTimeline(
   return api(`/api/v1/matters/${matterId}/documents/${documentId}/timeline`)
 }
 
+export interface ProcessingView {
+  job_id: string
+  state: string
+  attempts: number
+  max_attempts: number
+  last_error: string | null
+  updated_at: string
+}
+
 export interface DocumentPageView {
   page_number: number
   text: string
@@ -179,6 +188,16 @@ export function uploadVersion(
     headers: csrfHeader(),
     body,
   })
+}
+
+export function versionProcessing(
+  matterId: string,
+  documentId: string,
+  versionId: string,
+): Promise<ProcessingView> {
+  return api(
+    `/api/v1/matters/${matterId}/documents/${documentId}/versions/${versionId}/processing`,
+  )
 }
 
 export function documentPages(

@@ -10,7 +10,7 @@ const documentRecord = { id: 'doc-1', matter_id: 'matter-1', title: 'Synthetic D
 const approvedDocument = { ...documentRecord, approval_state: 'approved', versions: [{ ...documentRecord.versions[1], approvals: [{ id: 'appr-1', version_id: 'v-2', version_number: 2, decision: 'approved', note: 'Checked the reply.', approver_user_id: 'user-1', created_at: '2026-12-12T10:00:00Z', superseded: false }] }] }
 const supersededDocument = { ...approvedDocument, approval_state: 'unreviewed', versions: [{ ...approvedDocument.versions[0], approvals: [{ id: 'appr-1', version_id: 'v-2', version_number: 2, decision: 'approved', note: 'Checked the reply.', approver_user_id: 'user-1', created_at: '2026-12-12T10:00:00Z', superseded: true }] }, { id: 'v-3', version_number: 3, original_filename: 'reply-v3.pdf', media_type: 'application/pdf', size_bytes: 700, sha256: 'd'.repeat(64), processing_state: 'pending', uploaded_by_id: 'user-1', approvals: [] }] }
 const reviewerMatter = { ...matter, matter_role: 'reviewer' }
-const reviewableDocument = { id: 'doc-2', matter_id: 'matter-1', title: 'Synthetic adjudication order', approval_state: 'unreviewed', versions: [{ id: 'r-1', version_number: 1, original_filename: 'order.pdf', media_type: 'application/pdf', size_bytes: 512, sha256: 'c'.repeat(64), processing_state: 'pending', uploaded_by_id: 'user-2', approvals: [] }] }
+const reviewableDocument = { id: 'doc-2', matter_id: 'matter-1', title: 'Synthetic adjudication order', approval_state: 'unreviewed', versions: [{ id: 'r-1', version_number: 1, original_filename: 'order.pdf', media_type: 'application/pdf', size_bytes: 512, sha256: 'c'.repeat(64), processing_state: 'available', uploaded_by_id: 'user-2', approvals: [] }] }
 const uploadedDocument = { ...reviewableDocument, versions: [{ ...reviewableDocument.versions[0], processing_state: 'available' }] }
 const approvalRecord = { id: 'appr-1', version_id: 'r-1', version_number: 1, decision: 'approved', note: null, approver_user_id: 'user-1', created_at: '2026-12-12T10:00:00Z', superseded: false }
 const timelineEvents = [{ id: 'e-1', event_type: 'document.created', actor_user_id: 'user-1', subject_type: 'document', subject_id: 'doc-1', detail: { version: 1 } }, { id: 'e-2', event_type: 'document.version_created', actor_user_id: 'user-1', subject_type: 'document_version', subject_id: 'v-2', detail: { version: 2 } }]
@@ -113,6 +113,7 @@ describe('authenticated workspace', () => {
       .mockResolvedValueOnce(await json([reviewableDocument]))
       .mockResolvedValueOnce(await json(reviewableDocument))
       .mockResolvedValueOnce(await json([]))
+      .mockResolvedValueOnce(await json([]))
       .mockResolvedValueOnce(await json(approvalRecord, 201))
       .mockResolvedValueOnce(await json({ ...reviewableDocument, approval_state: 'approved', versions: [{ ...reviewableDocument.versions[0], approvals: [{ ...approvalRecord, note: 'Checked against the notice.' }] }] }))
       .mockResolvedValueOnce(await json([...timelineEvents, { id: 'e-3', event_type: 'document.version_approved', actor_user_id: 'user-1', subject_type: 'document_version', subject_id: 'r-1', detail: { decision: 'approved', version: 1 } }]))
@@ -173,7 +174,8 @@ describe('authenticated workspace', () => {
     expect(await screen.findByText('GSTR-3B mismatch')).toBeInTheDocument()
     expect(screen.getByRole('heading', { name: 'Extracted text' })).toBeInTheDocument()
     const links = screen.getAllByRole('link', { name: /original/i })
-    expect(links[0]).toHaveAttribute('href', '/api/v1/matters/matter-1/documents/doc-1/versions/v-1/content')
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/api/v1/matters/matter-1/documents/doc-1/versions/v-2/content')
     expect(links[0]).toHaveAttribute('download')
   })
 

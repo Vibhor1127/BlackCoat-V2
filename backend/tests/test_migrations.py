@@ -21,6 +21,7 @@ EXPECTED_TABLES = {
     "audit_events",
     "document_approvals",
     "document_pages",
+    "processing_jobs",
 }
 
 

@@ -5,6 +5,7 @@ itself and never trusts a client-supplied hash or storage key.
 """
 
 import hashlib
+from datetime import datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -17,13 +18,15 @@ from .auth import CsrfProtection, CurrentUser, DbDependency
 from .cache import KeyValueStore, allow_request, get_store, scoped_key
 from .config import Settings, get_settings
 from .documents import VersionView, _audit, _document_view, _get_document
-from .extract import ExtractionError, extract_pdf_pages, is_pdf
+from .extract import is_pdf
+from .jobs import enqueue_document_job
 from .matters import require_matter_access
 from .models import (
     Document,
     DocumentPage,
     DocumentProcessingState,
     DocumentVersion,
+    ProcessingJob,
     new_id,
 )
 from .permissions import MatterAction
@@ -40,6 +43,15 @@ class PageView(BaseModel):
     page_number: int
     text: str
     char_count: int
+
+
+class ProcessingView(BaseModel):
+    job_id: str
+    state: str
+    attempts: int
+    max_attempts: int
+    last_error: str | None
+    updated_at: datetime
 
 
 def _safe_filename(name: str | None) -> str:
@@ -155,53 +167,9 @@ def _record_version(
             "size_bytes": len(data),
         },
     )
-
-    try:
-        pages = extract_pdf_pages(
-            data,
-            settings.max_pdf_pages,
-            settings.max_extract_chars_per_page,
-        )
-    except ExtractionError as exc:
-        version.processing_state = DocumentProcessingState.REJECTED
-        _audit(
-            db,
-            user,
-            matter_id,
-            "document.version_extraction_failed",
-            "document_version",
-            version.id,
-            {"document_id": document.id, "version": version.version_number, "reason": str(exc)},
-        )
-        return version
-
-    for page in pages:
-        db.add(
-            DocumentPage(
-                version_id=version.id,
-                page_number=page.page_number,
-                text=page.text,
-                char_count=len(page.text),
-                extractor="pdfplumber",
-            )
-        )
-    version.processing_state = (
-        DocumentProcessingState.AVAILABLE if pages else DocumentProcessingState.REJECTED
-    )
-    _audit(
-        db,
-        user,
-        matter_id,
-        "document.version_extracted",
-        "document_version",
-        version.id,
-        {
-            "document_id": document.id,
-            "version": version.version_number,
-            "pages": len(pages),
-            "extractor": "pdfplumber",
-        },
-    )
+    # The file is never published in the upload request. A worker scans and
+    # extracts it later, and only a clean, readable file becomes available.
+    enqueue_document_job(db, version.id)
     return version
 
 
@@ -300,6 +268,15 @@ def _commit_or_cleanup(db: DbDependency, storage: Storage, version: DocumentVers
         raise
 
 
+def _require_available(version: DocumentVersion) -> None:
+    """Quarantined and rejected files never reach a viewer."""
+    if version.processing_state != DocumentProcessingState.AVAILABLE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This version is not available until processing completes",
+        )
+
+
 def _get_version(db: DbDependency, document: Document, version_id: str) -> DocumentVersion:
     version = db.scalar(
         select(DocumentVersion).where(
@@ -324,6 +301,7 @@ def download_version(
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_READ)
     document = _get_document(db, matter_id, document_id)
     version = _get_version(db, document, version_id)
+    _require_available(version)
     try:
         data = storage.get(version.storage_key)
     except (StorageError, OSError) as exc:
@@ -349,6 +327,30 @@ def download_version(
     )
 
 
+@router.get("/{document_id}/versions/{version_id}/processing", response_model=ProcessingView)
+def processing_status(
+    matter_id: str,
+    document_id: str,
+    version_id: str,
+    db: DbDependency,
+    user: CurrentUser,
+) -> ProcessingView:
+    require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_READ)
+    document = _get_document(db, matter_id, document_id)
+    version = _get_version(db, document, version_id)
+    job = db.scalar(select(ProcessingJob).where(ProcessingJob.version_id == version.id))
+    if job is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No processing job is recorded")
+    return ProcessingView(
+        job_id=job.id,
+        state=job.state,
+        attempts=job.attempts,
+        max_attempts=job.max_attempts,
+        last_error=job.last_error,
+        updated_at=job.updated_at,
+    )
+
+
 @router.get("/{document_id}/versions/{version_id}/pages", response_model=list[PageView])
 def list_pages(
     matter_id: str,
@@ -360,6 +362,7 @@ def list_pages(
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_READ)
     document = _get_document(db, matter_id, document_id)
     version = _get_version(db, document, version_id)
+    _require_available(version)
     pages = db.scalars(
         select(DocumentPage)
         .where(DocumentPage.version_id == version.id)

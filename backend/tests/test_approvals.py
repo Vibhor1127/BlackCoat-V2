@@ -6,7 +6,14 @@ import pytest
 from blackcoat.config import Settings, get_settings
 from blackcoat.database import get_db
 from blackcoat.main import app
-from blackcoat.models import AuditEvent, Base, Matter, MatterMembership, User
+from blackcoat.models import (
+    AuditEvent,
+    Base,
+    DocumentVersion,
+    Matter,
+    MatterMembership,
+    User,
+)
 from blackcoat.permissions import MatterAction, role_allows
 from blackcoat.security import hash_password
 from fastapi.testclient import TestClient
@@ -87,6 +94,15 @@ def session(email: str) -> tuple[TestClient, dict[str, str]]:
     return client, {"X-CSRF-Token": csrf}
 
 
+def mark_available(version_id: str) -> None:
+    """Simulate a completed worker for approvals that are not about processing."""
+    with TestingSession() as db:
+        version = db.get(DocumentVersion, version_id)
+        assert version is not None
+        version.processing_state = "available"
+        db.commit()
+
+
 def create_document(client: TestClient, headers: dict[str, str], matter_id: str) -> dict:
     payload = {
         "title": "Synthetic order",
@@ -98,7 +114,9 @@ def create_document(client: TestClient, headers: dict[str, str], matter_id: str)
     }
     response = client.post(f"{BASE}/{matter_id}/documents", json=payload, headers=headers)
     assert response.status_code == 201
-    return response.json()
+    body = response.json()
+    mark_available(body["versions"][0]["id"])
+    return body
 
 
 def add_version(client: TestClient, headers: dict[str, str], matter_id: str, doc_id: str):
@@ -109,9 +127,12 @@ def add_version(client: TestClient, headers: dict[str, str], matter_id: str, doc
         "sha256": "b" * 64,
         "storage_key": "synthetic/approval/v2",
     }
-    return client.post(
+    response = client.post(
         f"{BASE}/{matter_id}/documents/{doc_id}/versions", json=payload, headers=headers
     )
+    if response.status_code == 201:
+        mark_available(response.json()["id"])
+    return response
 
 
 def test_reviewer_approval_is_exact_version_and_audited() -> None:
@@ -246,6 +267,26 @@ def test_approval_requires_csrf_matter_access_and_blocks_duplicates() -> None:
         "document.created",
         "document.version_approved",
     ]
+
+
+def test_quarantined_version_cannot_be_approved() -> None:
+    matter_id = seed()
+    owner, owner_headers = session("owner@example.test")
+    reviewer, reviewer_headers = session("reviewer@example.test")
+    document = create_document(owner, owner_headers, matter_id)
+    version_id = document["versions"][0]["id"]
+    with TestingSession() as db:
+        version = db.get(DocumentVersion, version_id)
+        assert version is not None
+        version.processing_state = "quarantined"
+        db.commit()
+
+    response = reviewer.post(
+        f"{BASE}/{matter_id}/documents/{document['id']}/versions/{version_id}/approvals",
+        json={"decision": "approved"},
+        headers=reviewer_headers,
+    )
+    assert response.status_code == 409
 
 
 def test_non_member_cannot_read_or_record_approvals() -> None:

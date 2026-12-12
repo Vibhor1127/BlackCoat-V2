@@ -344,6 +344,11 @@ def record_approval(
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_APPROVE)
     document = _get_document(db, matter_id, document_id)
     version = _get_version(db, document, version_id)
+    if version.processing_state != DocumentProcessingState.AVAILABLE:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Only a processed and available version can be reviewed",
+        )
     latest_version_id, _ = _latest_version_id(db, document)
     if version.id != latest_version_id:
         raise HTTPException(

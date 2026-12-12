@@ -23,8 +23,17 @@
   Client filenames are display-only and are stripped of path separators.
 - The local storage backend rejects keys that escape its root (`..`, absolute paths, invalid
   characters) and writes through a temporary file before an atomic rename.
-- A new file enters the `quarantined` state. It becomes `available` only after extraction
-  succeeds; otherwise it is `rejected` and keeps the original bytes.
+- A new file enters the `quarantined` state. Upload does no parsing or scanning. A durable
+  job is enqueued in the same transaction.
+- A separate worker claims one job atomically (`FOR UPDATE SKIP LOCKED`) with a lease and
+  bounded retries. A crashed worker's job returns to the queue after the lease expires.
+- The worker scans with ClamAV before extraction. A clean scan and successful page
+  extraction are both required before the version becomes `available`.
+- The default scanner backend fails closed. Production settings are rejected unless ClamAV
+  is configured. A scanner outage keeps the file quarantined and retries; malware and
+  extraction failures are terminal.
+- Downloads, page reads and approvals require `processing_state = available`. Rejected and
+  quarantined originals never reach a viewer or a reviewer.
 - PDF parsing is bounded by page count and characters per page.
 - Download requires `document.read`, returns `Cache-Control: private, no-store`,
   `X-Content-Type-Options: nosniff` and an attachment disposition, and writes an audit event.
@@ -33,11 +42,12 @@
 
 ## Not implemented yet
 
-- Malware scanning. The quarantine state exists, but no anti-virus engine is connected, and no
-  claim of scanning is made.
 - Encryption at rest and S3/MinIO storage. The S3 backend fails closed until a reviewed adapter
   exists.
+- OCR, table extraction and document classification.
 - Immutable audit storage, MFA, secret manager and backup restoration.
+- A live ClamAV instance was not available in this environment, so the client and the job
+  boundary were tested with fakes and the real socket protocol was exercised in unit tests.
 
 ## Required before confidential client data
 

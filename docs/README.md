@@ -17,3 +17,4 @@ This directory is the compact, version-controlled project record.
 - [0003 — Exact-version approvals](adr/0003-exact-version-approvals.md)
 - [0004 — PDF extraction, storage and upload states](adr/0004-pdf-extraction-and-storage.md)
 - [0005 — Cache and rate-limit layer](adr/0005-cache-and-rate-limit-layer.md)
+- [0006 — Durable document processing](adr/0006-durable-document-processing.md)
