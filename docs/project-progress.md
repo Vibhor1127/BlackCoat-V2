@@ -1,8 +1,8 @@
 # BlackCoat V2 project progress
 
-Updated: 2026-12-10
+Updated: 2026-12-12
 Branch: `feat/m1-application-foundation`
-Current verified commit: `be12f21c1823c44e368b2f1d05dadfcddb6253cc`
+Base commit: `f88a0d177eaeed14788d98c4837042807ba0649b` (last remote-CI-verified; CI run `48607243689`). Batch below is locally verified; remote CI not yet run on it.
 
 ## Completed and verified
 
@@ -24,6 +24,16 @@ Current verified commit: `be12f21c1823c44e368b2f1d05dadfcddb6253cc`
 - The frontend restores sessions, provides login/logout, lists server-authorised matters, supports matter selection and displays the synthetic research workspace.
 - The disabled-by-default NVIDIA NIM adapter has mocked contract tests; no real provider call or credential has been used.
 - The temporary lockfile bootstrap workflow is removed from the feature branch.
+
+## Batch: action-level matter permissions and document timeline (local verification only)
+
+- `backend/blackcoat/permissions.py`: deny-by-default role/action matrix. Owner and contributor: all actions; reviewer: read plus audit read; viewer: matter and document read only. Admin retains full access.
+- `require_matter_access` takes a `MatterAction`; non-members still get 404, members lacking the action get 403.
+- Document list/detail require `document.read`; create and version require `document.write`; audit listing and the new `GET .../documents/{id}/timeline` require `audit.read`.
+- New `GET /matters/{id}/documents/{document_id}` and `/timeline` (document-scoped audit events).
+- Known: `migrations/` has 2 ruff findings (import order in env.py, one 103-char line plus formatting in revision 0002); CI ruff covers `backend/` only, so they are unchecked. Not changed here to leave migration history untouched.
+- Local results (Python 3.12.3, ruff 0.17.6 from lockfile): 36 backend tests passed, 96.19% coverage, ruff check/format clean. Frontend and Alembic CI job not re-run locally.
+- Not verified: remote GitHub Actions run (Actions tools not exposed in this session).
 
 ## Current architecture decisions
 
@@ -60,4 +70,4 @@ Current verified commit: `be12f21c1823c44e368b2f1d05dadfcddb6253cc`
 
 ## Exact next engineering task
 
-Implement the audit-ledger and document-versioning data foundation with Alembic migration coverage, matter-level authorization tests and no external storage dependency. Preserve the 85% backend coverage gate. No merge or deployment is authorised.
+Add document-management frontend screens (list, version history, audit timeline) using the new detail/timeline endpoints, then exact-version approvals and secure upload with an object-storage abstraction. Preserve the 85% backend coverage gate. No merge or deployment is authorised.

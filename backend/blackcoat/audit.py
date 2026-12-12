@@ -7,6 +7,7 @@ from sqlalchemy import select
 from .auth import CurrentUser, DbDependency
 from .matters import require_matter_access
 from .models import AuditEvent
+from .permissions import MatterAction
 
 router = APIRouter(prefix="/matters/{matter_id}/audit-events", tags=["audit"])
 
@@ -27,7 +28,7 @@ def list_audit_events(
     db: DbDependency,
     user: CurrentUser,
 ) -> list[AuditEventView]:
-    require_matter_access(db, user, matter_id)
+    require_matter_access(db, user, matter_id, MatterAction.AUDIT_READ)
     events = db.scalars(
         select(AuditEvent)
         .where(AuditEvent.matter_id == matter_id)

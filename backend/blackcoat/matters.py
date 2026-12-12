@@ -6,6 +6,7 @@ from sqlalchemy import select
 
 from .auth import CurrentUser, DbDependency
 from .models import Matter, MatterMembership, UserRole
+from .permissions import MatterAction, role_allows
 
 router = APIRouter(prefix="/matters", tags=["matters"])
 
@@ -18,7 +19,12 @@ class MatterView(BaseModel):
     active: bool
 
 
-def require_matter_access(db: DbDependency, user: CurrentUser, matter_id: str) -> Matter:
+def require_matter_access(
+    db: DbDependency,
+    user: CurrentUser,
+    matter_id: str,
+    action: MatterAction = MatterAction.MATTER_READ,
+) -> Matter:
     matter = db.get(Matter, matter_id)
     if matter is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Matter not found")
@@ -31,6 +37,8 @@ def require_matter_access(db: DbDependency, user: CurrentUser, matter_id: str) -
         )
         if membership is None:
             raise HTTPException(status.HTTP_404_NOT_FOUND, "Matter not found")
+        if not role_allows(membership.matter_role, action):
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "Action not permitted for matter role")
     return matter
 
 
