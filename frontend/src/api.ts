@@ -10,6 +10,7 @@ export interface MatterView {
   reference: string
   title: string
   jurisdiction: string
+  matter_role?: string | null
 }
 
 export interface GuardDecision {
@@ -34,6 +35,46 @@ export interface ResearchResult {
   limitations: string[]
   sources: SourcePassage[]
   guard: GuardDecision
+}
+
+export interface ApprovalView {
+  id: string
+  version_id: string
+  version_number: number
+  decision: string
+  note: string | null
+  approver_user_id: string
+  created_at: string
+  superseded: boolean
+}
+
+export interface DocumentVersionView {
+  id: string
+  version_number: number
+  original_filename: string
+  media_type: string
+  size_bytes: number
+  sha256: string
+  processing_state: string
+  uploaded_by_id: string
+  approvals: ApprovalView[]
+}
+
+export interface DocumentView {
+  id: string
+  matter_id: string
+  title: string
+  approval_state: string
+  versions: DocumentVersionView[]
+}
+
+export interface DocumentTimelineEvent {
+  id: string
+  event_type: string
+  actor_user_id: string | null
+  subject_type: string
+  subject_id: string
+  detail: Record<string, string | number>
 }
 
 interface ApiErrorBody { detail?: string }
@@ -84,4 +125,39 @@ export function runResearch(query: string): Promise<ResearchResult> {
     },
     body: JSON.stringify({ query, data_category: 'synthetic' }),
   })
+}
+
+export function listDocuments(matterId: string): Promise<DocumentView[]> {
+  return api(`/api/v1/matters/${matterId}/documents`)
+}
+
+export function getDocument(matterId: string, documentId: string): Promise<DocumentView> {
+  return api(`/api/v1/matters/${matterId}/documents/${documentId}`)
+}
+
+export function documentTimeline(
+  matterId: string,
+  documentId: string,
+): Promise<DocumentTimelineEvent[]> {
+  return api(`/api/v1/matters/${matterId}/documents/${documentId}/timeline`)
+}
+
+export function recordApproval(
+  matterId: string,
+  documentId: string,
+  versionId: string,
+  decision: 'approved' | 'rejected',
+  note: string | null,
+): Promise<ApprovalView> {
+  return api(
+    `/api/v1/matters/${matterId}/documents/${documentId}/versions/${versionId}/approvals`,
+    {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-CSRF-Token': decodeURIComponent(cookie('blackcoat_csrf') ?? ''),
+      },
+      body: JSON.stringify({ decision, note }),
+    },
+  )
 }

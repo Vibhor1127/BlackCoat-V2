@@ -1,0 +1,51 @@
+.visually-hidden{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+.documents .back-link{display:inline-flex;align-items:center;gap:.35rem;background:transparent;border:0;color:var(--muted);padding:.35rem .2rem;cursor:pointer;font-size:.82rem}
+.documents .back-link:hover{color:var(--accent)}
+.documents .back-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
+.doc-list{list-style:none;margin:1.4rem 0 0;padding:0;display:grid;gap:.8rem}
+.doc-list button{width:100%;text-align:left;display:grid;gap:.4rem;padding:1rem 1.15rem;background:var(--panel);border:1px solid var(--line);border-radius:12px;color:var(--text);cursor:pointer}
+.doc-list button:hover{border-color:var(--accent)}
+.doc-list button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.doc-list button:disabled{opacity:.6;cursor:progress}
+.doc-list-head{display:flex;align-items:center;gap:.6rem;font-size:.98rem}
+.doc-list-head strong{font-weight:600}
+.doc-list-head .state{margin-left:auto}
+.doc-meta{color:var(--muted);font-size:.82rem}
+.doc-list small{color:var(--accent);font-size:.76rem}
+.state{display:inline-block;font-size:.62rem;letter-spacing:.09em;text-transform:uppercase;padding:.22rem .5rem;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.state-available{color:var(--green);border-color:var(--green)}
+.state-rejected{color:var(--danger);border-color:var(--danger)}
+.doc-block{margin-top:2rem;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:1.2rem 1.35rem}
+.doc-block h2{display:flex;align-items:center;gap:.5rem;font-size:.95rem;margin:0 0 1rem;font-weight:600}
+.doc-table{width:100%;border-collapse:collapse;font-size:.84rem}
+.doc-table caption{text-align:left}
+.doc-table th,.doc-table td{text-align:left;padding:.6rem .5rem;border-bottom:1px solid var(--line);vertical-align:top}
+.doc-table thead th{font-size:.66rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
+.doc-table tbody th{font-weight:600;white-space:nowrap}
+.doc-table td small{display:block;color:var(--muted);font-size:.7rem}
+.doc-table code{font-size:.76rem;color:var(--muted)}
+.file-name{word-break:break-word}
+.doc-note{margin:.9rem 0 0;color:var(--muted);font-size:.8rem}
+.timeline{list-style:none;margin:0;padding:0 0 0 .9rem;border-left:1px solid var(--line);display:grid;gap:.85rem}
+.timeline li{display:grid;gap:.2rem}
+.timeline strong{font-size:.85rem;font-weight:600}
+.timeline span{color:var(--muted);font-size:.78rem;word-break:break-word}
+.notice{display:flex;align-items:center;gap:.5rem;color:var(--muted);font-size:.85rem}
+@media (max-width:720px){
+  .doc-table thead{display:none}
+  .doc-table tr{display:grid;gap:.25rem;padding:.6rem 0;border-bottom:1px solid var(--line)}
+  .doc-table th,.doc-table td{border:0;padding:.1rem 0}
+  .doc-block{padding:1rem}
+}
+.state-approved{color:var(--green);border-color:var(--green)}
+.state-rejected{color:var(--danger);border-color:var(--danger)}
+.state-unreviewed{color:var(--muted)}
+.state.is-superseded{opacity:.6}
+.review-block label{font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--muted)}
+.review-block textarea{width:100%;min-height:4.6rem;margin:.45rem 0 .9rem;padding:.7rem .8rem;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font:inherit;resize:vertical}
+.review-block textarea:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.review-actions{display:flex;gap:.6rem;flex-wrap:wrap}
+.review-actions button{display:inline-flex;align-items:center;gap:.4rem;padding:.6rem 1rem;border-radius:9px;border:1px solid var(--green);background:var(--green);color:#071319;cursor:pointer;font-size:.85rem;font-weight:500}
+.review-actions button.secondary{background:transparent;border-color:var(--line);color:var(--text)}
+.review-actions button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.review-actions button:disabled{opacity:.65;cursor:progress}

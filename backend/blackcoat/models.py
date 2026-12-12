@@ -1,4 +1,4 @@
-"""Transactional identity, matter, audit and document models."""
+"""Transactional identity, matter, audit, document and approval models."""
 
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -35,6 +35,11 @@ class MatterRole(StrEnum):
 class DocumentProcessingState(StrEnum):
     PENDING = "pending"
     AVAILABLE = "available"
+    REJECTED = "rejected"
+
+
+class ApprovalDecision(StrEnum):
+    APPROVED = "approved"
     REJECTED = "rejected"
 
 
@@ -127,6 +132,25 @@ class DocumentVersion(Base):
         String(20), default=DocumentProcessingState.PENDING
     )
     uploaded_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DocumentApproval(Base):
+    """Professional decision recorded against one exact document version."""
+
+    __tablename__ = "document_approvals"
+    __table_args__ = (
+        UniqueConstraint("version_id", "approver_user_id", name="uq_document_approval_reviewer"),
+        Index("ix_document_approvals_document_created", "document_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    version_id: Mapped[str] = mapped_column(ForeignKey("document_versions.id", ondelete="CASCADE"))
+    version_number: Mapped[int] = mapped_column(Integer)
+    approver_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    decision: Mapped[str] = mapped_column(String(20))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

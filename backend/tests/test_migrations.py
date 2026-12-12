@@ -19,6 +19,7 @@ EXPECTED_TABLES = {
     "documents",
     "document_versions",
     "audit_events",
+    "document_approvals",
 }
 
 

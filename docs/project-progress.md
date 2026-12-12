@@ -2,72 +2,94 @@
 
 Updated: 2026-12-12
 Branch: `feat/m1-application-foundation`
-Base commit: `f88a0d177eaeed14788d98c4837042807ba0649b` (last remote-CI-verified; CI run `48607243689`). Batch below is locally verified; remote CI not yet run on it.
+Base commit: `952789acbadb759aef053ade810182e3e442ac3e` (last remote commit; remote CI not
+observed from this session).
 
-## Completed and verified
+## Completed and verified (earlier batches)
 
-- Milestone 0 remote CI proof: 16 passing tests, controlled failure observed, correction verified.
-- Application CI is valid on `main` and uses SHA-pinned Node 24 actions, minimal permissions and checkout without persisted credentials.
-- Genuine package-manager-generated lockfiles are committed:
-  - `requirements-dev.lock` is hash-locked and installed with `pip --require-hashes`.
-  - `frontend/package.json` uses exact direct-dependency versions and matches `frontend/package-lock.json`.
-- Application CI run `48605137816` passed against feature-branch commit `be12f21c1823c44e368b2f1d05dadfcddb6253cc`:
-  - Python 3.12.16 installation, Ruff formatting and lint passed.
-  - 26 backend tests passed with 95.08% coverage; the 85% gate remains enforced.
-  - Alembic upgrade/schema-drift/downgrade validation passed on isolated SQLite.
-  - Node 24.22.3 and npm 11.19.1 ran `npm ci`; npm reported zero vulnerabilities.
-  - Frontend lint, TypeScript type-check, 4 Vitest tests and the Vite production build passed.
-- FastAPI backend and React/TypeScript frontend are wired through the typed research API client.
-- Authentication uses opaque hash-stored sessions, idle expiry, CSRF validation and login lockout controls.
-- Negative security tests cover unauthenticated access, invalid credentials, lockout, CSRF rejection, invalid sessions and idle expiry.
-- Admin/Staff roles and server-enforced matter-level access are implemented and tested.
-- The frontend restores sessions, provides login/logout, lists server-authorised matters, supports matter selection and displays the synthetic research workspace.
-- The disabled-by-default NVIDIA NIM adapter has mocked contract tests; no real provider call or credential has been used.
-- The temporary lockfile bootstrap workflow is removed from the feature branch.
+- Milestone 0 remote CI proof and valid Application CI on `main`.
+- Genuine lockfiles: hash-locked `requirements-dev.lock`, exact `frontend/package.json` with
+  `package-lock.json`.
+- Application CI run `48605137816` passed against `be12f21` (Python, Ruff, tests, coverage gate,
+  Alembic upgrade/drift/downgrade, Node lint/typecheck/tests/build).
+- FastAPI backend, React/TypeScript frontend, opaque hash-stored sessions, CSRF, lockout,
+  matter-level authorization, immutable document versions, audit ledger.
+- Disabled-by-default NVIDIA NIM adapter with mocked contract tests.
+- Batch `952789a`: action-level matter permissions (`document.read`, `document.write`,
+  `audit.read`) and the document-scoped audit timeline endpoint.
 
-## Batch: action-level matter permissions and document timeline (local verification only)
+## This batch — document screens and exact-version approvals (locally verified)
 
-- `backend/blackcoat/permissions.py`: deny-by-default role/action matrix. Owner and contributor: all actions; reviewer: read plus audit read; viewer: matter and document read only. Admin retains full access.
-- `require_matter_access` takes a `MatterAction`; non-members still get 404, members lacking the action get 403.
-- Document list/detail require `document.read`; create and version require `document.write`; audit listing and the new `GET .../documents/{id}/timeline` require `audit.read`.
-- New `GET /matters/{id}/documents/{document_id}` and `/timeline` (document-scoped audit events).
-- Known: `migrations/` has 2 ruff findings (import order in env.py, one 103-char line plus formatting in revision 0002); CI ruff covers `backend/` only, so they are unchecked. Not changed here to leave migration history untouched.
-- Local results (Python 3.12.3, ruff 0.17.6 from lockfile): 36 backend tests passed, 96.19% coverage, ruff check/format clean. Frontend and Alembic CI job not re-run locally.
-- Not verified: remote GitHub Actions run (Actions tools not exposed in this session).
+Frontend document management (Priority A):
 
-## Current architecture decisions
+- `frontend/src/DocumentPanel.tsx` and `frontend/src/documents.css`: matter document list,
+  document detail, immutable version table, audit timeline, error/empty/loading states and
+  keyboard-focusable controls.
+- `frontend/src/api.ts`: typed `listDocuments`, `getDocument`, `documentTimeline`,
+  `recordApproval` and the document/approval view types.
+- `frontend/src/App.tsx`: side navigation switches between Research and Documents for the
+  selected matter; crumb shows the active section.
+- A viewer-role response to the timeline endpoint (403) shows a restricted notice instead of an
+  error. The server stays authoritative.
 
-- Modular monolith for the initial application.
-- FastAPI backend, React/TypeScript frontend and PostgreSQL as the intended transactional source of truth.
-- SQLite is limited to local development and isolated tests; it is not the production database decision.
-- AI output cannot approve professional work or perform external communications.
-- Synthetic evidence remains explicitly labelled until governed legal sources are introduced.
-- NVIDIA NIM remains isolated behind a provider adapter and BlackCoat Guard and is disabled without explicit configuration.
-- Authentication failures are generic; unauthorised matter access returns 404 to avoid disclosing whether another matter exists.
-- Frontend tests scope controls by semantic region where repeated labels are intentional.
+Exact-version approvals (Priority B):
 
-## Outstanding bugs and security work
+- `backend/blackcoat/models.py`: `DocumentApproval` and `ApprovalDecision`.
+- `backend/blackcoat/permissions.py`: new `document.approve` action. Contributors no longer hold
+  every action; owners and reviewers can approve.
+- `backend/blackcoat/documents.py`:
+  - `GET /matters/{id}/documents/{document_id}/approvals`
+  - `POST /matters/{id}/documents/{document_id}/versions/{version_id}/approvals`
+  - Latest-version-only review, no self-approval, one decision per approver per version,
+    `superseded` flag for earlier-version approvals, `approval_state` on the document view.
+  - Audit events `document.version_approved` / `document.version_rejected`.
+- `backend/blackcoat/matters.py`: matter views now include the caller's `matter_role`.
+- Migration `20261212_0004_document_approvals`.
+- ADR `docs/adr/0003-exact-version-approvals.md` explains the decision.
+- Reviewer UI: approve/reject with an optional note, shown only when the server-reported role
+  allows approval and the latest version was uploaded by another user.
 
-- PostgreSQL migration execution is not yet exercised by CI; SQLite cannot verify PostgreSQL-specific type behaviour.
-- Admin MFA, session-management screens, production rate limiting and production cookie/deployment validation remain outstanding.
-- No production secret manager, object storage, malware scanning or immutable audit ledger exists yet.
-- Document upload, versioning and extraction/classification pipelines are not implemented.
-- Legal evidence, source provenance and citation-verification entities are not implemented.
-- The development-only synthetic research path must remain unavailable in production.
-- Do not send confidential client data to external inference by default.
-- Do not commit credentials or real legal/client documents.
+## Test results (local, this batch)
+
+Environment: Windows, Python 3.12.10 (venv), Node 24.19.0.
+
+- Backend: `ruff check backend` passed; `ruff format --check backend` passed.
+- Backend: 42 tests passed, coverage 96.51% (85% gate enforced).
+- Alembic: upgrade to head, model/schema drift check and downgrade to base passed inside
+  `test_migrations.py`.
+- Frontend: `npm run lint`, `npm run typecheck`, 8 Vitest tests and `npm run build` passed.
+- Runtime smoke: uvicorn health returned `{"status":"ok","ai_enabled":false}`; unauthenticated
+  document request returned 401; Vite dev server served the app (HTTP 200).
+
+## Not verified
+
+- Remote GitHub Actions run for this batch (no Actions access in this session).
+- PostgreSQL execution of migration `20261212_0004` (SQLite only locally).
+- The new document and approval screens were not opened in a real browser or checked for visual
+  regression. Only jsdom tests and a dev-server HTTP check were run.
+- Upload, binary storage, extraction and real legal sources remain unimplemented.
+
+## Known limitations and outstanding risks
+
+- Approvals are metadata only; there is no approval inbox, no notification and no admin UI.
+- `migrations/` still has minor Ruff findings and CI lint covers `backend/` only.
+- No object storage, malware scanning or immutable audit ledger exists yet.
+- The development research endpoint must stay unavailable in production.
+- `document_approvals` has no PostgreSQL-specific index or constraint validation yet.
 
 ## Pending milestones
 
-1. Add PostgreSQL-backed migration/integration validation through a reviewed CI change when authorised.
-2. Implement append-only audit events for authentication, matter access and future document actions.
-3. Implement document metadata, immutable versions and processing-state models before object-storage integration.
-4. Add legal source, passage and evidence entities with provenance and content hashes.
-5. Bind research requests to an authorised matter and recorded evidence set.
-6. Add deterministic citation identity and passage-support checks before accepting a governed corpus.
-7. Add Admin MFA and session-management controls.
-8. Expand the professional frontend for documents, evidence inspection and audit visibility.
+1. PostgreSQL-backed migration and integration validation through a reviewed CI change.
+2. Secure multipart upload with a storage abstraction, MIME validation, size limits, hashing on
+   the server and quarantine states.
+3. Legal source, passage and evidence entities with provenance and content hashes.
+4. Deterministic citation identity and passage-support checks before a governed corpus.
+5. Redis abstraction for rate limiting and caching (standalone first, cluster-ready keys).
+6. Admin MFA and session-management screens.
 
 ## Exact next engineering task
 
-Add document-management frontend screens (list, version history, audit timeline) using the new detail/timeline endpoints, then exact-version approvals and secure upload with an object-storage abstraction. Preserve the 85% backend coverage gate. No merge or deployment is authorised.
+Priority C: secure document ingestion. Add a storage abstraction (local dev backend first),
+multipart upload with server-side SHA-256, media-type and size validation, quarantine state
+before `available`, authorized download, and page-aware PDF extraction with source-page
+provenance. Keep the 85% coverage gate and do not enable external inference.

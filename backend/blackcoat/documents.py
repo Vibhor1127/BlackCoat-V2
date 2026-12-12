@@ -1,6 +1,8 @@
-"""Matter-authorized document metadata and immutable version endpoints."""
+"""Matter-authorized document metadata, immutable versions and exact-version approvals."""
 
 import json
+from datetime import datetime
+from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
@@ -8,7 +10,14 @@ from sqlalchemy import func, select
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .matters import require_matter_access
-from .models import AuditEvent, Document, DocumentProcessingState, DocumentVersion
+from .models import (
+    ApprovalDecision,
+    AuditEvent,
+    Document,
+    DocumentApproval,
+    DocumentProcessingState,
+    DocumentVersion,
+)
 from .permissions import MatterAction
 
 router = APIRouter(prefix="/matters/{matter_id}/documents", tags=["documents"])
@@ -34,6 +43,22 @@ class DocumentCreate(VersionCreate):
     title: str = Field(min_length=1, max_length=240)
 
 
+class ApprovalCreate(BaseModel):
+    decision: Literal["approved", "rejected"]
+    note: str | None = Field(default=None, max_length=2000)
+
+
+class ApprovalView(BaseModel):
+    id: str
+    version_id: str
+    version_number: int
+    decision: str
+    note: str | None
+    approver_user_id: str
+    created_at: datetime
+    superseded: bool
+
+
 class VersionView(BaseModel):
     id: str
     version_number: int
@@ -42,17 +67,29 @@ class VersionView(BaseModel):
     size_bytes: int
     sha256: str
     processing_state: str
+    uploaded_by_id: str
+    approvals: list[ApprovalView] = []
 
 
 class DocumentView(BaseModel):
     id: str
     matter_id: str
     title: str
+    approval_state: str
     versions: list[VersionView]
 
 
-def _version_view(version: DocumentVersion) -> VersionView:
-    return VersionView.model_validate(version, from_attributes=True)
+def _approval_view(approval: DocumentApproval, latest_version_id: str | None) -> ApprovalView:
+    return ApprovalView(
+        id=approval.id,
+        version_id=approval.version_id,
+        version_number=approval.version_number,
+        decision=approval.decision,
+        note=approval.note,
+        approver_user_id=approval.approver_user_id,
+        created_at=approval.created_at,
+        superseded=approval.version_id != latest_version_id,
+    )
 
 
 def _document_view(db: DbDependency, document: Document) -> DocumentView:
@@ -61,11 +98,37 @@ def _document_view(db: DbDependency, document: Document) -> DocumentView:
         .where(DocumentVersion.document_id == document.id)
         .order_by(DocumentVersion.version_number)
     ).all()
+    approvals = db.scalars(
+        select(DocumentApproval)
+        .where(DocumentApproval.document_id == document.id)
+        .order_by(DocumentApproval.created_at, DocumentApproval.id)
+    ).all()
+    latest_version_id = versions[-1].id if versions else None
+    latest_approvals = [item for item in approvals if item.version_id == latest_version_id]
+    approval_state = latest_approvals[-1].decision if latest_approvals else "unreviewed"
     return DocumentView(
         id=document.id,
         matter_id=document.matter_id,
         title=document.title,
-        versions=[_version_view(version) for version in versions],
+        approval_state=approval_state,
+        versions=[
+            VersionView(
+                id=version.id,
+                version_number=version.version_number,
+                original_filename=version.original_filename,
+                media_type=version.media_type,
+                size_bytes=version.size_bytes,
+                sha256=version.sha256,
+                processing_state=version.processing_state,
+                uploaded_by_id=version.uploaded_by_id,
+                approvals=[
+                    _approval_view(item, latest_version_id)
+                    for item in approvals
+                    if item.version_id == version.id
+                ],
+            )
+            for version in versions
+        ],
     )
 
 
@@ -137,6 +200,44 @@ def create_document(
     return _document_view(db, document)
 
 
+def _get_document(db: DbDependency, matter_id: str, document_id: str) -> Document:
+    document = db.scalar(
+        select(Document).where(Document.id == document_id, Document.matter_id == matter_id)
+    )
+    if document is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
+    return document
+
+
+def _get_version(db: DbDependency, document: Document, version_id: str) -> DocumentVersion:
+    version = db.scalar(
+        select(DocumentVersion).where(
+            DocumentVersion.id == version_id,
+            DocumentVersion.document_id == document.id,
+        )
+    )
+    if version is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document version not found")
+    return version
+
+
+def _latest_version_id(db: DbDependency, document: Document) -> tuple[str | None, int]:
+    latest = db.scalar(
+        select(func.max(DocumentVersion.version_number)).where(
+            DocumentVersion.document_id == document.id
+        )
+    )
+    if latest is None:
+        return None, 0
+    version_id = db.scalar(
+        select(DocumentVersion.id).where(
+            DocumentVersion.document_id == document.id,
+            DocumentVersion.version_number == latest,
+        )
+    )
+    return version_id, latest
+
+
 @router.post(
     "/{document_id}/versions",
     response_model=VersionView,
@@ -151,11 +252,7 @@ def create_version(
     _csrf: CsrfProtection,
 ) -> VersionView:
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_WRITE)
-    document = db.scalar(
-        select(Document).where(Document.id == document_id, Document.matter_id == matter_id)
-    )
-    if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
+    document = _get_document(db, matter_id, document_id)
     duplicate = db.scalar(
         select(DocumentVersion).where(
             DocumentVersion.document_id == document.id,
@@ -164,14 +261,10 @@ def create_version(
     )
     if duplicate is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "Document version already exists")
-    latest = db.scalar(
-        select(func.max(DocumentVersion.version_number)).where(
-            DocumentVersion.document_id == document.id
-        )
-    )
+    _, latest = _latest_version_id(db, document)
     version = DocumentVersion(
         document_id=document.id,
-        version_number=(latest or 0) + 1,
+        version_number=latest + 1,
         original_filename=payload.original_filename,
         media_type=payload.media_type,
         size_bytes=payload.size_bytes,
@@ -192,16 +285,17 @@ def create_version(
         {"document_id": document.id, "version": version.version_number, "sha256": payload.sha256},
     )
     db.commit()
-    return _version_view(version)
-
-
-def _get_document(db: DbDependency, matter_id: str, document_id: str) -> Document:
-    document = db.scalar(
-        select(Document).where(Document.id == document_id, Document.matter_id == matter_id)
+    return VersionView(
+        id=version.id,
+        version_number=version.version_number,
+        original_filename=version.original_filename,
+        media_type=version.media_type,
+        size_bytes=version.size_bytes,
+        sha256=version.sha256,
+        processing_state=version.processing_state,
+        uploaded_by_id=version.uploaded_by_id,
+        approvals=[],
     )
-    if document is None:
-        raise HTTPException(status.HTTP_404_NOT_FOUND, "Document not found")
-    return document
 
 
 @router.get("/{document_id}", response_model=DocumentView)
@@ -210,6 +304,94 @@ def get_document(
 ) -> DocumentView:
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_READ)
     return _document_view(db, _get_document(db, matter_id, document_id))
+
+
+@router.get("/{document_id}/approvals", response_model=list[ApprovalView])
+def list_approvals(
+    matter_id: str, document_id: str, db: DbDependency, user: CurrentUser
+) -> list[ApprovalView]:
+    require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_READ)
+    document = _get_document(db, matter_id, document_id)
+    latest_version_id, _ = _latest_version_id(db, document)
+    approvals = db.scalars(
+        select(DocumentApproval)
+        .where(DocumentApproval.document_id == document.id)
+        .order_by(DocumentApproval.created_at, DocumentApproval.id)
+    ).all()
+    return [_approval_view(item, latest_version_id) for item in approvals]
+
+
+@router.post(
+    "/{document_id}/versions/{version_id}/approvals",
+    response_model=ApprovalView,
+    status_code=status.HTTP_201_CREATED,
+)
+def record_approval(
+    matter_id: str,
+    document_id: str,
+    version_id: str,
+    payload: ApprovalCreate,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> ApprovalView:
+    """Record a professional decision on one exact version.
+
+    Approvals target the exact version. A later version supersedes earlier approvals,
+    and a contributor can never approve their own submission.
+    """
+    require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_APPROVE)
+    document = _get_document(db, matter_id, document_id)
+    version = _get_version(db, document, version_id)
+    latest_version_id, _ = _latest_version_id(db, document)
+    if version.id != latest_version_id:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Only the latest document version can be reviewed"
+        )
+    if version.uploaded_by_id == user.id:
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN, "A reviewer cannot approve their own submission"
+        )
+    existing = db.scalar(
+        select(DocumentApproval).where(
+            DocumentApproval.version_id == version.id,
+            DocumentApproval.approver_user_id == user.id,
+        )
+    )
+    if existing is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This version already has your review decision"
+        )
+    approval = DocumentApproval(
+        document_id=document.id,
+        version_id=version.id,
+        version_number=version.version_number,
+        approver_user_id=user.id,
+        decision=payload.decision,
+        note=payload.note,
+    )
+    db.add(approval)
+    db.flush()
+    event_type = (
+        "document.version_approved"
+        if payload.decision == ApprovalDecision.APPROVED
+        else "document.version_rejected"
+    )
+    _audit(
+        db,
+        user,
+        matter_id,
+        event_type,
+        "document_version",
+        version.id,
+        {
+            "document_id": document.id,
+            "version": version.version_number,
+            "decision": payload.decision,
+        },
+    )
+    db.commit()
+    return _approval_view(approval, latest_version_id)
 
 
 class TimelineEvent(BaseModel):
