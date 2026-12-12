@@ -32,11 +32,13 @@ SIGN_IN_SECRET = "upload-test-password"  # noqa: S105 - synthetic test fixture o
 
 
 def make_settings(tmp_path: Path, **overrides: object) -> Settings:
-    return Settings(
-        environment="test",
-        storage_local_root=str(tmp_path / "objects"),
-        **overrides,
-    )
+    values: dict[str, object] = {
+        "environment": "test",
+        "storage_local_root": str(tmp_path / "objects"),
+        "ocr_enabled": False,
+    }
+    values.update(overrides)
+    return Settings(**values)  # type: ignore[arg-type]
 
 
 def override_db() -> Generator[Session, None, None]:

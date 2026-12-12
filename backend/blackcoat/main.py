@@ -8,6 +8,7 @@ from .audit import router as audit_router
 from .auth import router as auth_router
 from .config import get_settings
 from .documents import router as documents_router
+from .legal_sources import router as legal_sources_router
 from .matters import router as matters_router
 from .uploads import router as uploads_router
 
@@ -33,6 +34,7 @@ def create_app() -> FastAPI:
     app.include_router(documents_router, prefix=settings.api_prefix)
     app.include_router(uploads_router, prefix=settings.api_prefix)
     app.include_router(audit_router, prefix=settings.api_prefix)
+    app.include_router(legal_sources_router, prefix=settings.api_prefix)
     return app
 
 

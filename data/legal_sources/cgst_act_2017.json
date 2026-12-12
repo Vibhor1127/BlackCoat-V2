@@ -1,0 +1,19 @@
+{
+  "source_key": "in:parliament:cgst-act:2017",
+  "source_type": "statute",
+  "title": "The Central Goods and Services Tax Act, 2017",
+  "short_title": "CGST Act, 2017",
+  "issuing_authority": "Parliament of India",
+  "jurisdiction": "India (Central)",
+  "citation": "CGST Act, 2017",
+  "canonical_url": "https://www.indiacode.nic.in/handle/123456789/15689",
+  "source_url": "https://www.indiacode.nic.in/bitstream/123456789/15689/1/A2017-12.pdf",
+  "version_label": "India Code as on 2026-06-11",
+  "sha256": "c4dbd51f0355360e63d8a25560547f9e7e00b3af349d8666265ab60b4610cf24",
+  "retrieved_at": "2026-12-12T00:00:00Z",
+  "effective_from": "2017-07-01T00:00:00Z",
+  "license_status": "official_publication_review_pending",
+  "reuse_allowed": false,
+  "acquisition_method": "official_download",
+  "act_label": "CGST Act, 2017"
+}

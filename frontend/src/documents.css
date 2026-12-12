@@ -64,6 +64,7 @@
 .page-list li{border:1px solid var(--line);border-radius:10px;padding:.8rem .9rem;background:var(--bg)}
 .page-list strong{font-size:.8rem}
 .page-list small{margin-left:.5rem;color:var(--muted);font-size:.7rem}
+.page-list .state{margin-left:.5rem}
 .page-list p{margin:.45rem 0 0;font-size:.84rem;line-height:1.55;white-space:pre-wrap;word-break:break-word}
 @media (max-width:720px){.upload-form{max-width:none}}
 .doc-table .download-link{display:flex;margin-top:.3rem}

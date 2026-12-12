@@ -396,7 +396,15 @@ export function DocumentPanel({
               {pages.map((page) => (
                 <li key={page.page_number}>
                   <strong>Page {page.page_number}</strong>
-                  <small>{page.char_count} characters</small>
+                  <small>
+                    {page.char_count} characters ·{' '}
+                    {page.extraction_method === 'ocr'
+                      ? `OCR${page.ocr_confidence == null ? '' : ` ${page.ocr_confidence}% confidence`}`
+                      : 'PDF text layer'}
+                  </small>
+                  {page.uncertain && (
+                    <span className="state state-quarantined">OCR uncertain · unverified</span>
+                  )}
                   <p>{page.text || 'No machine-readable text on this page.'}</p>
                 </li>
               ))}

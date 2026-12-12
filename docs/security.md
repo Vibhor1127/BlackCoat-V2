@@ -35,19 +35,43 @@
 - Downloads, page reads and approvals require `processing_state = available`. Rejected and
   quarantined originals never reach a viewer or a reviewer.
 - PDF parsing is bounded by page count and characters per page.
+- Pages below the text threshold are OCRed with a bounded page count, DPI and
+  per-page timeout. OCR output records confidence and is always `verified=false`;
+  low-confidence or failed OCR is marked uncertain. Uncertain text is never
+  presented as a verified legal fact.
+- A job fence and lease are checked under a row lock before any page or version
+  write. A stale worker cannot overwrite a newer claim.
+- Upload applies queue backpressure from the authoritative pending/running job
+  count, returning 503 with `Retry-After`.
+- Worker metrics expose counters and queue depth on a loopback interface only.
 - Download requires `document.read`, returns `Cache-Control: private, no-store`,
   `X-Content-Type-Options: nosniff` and an attachment disposition, and writes an audit event.
 - A failed database commit deletes the stored file, so no orphan blob remains.
-- Upload rate limiting uses the cache layer when Redis is configured.
+- Upload rate limiting uses the cache layer when Redis is configured. Redis is used only
+  for throttling and caching; authorization never depends on it, so a cache outage fails
+  open for throttling and does not grant access.
+- Cache keys include matter and user identity. TTLs, invalidation and atomic increments are
+  verified against a standalone Redis instance.
+- ClamAV was verified against a real local daemon with a clean payload and an EICAR fixture.
+  Scanner outage and detection failure keep the file quarantined; malware is rejected.
+
+## Legal source controls
+
+- Only hash-pinned official source files are ingested. Each version is immutable and keeps
+  the exact SHA-256, storage key, retrieval time and acquisition method.
+- Authenticity is separate from legal applicability. Source versions and passages expose
+  `verification_state` and `professional_review_state`; the initial CGST corpus is pending
+  professional review and its licence is under review.
+- Retrieved passages must come from a source-verified, non-rejected version. A citation
+  that does not resolve to a passage returns a not-found status, never a guess.
 
 ## Not implemented yet
 
 - Encryption at rest and S3/MinIO storage. The S3 backend fails closed until a reviewed adapter
-  exists.
-- OCR, table extraction and document classification.
+  exists. ADR 0008 defines the encryption and restore plan.
+- Table extraction, document classification and professional review of legal sources.
 - Immutable audit storage, MFA, secret manager and backup restoration.
-- A live ClamAV instance was not available in this environment, so the client and the job
-  boundary were tested with fakes and the real socket protocol was exercised in unit tests.
+- Production ClamAV signature updates; the verification daemon used a custom EICAR signature.
 
 ## Required before confidential client data
 

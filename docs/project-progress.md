@@ -2,7 +2,7 @@
 
 Updated: 2026-12-12
 Branch: `feat/m1-application-foundation`
-Remote base: `27be4fe` (pushed). This batch is committed on top.
+Remote base: `215cab2` (pushed). This batch is committed on top.
 
 ## Completed and verified (earlier batches)
 
@@ -14,86 +14,123 @@ Remote base: `27be4fe` (pushed). This batch is committed on top.
 - `a0f871c`: document screens, version history and exact-version approvals.
 - `27be4fe`: secure ingestion, page extraction, storage and cache abstraction, PostgreSQL
   migration verification and browser review.
+- `215cab2`: durable PostgreSQL jobs, ClamAV gate, fail-closed processing and polling UI.
 
-## Current batch — durable processing and malware gate
+## Current batch — bounded infrastructure and governed GST sources
 
-### Durable jobs
+### OCR
 
-- `backend/blackcoat/models.py`: `ProcessingJob` and `JobState`. One job per version and
-  job type, with attempts, availability time, lease, worker id and last error.
-- `backend/blackcoat/jobs.py`:
-  - enqueue in the upload transaction,
-  - `recover_expired_jobs` for crashed workers,
-  - `claim_next_job` with `FOR UPDATE SKIP LOCKED`,
-  - bounded retries with delay, terminal rejection after the attempt limit,
-  - idempotent page writes,
-  - audit events for clean scans, extraction and malware detection.
-- Upload no longer parses or extracts. It stores the file, records the hash and leaves the
-  version `quarantined`.
-- `scripts/processing_worker.py` runs continuously or with `--once`.
-- Migration `20261212_0006_processing_jobs`.
+- `backend/blackcoat/ocr.py`: Tesseract TSV parsing, bounded DPI and pixel count, per-page
+  timeout, `eng+hin`, page-level confidence.
+- Only pages under `ocr_min_chars` are OCRed; at most `ocr_max_pages_per_job` per document.
+- Pages record `extraction_method`, engine, confidence, `uncertain` and `verified`. OCR text
+  is never written as verified. A page is uncertain when confidence is below the threshold
+  or OCR fails.
+- Missing Tesseract or language data is a retryable configuration error; the file stays
+  quarantined.
+- Real Tesseract 5.5.3 at `C:/tmp/Tesseract-OCR` verified with `eng`, `hin` and `osd`;
+  `scripts/verify_ocr.py` returned confidence 95.93 on a synthetic Hindi and English image.
 
-### Security gate
+### Worker safety and observability
 
-- `backend/blackcoat/scan.py`: `MalwareScanner` protocol, ClamAV INSTREAM client and a
-  fail-closed default. Production settings are rejected unless ClamAV is selected.
-- Downloads, extracted pages and approvals require `available`. A quarantined or rejected
-  file cannot reach a viewer or reviewer.
-- `GET .../versions/{id}/processing` exposes job state, attempts and last error.
-- The document panel polls that endpoint while a version is pending or quarantined, then
-  refreshes the document and pages.
+- Jobs carry a monotonic `fence`. The worker locks the job and checks worker id, fence and
+  lease before every write. A stale worker cannot overwrite a newer lease.
+- Expired leases are recovered; the concurrent claim test still uses
+  `FOR UPDATE SKIP LOCKED`.
+- Upload applies backpressure from the authoritative pending/running count
+  (`max_pending_jobs`, default 1000) and returns 503 with `Retry-After`.
+- `backend/blackcoat/metrics.py` exposes Prometheus text metrics on a loopback-only port:
+  claimed/completed/failed counters, bounded duration quantiles and queue gauges.
+- `scripts/processing_worker.py --metrics-port 9101` passed `/healthz` and `/metrics`
+  against the real database.
+
+### Real ClamAV and Redis verification
+
+- ClamAV 1.5.5 portable daemon on `127.0.0.1:3310` with a custom EICAR signature.
+  `scripts/verify_clamav.py` passed both a clean payload and the EICAR fixture; the fixture
+  was identified as `Eicar-Test-Signature.UNOFFICIAL`.
+- Unit and integration tests cover scanner outage (retry, file stays quarantined), daemon
+  detection failure (fail closed), malware (terminal rejection), and rejected files never
+  becoming downloadable.
+- Redis 5.0.14.1 on `127.0.0.1:6380`. `scripts/verify_redis.py` passed TTL expiry, explicit
+  invalidation, 500 concurrent atomic increments, matter/user key isolation and outage
+  behaviour (throttling fails open only; authorization never depends on Redis).
+- Redis Cluster readiness is retained in the key design and configuration; no cluster is
+  provisioned.
+
+### Governed legal sources (Priority 2)
+
+- `LegalSource`, `LegalSourceVersion` and `LegalPassage` with migration
+  `20261212_0008_legal_sources`.
+- Immutable versions record SHA-256, storage key, retrieval and effective dates,
+  acquisition method, supersession, source verification and separate professional review.
+- `backend/blackcoat/citations.py`: deterministic canonical citation identity and section
+  resolution. A verified Act source resolves `s. 9` to the `section:9` passage. A missing
+  section returns `citation_not_found_in_source`; a missing or unverified source returns
+  `not_found` or `source_unverified`.
+- `backend/blackcoat/retrieval.py`: PostgreSQL English FTS with a GIN index and rank
+  ordering; SQLite fallback for development. Only source-verified, non-rejected versions
+  are searchable.
+- `backend/blackcoat/legal_sources.py`: list, detail, passage search and citation verify
+  endpoints under `/api/v1/legal`.
+- Official India Code CGST Act, 2017 PDF (1.21 MB, 131 pages) pinned by SHA-256
+  `c4dbd51f0355360e63d8a25560547f9e7e00b3af349d8666265ab60b4610cf24`.
+  `scripts/ingest_cgst.py` verifies the hash, stores the original, and ingests **757
+  passages covering all 174 sections**. The running API returned `verified` for
+  `CGST Act 2017 s. 9` with page and passage provenance.
+- Licence status is `official_publication_review_pending`, `reuse_allowed` false, and
+  professional review is `pending`. Source authenticity is not legal applicability.
+
+### Documentation
+
+- ADR 0007: bounded OCR, worker fencing and backpressure.
+- ADR 0008: encrypted storage and backup/restore evaluation (not implemented).
+- ADR 0009: governed source registry, versioning and PostgreSQL FTS.
 
 ## Test results (local)
 
-Environment: Windows, Python 3.12.10, Node 24.19.0.
+Environment: Windows, Python 3.12.10, Node 24.19.0, Tesseract 5.5.3, ClamAV 1.5.5,
+Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
 
-- Backend: ruff check and format clean; 72 tests pass; coverage 92.76% (85% gate).
+- Backend: 90 tests pass; coverage 91% (85% gate); ruff check and format clean.
 - Frontend: lint, typecheck, 11 Vitest tests and production build pass.
-- PostgreSQL 17.6 (portable, port 55432):
-  `scripts/verify_postgres_migrations.py` passed. Upgrade to head with 10 tables and no
-  drift, downgrade to base, second upgrade, unique constraints (including
-  `uq_processing_job_version_type`), indexes, duplicate and foreign-key checks.
-- Concurrent claim check on real PostgreSQL: two open transactions used
-  `FOR UPDATE SKIP LOCKED` and received different jobs (`j1`, `j2`).
-- Unit tests cover clean scan, infected file, scanner outage with retry, unreadable PDF,
-  expired lease, access control, ClamAV clean/found replies and an unreachable daemon.
-- Browser (local Chromium, 1440x900): a 890-byte two-page PDF was uploaded through the
-  page's authenticated fetch (the automation could not set the native file input). The
-  detail first showed `QUARANTINED` and "Processing attempt 0 of 5". A worker with a test
-  scanner then processed it; the panel polled and changed to `AVAILABLE`, showed both
-  extracted pages and the scan/extraction audit events. Download is hidden until the
-  version is available.
+- PostgreSQL verifier passed: 13 tables, no schema drift, downgrade to base, second
+  upgrade, all constraints/indexes, OCR and fence columns, duplicate/FK checks, concurrent
+  claims (`j1`, `j2`), FTS query returning the seeded passage and the GIN index present.
+- SQLite migration test passes from base through 0008.
 
 ## Not verified
 
-- A live ClamAV daemon was not available. The socket client and the job boundary were
-  tested with fakes and a development test scanner; no real malware sample was scanned.
+- Full ClamAV production signature database. The live daemon used only the custom EICAR
+  signature, which proves the protocol and fail-closed path, not production malware recall.
+- Sustained parallel worker throughput and real queue saturation. Atomic claims, fencing
+  and backpressure returns are tested; load is not benchmarked.
+- Redis Cluster failover; only a standalone instance is provisioned.
+- Encrypted storage, backup and restoration drills. ADR 0008 defines the plan only.
+- Browser review of OCR pages and the legal APIs. The API was exercised with authenticated
+  requests; no new legal UI was added.
 - Remote GitHub Actions for this batch (no Actions access in this session).
-- Submitting the upload form with a real mouse and file picker. The browser run used the
-  page's authenticated fetch because the automation cannot fill a native file input.
-- Parallel worker processes under sustained load. The atomic claim is verified; throughput
-  and backpressure are not measured.
 
 ## Known limitations and outstanding risks
 
-- Local storage only; S3/MinIO remains a fail-closed stub.
-- No OCR for scanned PDFs; a file without a text layer is rejected after a clean scan.
-- No encryption at rest, no immutable audit storage and no worker metrics yet.
-- The development default scanner rejects documents after the retry limit. This is
-  intentional; ClamAV must be installed and configured to publish documents.
-- Redis remains optional and no cluster is provisioned.
+- Local unencrypted storage only; S3/MinIO remains a fail-closed stub.
+- Legal source is hash-verified but professionally unreviewed. Answers must not present it
+  as legal advice or a verified interpretation.
+- Only one source (CGST Act) is ingested. IGST, SGST, rules, circulars and judgments remain.
+- PostgreSQL FTS is lexical; no embeddings or semantic ranking yet.
+- Redis is a Windows port for verification, not a production deployment.
 
 ## Pending milestones
 
-1. OCR for scanned notices and orders, as a separate job type.
-2. Encryption at rest, S3/MinIO adapter and malware-scanner deployment guidance.
-3. Worker metrics, queue-depth alerting and a PostgreSQL job in CI.
-4. Legal source registry, passages and evidence entities with provenance.
-5. Deterministic citation identity and passage-support checks before a governed corpus.
-6. NVIDIA NIM online intelligence behind the provider-independent gateway.
-7. Admin MFA and session-management screens.
+1. Professional review workflow for source versions and passage-level legal acceptance.
+2. Citation-to-answer support checks and retrieval UX over governed passages.
+3. Additional authoritative GST sources (IGST, SGST, rules, circulars) with versioning.
+4. Encryption at rest, tested backups and a reviewed S3/MinIO adapter.
+5. Admin MFA, session management and immutable audit storage.
+6. NVIDIA NIM online intelligence behind the provider-independent gateway, with benchmarks.
 
 ## Exact next engineering task
 
-Add OCR as a bounded second processing step for pages with little or no text, keep the
-provenance of each extractor, and extend the PostgreSQL verifier and worker metrics.
+Build the professional review workflow for legal source versions and passage-level
+acceptance, then expose citation verification in the matter workspace so answers can cite
+governed passages with visible review state.

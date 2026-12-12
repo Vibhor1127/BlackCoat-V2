@@ -45,6 +45,17 @@ class Settings(BaseSettings):
     clamav_port: int = 3310
     clamav_timeout_seconds: float = 10.0
     processing_lease_seconds: int = 300
+    max_pending_jobs: int = 1000
+
+    # Bounded page-level OCR. OCR text is always marked unverified.
+    ocr_enabled: bool = True
+    ocr_command: str = "tesseract"
+    ocr_languages: str = "eng+hin"
+    ocr_timeout_seconds: float = 30.0
+    ocr_min_chars: int = 80
+    ocr_max_pages_per_job: int = 20
+    ocr_image_dpi: int = 200
+    ocr_confidence_threshold: float = 60.0
 
     # Cache and rate-limit layer. PostgreSQL stays authoritative; Redis is optional.
     redis_mode: Literal["disabled", "standalone", "cluster", "sentinel"] = "disabled"

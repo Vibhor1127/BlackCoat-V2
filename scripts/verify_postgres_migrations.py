@@ -28,6 +28,9 @@ EXPECTED_TABLES = {
     "document_approvals",
     "document_pages",
     "processing_jobs",
+    "legal_sources",
+    "legal_source_versions",
+    "legal_passages",
     "audit_events",
 }
 
@@ -56,6 +59,17 @@ def main() -> int:
         diff = compare_metadata(
             MigrationContext.configure(connection, opts={"compare_type": True}), Base.metadata
         )
+        # The FTS GIN index is intentionally PostgreSQL-only and has no
+        # portable SQLAlchemy metadata counterpart.
+        diff = [
+            item
+            for item in diff
+            if not (
+                isinstance(item, tuple)
+                and item[0] == "remove_index"
+                and getattr(item[1], "name", None) == "ix_legal_passages_fts"
+            )
+        ]
         if diff:
             fail(f"schema drift: {diff}")
         print(f"upgrade ok: {len(EXPECTED_TABLES)} tables, no drift")
@@ -96,7 +110,19 @@ def main() -> int:
                 fail(f"missing index {expected}")
         print("constraints and indexes ok")
 
+        page_columns = {column["name"] for column in inspect(connection).get_columns("document_pages")}
+        for expected in ("extraction_method", "ocr_confidence", "uncertain", "verified"):
+            if expected not in page_columns:
+                fail(f"missing OCR column {expected}")
+        job_columns = {column["name"] for column in inspect(connection).get_columns("processing_jobs")}
+        if "fence" not in job_columns:
+            fail("missing processing_jobs.fence")
+        print("OCR provenance and worker fence columns ok")
+
     seed_statements = [
+        "delete from legal_passages",
+        "delete from legal_source_versions",
+        "delete from legal_sources",
         "delete from processing_jobs",
         "delete from document_pages",
         "delete from document_approvals",
@@ -132,6 +158,22 @@ def main() -> int:
         " available_at, lease_expires_at, worker_id, last_error, created_at, updated_at)"
         " values ('j2', 'v2', 'document.process', 'pending', 0, 5, now() - interval '1 minute',"
         " null, null, null, now(), now())",
+        "insert into legal_sources (id, source_key, source_type, title, short_title,"
+        " issuing_authority, jurisdiction, citation, citation_key, canonical_url,"
+        " license_status, reuse_allowed, verification_state, created_at, updated_at)"
+        " values ('ls1', 'test:act', 'statute', 'Test Act', 'Test Act', 'Test Authority',"
+        f" 'India', 'Test Act, 2026', '{'c' * 64}', 'https://example.test',"
+        " 'official_publication_review_pending', false, 'source_authentic', now(), now())",
+        "insert into legal_source_versions (id, source_id, version_label, sha256, storage_key,"
+        " media_type, byte_size, source_url, retrieved_at, effective_from, effective_to,"
+        " acquisition_method, verification_state, professional_review_state, supersedes_id,"
+        f" created_at) values ('lv1', 'ls1', 'v1', '{'d' * 64}', null,"
+        " 'application/pdf', 100, 'https://example.test/act.pdf', now(), now(), null,"
+        " 'official_download', 'source_authentic', 'pending', null, now())",
+        "insert into legal_passages (id, source_version_id, page_number, paragraph_number,"
+        " anchor, citation, text, char_count, text_sha256, source_verified, created_at)"
+        " values ('lp1', 'lv1', 1, 1, 'section:9', 'Test Act, 2026, s. 9',"
+        f" 'There shall be levied a tax called the central tax.', 52, '{'e' * 64}', true, now())",
     ]
     with engine.begin() as connection:
         for statement in seed_statements:
@@ -191,6 +233,22 @@ def main() -> int:
     if first_claim is None or second_claim is None or first_claim == second_claim:
         fail(f"atomic job claim failed: {first_claim!r} and {second_claim!r}")
     print(f"concurrent job claims returned different rows: {first_claim}, {second_claim}")
+
+    with engine.begin() as connection:
+        fts = connection.execute(
+            text(
+                "select count(*) from legal_passages where "
+                "to_tsvector('english', text) @@ plainto_tsquery('english', 'levied')"
+            )
+        ).scalar()
+        if fts != 1:
+            fail(f"PostgreSQL full-text retrieval returned {fts} rows, expected 1")
+        fts_index = connection.execute(
+            text("select indexname from pg_indexes where indexname = 'ix_legal_passages_fts'")
+        ).scalar()
+        if fts_index is None:
+            fail("missing PostgreSQL full-text index ix_legal_passages_fts")
+    print("PostgreSQL full-text retrieval and GIN index ok")
 
     engine.dispose()
     print("POSTGRES VERIFICATION PASSED")

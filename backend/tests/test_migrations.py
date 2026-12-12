@@ -22,6 +22,9 @@ EXPECTED_TABLES = {
     "document_approvals",
     "document_pages",
     "processing_jobs",
+    "legal_sources",
+    "legal_source_versions",
+    "legal_passages",
 }
 
 

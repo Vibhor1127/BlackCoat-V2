@@ -19,7 +19,7 @@ from .cache import KeyValueStore, allow_request, get_store, scoped_key
 from .config import Settings, get_settings
 from .documents import VersionView, _audit, _document_view, _get_document
 from .extract import is_pdf
-from .jobs import enqueue_document_job
+from .jobs import ACTIVE_STATES, enqueue_document_job
 from .matters import require_matter_access
 from .models import (
     Document,
@@ -43,6 +43,10 @@ class PageView(BaseModel):
     page_number: int
     text: str
     char_count: int
+    extraction_method: str
+    ocr_confidence: float | None
+    uncertain: bool
+    verified: bool
 
 
 class ProcessingView(BaseModel):
@@ -69,6 +73,20 @@ def _read_limited(file: UploadFile, limit: int) -> bytes:
     if not data:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "File is empty")
     return data
+
+
+def _check_backpressure(db: DbDependency, settings: Settings) -> None:
+    active = db.scalar(
+        select(func.count())
+        .select_from(ProcessingJob)
+        .where(ProcessingJob.state.in_(ACTIVE_STATES))
+    )
+    if int(active or 0) >= settings.max_pending_jobs:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE,
+            "The processing queue is full; try again shortly",
+            headers={"Retry-After": "30"},
+        )
 
 
 def _check_rate_limit(store: KeyValueStore, user: CurrentUser, matter_id: str, limit: int) -> None:
@@ -187,6 +205,7 @@ def upload_document(
 ) -> dict[str, object]:
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_WRITE)
     _check_rate_limit(store, user, matter_id, settings.upload_rate_limit_per_hour)
+    _check_backpressure(db, settings)
     data = _read_limited(file, settings.max_upload_bytes)
     _validate_type(file, data)
 
@@ -223,6 +242,7 @@ def upload_version(
 ) -> VersionView:
     require_matter_access(db, user, matter_id, MatterAction.DOCUMENT_WRITE)
     _check_rate_limit(store, user, matter_id, settings.upload_rate_limit_per_hour)
+    _check_backpressure(db, settings)
     document = _get_document(db, matter_id, document_id)
     data = _read_limited(file, settings.max_upload_bytes)
     _validate_type(file, data)
@@ -369,6 +389,14 @@ def list_pages(
         .order_by(DocumentPage.page_number)
     ).all()
     return [
-        PageView(page_number=page.page_number, text=page.text, char_count=page.char_count)
+        PageView(
+            page_number=page.page_number,
+            text=page.text,
+            char_count=page.char_count,
+            extraction_method=page.extraction_method,
+            ocr_confidence=page.ocr_confidence,
+            uncertain=page.uncertain,
+            verified=page.verified,
+        )
         for page in pages
     ]

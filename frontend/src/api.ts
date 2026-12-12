@@ -155,6 +155,10 @@ export interface DocumentPageView {
   page_number: number
   text: string
   char_count: number
+  extraction_method: string
+  ocr_confidence: number | null
+  uncertain: boolean
+  verified: boolean
 }
 
 function csrfHeader(): Record<string, string> {

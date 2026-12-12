@@ -4,7 +4,17 @@ from datetime import UTC, datetime
 from enum import StrEnum
 from uuid import uuid4
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Index, Integer, String, Text, UniqueConstraint
+from sqlalchemy import (
+    Boolean,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    UniqueConstraint,
+)
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
@@ -158,6 +168,10 @@ class DocumentPage(Base):
     text: Mapped[str] = mapped_column(Text, default="")
     char_count: Mapped[int] = mapped_column(Integer, default=0)
     extractor: Mapped[str] = mapped_column(String(40), default="pdfplumber")
+    extraction_method: Mapped[str] = mapped_column(String(20), default="pdf_text")
+    ocr_confidence: Mapped[float | None] = mapped_column(Float, nullable=True)
+    uncertain: Mapped[bool] = mapped_column(Boolean, default=False)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -183,6 +197,7 @@ class ProcessingJob(Base):
     state: Mapped[str] = mapped_column(String(20), default=JobState.PENDING)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     max_attempts: Mapped[int] = mapped_column(Integer, default=5)
+    fence: Mapped[int] = mapped_column(Integer, default=0)
     available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
     lease_expires_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
@@ -211,6 +226,97 @@ class DocumentApproval(Base):
     approver_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     decision: Mapped[str] = mapped_column(String(20))
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalSource(Base):
+    """One governed legal authority, separate from its historical versions."""
+
+    __tablename__ = "legal_sources"
+    __table_args__ = (
+        UniqueConstraint("source_key", name="uq_legal_source_key"),
+        UniqueConstraint("source_type", "citation_key", name="uq_legal_source_citation"),
+        Index("ix_legal_sources_authority", "issuing_authority"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_key: Mapped[str] = mapped_column(String(160))
+    source_type: Mapped[str] = mapped_column(String(40))
+    title: Mapped[str] = mapped_column(String(500))
+    short_title: Mapped[str] = mapped_column(String(240), default="")
+    issuing_authority: Mapped[str] = mapped_column(String(240))
+    jurisdiction: Mapped[str] = mapped_column(String(120))
+    citation: Mapped[str] = mapped_column(String(500))
+    citation_key: Mapped[str] = mapped_column(String(64))
+    canonical_url: Mapped[str] = mapped_column(String(1000), default="")
+    license_status: Mapped[str] = mapped_column(String(40), default="unknown")
+    reuse_allowed: Mapped[bool] = mapped_column(Boolean, default=False)
+    verification_state: Mapped[str] = mapped_column(String(40), default="unverified")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class LegalSourceVersion(Base):
+    """An immutable snapshot of one source, with its own hash and applicability."""
+
+    __tablename__ = "legal_source_versions"
+    __table_args__ = (
+        UniqueConstraint("source_id", "version_label", name="uq_legal_version_label"),
+        UniqueConstraint("source_id", "sha256", name="uq_legal_version_hash"),
+        Index("ix_legal_versions_source_retrieved", "source_id", "retrieved_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_sources.id", ondelete="CASCADE"), index=True
+    )
+    version_label: Mapped[str] = mapped_column(String(160))
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_key: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    media_type: Mapped[str] = mapped_column(String(160), default="application/pdf")
+    byte_size: Mapped[int] = mapped_column(Integer, default=0)
+    source_url: Mapped[str] = mapped_column(String(1000), default="")
+    retrieved_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    acquisition_method: Mapped[str] = mapped_column(String(60), default="official_download")
+    verification_state: Mapped[str] = mapped_column(String(40), default="quarantined")
+    professional_review_state: Mapped[str] = mapped_column(String(40), default="pending")
+    supersedes_id: Mapped[str | None] = mapped_column(
+        ForeignKey("legal_source_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalPassage(Base):
+    """A page-anchored, exact excerpt from one immutable source version."""
+
+    __tablename__ = "legal_passages"
+    __table_args__ = (
+        UniqueConstraint(
+            "source_version_id",
+            "page_number",
+            "paragraph_number",
+            name="uq_legal_passage_position",
+        ),
+        Index("ix_legal_passages_version_page", "source_version_id", "page_number"),
+        Index("ix_legal_passages_anchor", "source_version_id", "anchor"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_version_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_source_versions.id", ondelete="CASCADE"), index=True
+    )
+    page_number: Mapped[int] = mapped_column(Integer)
+    paragraph_number: Mapped[int] = mapped_column(Integer)
+    anchor: Mapped[str] = mapped_column(String(240), default="")
+    citation: Mapped[str] = mapped_column(String(500), default="")
+    text: Mapped[str] = mapped_column(Text)
+    char_count: Mapped[int] = mapped_column(Integer, default=0)
+    text_sha256: Mapped[str] = mapped_column(String(64))
+    source_verified: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

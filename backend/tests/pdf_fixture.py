@@ -1,6 +1,9 @@
-"""Build small valid PDF files for tests, with no extra dependency."""
+"""Build small valid PDF files for tests, with no extra dependency for text."""
 
+import io
 from typing import Literal
+
+from PIL import Image, ImageDraw, ImageFont
 
 
 def build_pdf(pages: list[str], version: Literal["1.4"] = "1.4") -> bytes:
@@ -42,3 +45,16 @@ def build_pdf(pages: list[str], version: Literal["1.4"] = "1.4") -> bytes:
         f"trailer\n<< /Size {highest + 1} /Root 1 0 R >>\nstartxref\n{xref_at}\n%%EOF\n"
     ).encode()
     return bytes(output)
+
+
+def build_image_pdf(pages: list[str], font_size: int = 36) -> bytes:
+    """Build an image-only PDF, so the text layer is missing and OCR is needed."""
+    images: list[Image.Image] = []
+    for text in pages:
+        image = Image.new("RGB", (1000, 500), "white")
+        draw = ImageDraw.Draw(image)
+        draw.text((40, 80), text, fill="black", font=ImageFont.load_default(size=font_size))
+        images.append(image)
+    buffer = io.BytesIO()
+    images[0].save(buffer, format="PDF", save_all=True, append_images=images[1:])
+    return buffer.getvalue()
