@@ -7,6 +7,7 @@ from typing import Literal
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .matters import require_matter_access
@@ -371,7 +372,14 @@ def record_approval(
         note=payload.note,
     )
     db.add(approval)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError as exc:
+        # Two concurrent decisions by the same reviewer: the database wins.
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "This version already has your review decision"
+        ) from exc
     event_type = (
         "document.version_approved"
         if payload.decision == ApprovalDecision.APPROVED

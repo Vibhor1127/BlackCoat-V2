@@ -9,13 +9,14 @@ from .auth import router as auth_router
 from .config import get_settings
 from .documents import router as documents_router
 from .matters import router as matters_router
+from .uploads import router as uploads_router
 
 
 def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=settings.app_name,
-        version="0.4.0",
+        version="0.5.0",
         docs_url="/docs" if settings.environment != "production" else None,
         redoc_url=None,
     )
@@ -30,6 +31,7 @@ def create_app() -> FastAPI:
     app.include_router(auth_router, prefix=settings.api_prefix)
     app.include_router(matters_router, prefix=settings.api_prefix)
     app.include_router(documents_router, prefix=settings.api_prefix)
+    app.include_router(uploads_router, prefix=settings.api_prefix)
     app.include_router(audit_router, prefix=settings.api_prefix)
     return app
 

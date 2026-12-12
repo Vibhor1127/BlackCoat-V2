@@ -34,6 +34,7 @@ class MatterRole(StrEnum):
 
 class DocumentProcessingState(StrEnum):
     PENDING = "pending"
+    QUARANTINED = "quarantined"
     AVAILABLE = "available"
     REJECTED = "rejected"
 
@@ -132,6 +133,24 @@ class DocumentVersion(Base):
         String(20), default=DocumentProcessingState.PENDING
     )
     uploaded_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DocumentPage(Base):
+    """One extracted page of one exact document version."""
+
+    __tablename__ = "document_pages"
+    __table_args__ = (
+        UniqueConstraint("version_id", "page_number", name="uq_document_page_number"),
+        Index("ix_document_pages_version_page", "version_id", "page_number"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    version_id: Mapped[str] = mapped_column(ForeignKey("document_versions.id", ondelete="CASCADE"))
+    page_number: Mapped[int] = mapped_column(Integer)
+    text: Mapped[str] = mapped_column(Text, default="")
+    char_count: Mapped[int] = mapped_column(Integer, default=0)
+    extractor: Mapped[str] = mapped_column(String(40), default="pdfplumber")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

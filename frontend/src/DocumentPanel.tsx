@@ -1,11 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Check, ChevronLeft, FileText, History, ShieldAlert, X } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
+import { Check, ChevronLeft, Download, FileText, History, ShieldAlert, Upload, X } from 'lucide-react'
 
 import {
+  documentPages,
   documentTimeline,
   getDocument,
   listDocuments,
   recordApproval,
+  uploadDocument,
+  uploadVersion,
+  versionContentUrl,
+  type DocumentPageView,
   type DocumentTimelineEvent,
   type DocumentView,
   type MatterView,
@@ -43,6 +48,14 @@ export function DocumentPanel({
   const [note, setNote] = useState('')
   const [decisionError, setDecisionError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  const [pages, setPages] = useState<DocumentPageView[]>([])
+  const [title, setTitle] = useState('')
+  const [file, setFile] = useState<File | null>(null)
+  const [uploading, setUploading] = useState(false)
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [versionFile, setVersionFile] = useState<File | null>(null)
+  const [versionUploading, setVersionUploading] = useState(false)
+  const [versionError, setVersionError] = useState<string | null>(null)
 
   // The panel is keyed by matter id, so it remounts with fresh state per matter.
   useEffect(() => {
@@ -64,10 +77,13 @@ export function DocumentPanel({
     setDetailError(null)
     setTimelineNotice(null)
     setEvents(null)
+    setPages([])
     setNote('')
     setDecisionError(null)
+    let detail: DocumentView
     try {
-      setSelected(await getDocument(matter.id, documentId))
+      detail = await getDocument(matter.id, documentId)
+      setSelected(detail)
     } catch (caught) {
       setDetailError(message(caught, 'Document detail is unavailable'))
       setBusy(false)
@@ -77,12 +93,63 @@ export function DocumentPanel({
       setEvents(await documentTimeline(matter.id, documentId))
     } catch {
       setTimelineNotice('Audit history is restricted for your matter role.')
+    }
+    const latest = detail.versions[detail.versions.length - 1]
+    if (latest && latest.processing_state === 'available') {
+      try {
+        setPages(await documentPages(matter.id, documentId, latest.id))
+      } catch {
+        setPages([])
+      }
+    }
+    setBusy(false)
+  }
+
+  async function submitVersion(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selected || !versionFile || versionUploading) return
+    const form = event.currentTarget
+    setVersionUploading(true)
+    setVersionError(null)
+    try {
+      await uploadVersion(matter.id, selected.id, versionFile)
+      setVersionFile(null)
+      form.reset()
+      await open(selected.id)
+    } catch (caught) {
+      setVersionError(message(caught, 'Version upload failed'))
     } finally {
-      setBusy(false)
+      setVersionUploading(false)
+    }
+  }
+
+  async function submitUpload(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!file || title.trim().length === 0 || uploading) return
+    const form = event.currentTarget
+    setUploading(true)
+    setUploadError(null)
+    try {
+      const created = await uploadDocument(matter.id, title.trim(), file)
+      setDocuments((current) => (current ? [created, ...current] : [created]))
+      setTitle('')
+      setFile(null)
+      form.reset()
+      await open(created.id)
+    } catch (caught) {
+      setUploadError(message(caught, 'Upload failed'))
+    } finally {
+      setUploading(false)
     }
   }
 
   const latest = selected ? latestVersion(selected) : undefined
+  const reviewHistory = selected
+    ? selected.versions.flatMap((version) =>
+        version.approvals.map((approval) => ({ ...approval, version: version.version_number })),
+      )
+    : []
+  const canWrite = matter.matter_role === 'owner' || matter.matter_role === 'contributor'
   const canReview =
     selected !== null &&
     latest !== undefined &&
@@ -102,6 +169,11 @@ export function DocumentPanel({
         current ? current.map((item) => (item.id === refreshed.id ? refreshed : item)) : current,
       )
       setNote('')
+      try {
+        setEvents(await documentTimeline(matter.id, selected.id))
+      } catch {
+        setTimelineNotice('Audit history is restricted for your matter role.')
+      }
     } catch (caught) {
       setDecisionError(message(caught, 'Review decision was not recorded'))
     } finally {
@@ -163,6 +235,13 @@ export function DocumentPanel({
                     <span className={`state state-${item.processing_state}`}>
                       {item.processing_state}
                     </span>
+                    <a
+                      className="download-link"
+                      href={versionContentUrl(selected.matter_id, selected.id, item.id)}
+                      download
+                    >
+                      <Download size={13} /> Original
+                    </a>
                   </td>
                   <td>
                     {item.approvals.length === 0 && <span className="doc-note">Unreviewed</span>}
@@ -186,6 +265,32 @@ export function DocumentPanel({
               records are never overwritten. An approval applies to one exact version and is
               superseded by a newer version.
             </p>
+          )}
+          {canWrite && (
+            <form
+              className="upload-form inline"
+              onSubmit={submitVersion}
+              aria-label="Upload new version"
+            >
+              <h3>Upload a new version</h3>
+              <label htmlFor="version-file">PDF file</label>
+              <input
+                id="version-file"
+                type="file"
+                accept="application/pdf,.pdf"
+                required
+                onChange={(event) => setVersionFile(event.target.files?.[0] ?? null)}
+              />
+              <button disabled={!versionFile || versionUploading}>
+                {versionUploading ? 'Uploading…' : 'Add version'}
+              </button>
+              {versionError && (
+                <div className="error-state" role="alert">
+                  <strong>Version rejected</strong>
+                  <p>{versionError}</p>
+                </div>
+              )}
+            </form>
           )}
         </section>
 
@@ -215,6 +320,53 @@ export function DocumentPanel({
                 {decisionError}
               </div>
             )}
+          </section>
+        )}
+
+        <section className="doc-block" aria-label="Extracted text">
+          <h2>
+            <FileText size={16} /> Extracted text
+          </h2>
+          {latest && latest.processing_state !== 'available' && (
+            <div className="notice" role="status">
+              <ShieldAlert size={16} />
+              {latest.processing_state === 'rejected'
+                ? 'This file is quarantined. Text extraction failed or was refused.'
+                : 'This file is still in quarantine. Text is not available yet.'}
+            </div>
+          )}
+          {latest && latest.processing_state === 'available' && pages.length === 0 && (
+            <p className="doc-note">No extracted pages are available for this version.</p>
+          )}
+          {latest && latest.processing_state === 'available' && pages.length > 0 && (
+            <ol className="page-list">
+              {pages.map((page) => (
+                <li key={page.page_number}>
+                  <strong>Page {page.page_number}</strong>
+                  <small>{page.char_count} characters</small>
+                  <p>{page.text || 'No machine-readable text on this page.'}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </section>
+
+        {reviewHistory.length > 0 && (
+          <section className="doc-block" aria-label="Professional review">
+            <h2>
+              <Check size={16} /> Professional review
+            </h2>
+            <ul className="timeline">
+              {reviewHistory.map((approval) => (
+                <li key={approval.id}>
+                  <strong>
+                    v{approval.version} {approval.decision}
+                    {approval.superseded ? ' (superseded)' : ''}
+                  </strong>
+                  {approval.note && <span>{approval.note}</span>}
+                </li>
+              ))}
+            </ul>
           </section>
         )}
 
@@ -272,6 +424,44 @@ export function DocumentPanel({
         </p>
       </div>
 
+      {canWrite && (
+        <form className="upload-form" onSubmit={submitUpload} aria-label="Upload document">
+          <h2>
+            <Upload size={16} /> Upload a PDF
+          </h2>
+          <label htmlFor="upload-title">Document title</label>
+          <input
+            id="upload-title"
+            value={title}
+            maxLength={240}
+            required
+            onChange={(event) => setTitle(event.target.value)}
+            placeholder="ASMT-10 for FY 2023-24"
+          />
+          <label htmlFor="upload-file">PDF file</label>
+          <input
+            id="upload-file"
+            type="file"
+            accept="application/pdf,.pdf"
+            required
+            onChange={(event) => setFile(event.target.files?.[0] ?? null)}
+          />
+          <small>
+            The server hashes the file, checks its type and extracts text per page. Original
+            files are never changed.
+          </small>
+          <button disabled={!file || title.trim().length === 0 || uploading}>
+            {uploading ? 'Uploading…' : 'Upload document'}
+          </button>
+          {uploadError && (
+            <div className="error-state" role="alert">
+              <strong>Upload rejected</strong>
+              <p>{uploadError}</p>
+            </div>
+          )}
+        </form>
+      )}
+
       {listError && (
         <div className="error-state" role="alert">
           <strong>Documents unavailable</strong>
@@ -285,7 +475,7 @@ export function DocumentPanel({
       )}
       {!listError && documents !== null && documents.length === 0 && (
         <div className="empty-state">
-          No documents are recorded for this matter yet. Upload is not enabled in this build.
+          No documents are recorded for this matter yet. Upload a PDF above to start the record.
         </div>
       )}
       {!listError && documents !== null && documents.length > 0 && (

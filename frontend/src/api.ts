@@ -142,6 +142,63 @@ export function documentTimeline(
   return api(`/api/v1/matters/${matterId}/documents/${documentId}/timeline`)
 }
 
+export interface DocumentPageView {
+  page_number: number
+  text: string
+  char_count: number
+}
+
+function csrfHeader(): Record<string, string> {
+  return { 'X-CSRF-Token': decodeURIComponent(cookie('blackcoat_csrf') ?? '') }
+}
+
+export function uploadDocument(
+  matterId: string,
+  title: string,
+  file: File,
+): Promise<DocumentView> {
+  const body = new FormData()
+  body.append('title', title)
+  body.append('file', file)
+  return api(`/api/v1/matters/${matterId}/documents/upload`, {
+    method: 'POST',
+    headers: csrfHeader(),
+    body,
+  })
+}
+
+export function uploadVersion(
+  matterId: string,
+  documentId: string,
+  file: File,
+): Promise<DocumentVersionView> {
+  const body = new FormData()
+  body.append('file', file)
+  return api(`/api/v1/matters/${matterId}/documents/${documentId}/versions/upload`, {
+    method: 'POST',
+    headers: csrfHeader(),
+    body,
+  })
+}
+
+export function documentPages(
+  matterId: string,
+  documentId: string,
+  versionId: string,
+): Promise<DocumentPageView[]> {
+  return api(
+    `/api/v1/matters/${matterId}/documents/${documentId}/versions/${versionId}/pages`,
+  )
+}
+
+export function versionContentUrl(
+  matterId: string,
+  documentId: string,
+  versionId: string,
+): string {
+  return `/api/v1/matters/${matterId}/documents/${documentId}/versions/${versionId}/content`
+}
+
 export function recordApproval(
   matterId: string,
   documentId: string,

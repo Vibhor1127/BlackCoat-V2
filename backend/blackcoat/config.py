@@ -31,6 +31,20 @@ class Settings(BaseSettings):
     nim_model: str | None = None
     nim_timeout_seconds: float = 30.0
 
+    # Document storage. The local backend is for development and single-node use.
+    storage_backend: Literal["local", "s3"] = "local"
+    storage_local_root: str = "./var/storage"
+    max_upload_bytes: int = 25_000_000
+    max_pdf_pages: int = 400
+    max_extract_chars_per_page: int = 40_000
+    upload_rate_limit_per_hour: int = 30
+
+    # Cache and rate-limit layer. PostgreSQL stays authoritative; Redis is optional.
+    redis_mode: Literal["disabled", "standalone", "cluster", "sentinel"] = "disabled"
+    redis_url: str = "redis://127.0.0.1:6379/0"
+    redis_sentinel_master: str = "blackcoat"
+    redis_timeout_seconds: float = 1.0
+
     @property
     def ai_enabled(self) -> bool:
         return self.nim_api_key is not None and self.nim_model is not None
