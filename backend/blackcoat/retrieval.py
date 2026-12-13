@@ -9,7 +9,8 @@ import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import Integer, Select, func, or_, select
+from sqlalchemy import Integer, Select, func, literal_column, or_, select
+from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Session
 
 from .legal_versions import VERIFIED_STATES, at_date, select_version
@@ -148,8 +149,14 @@ def _hit(
     )
 
 
+# Migration 0010 stores the English vector, so ranking does not re-parse every
+# candidate row. The expression form costs about 300 ms on 859 passages; the
+# stored vector costs about 2 ms.
+SEARCH_VECTOR = literal_column("legal_passages.search_vector", TSVECTOR)
+
 TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]{2,}")
 MAX_QUERY_TOKENS = 12
+MAX_WIDEN_TOKENS = 6
 STOPWORDS = frozenset(
     {
         "and",
@@ -197,6 +204,17 @@ def _or_tsquery(query: str) -> str:
     return " | ".join(f"{token}:*" for token in _tokens(query))
 
 
+def _widen_tokens(query: str) -> list[str]:
+    """Use the longest words first for widening.
+
+    Long words are more selective, and every extra OR branch increases the
+    number of index entries PostgreSQL must rank. Six words is enough to find
+    partial matches without ranking the whole section vocabulary.
+    """
+    tokens = sorted(_tokens(query), key=lambda token: (-len(token), token))
+    return tokens[:MAX_WIDEN_TOKENS]
+
+
 def search_passages(
     db: Session,
     query: str,
@@ -236,7 +254,7 @@ def search_passages(
             statement = statement.where(LegalPassage.review_state == filters.review_state)
 
     if db.get_bind().dialect.name == "postgresql" and _tokens(cleaned):
-        vector = func.to_tsvector("english", LegalPassage.text)
+        vector = SEARCH_VECTOR
         exact = func.to_tsquery("english", _and_tsquery(cleaned))
         rank = func.ts_rank_cd(vector, exact)
         filtered = statement
@@ -259,9 +277,9 @@ def search_passages(
                 _widen(
                     db,
                     statement_base=filtered,
-                    query=_or_tsquery(cleaned),
+                    query=" | ".join(f"{token}:*" for token in _widen_tokens(cleaned)),
+                    exact_query=_and_tsquery(cleaned),
                     moment=moment,
-                    seen={hit.passage_id for hit in hits},
                     remaining=filters.limit - len(hits),
                 )
             )
@@ -310,38 +328,36 @@ def _widen(
     *,
     statement_base: Select[tuple[LegalPassage, LegalSource, LegalSourceVersion]],
     query: str,
+    exact_query: str,
     moment: datetime,
-    seen: set[str],
     remaining: int,
 ) -> list[PassageHit]:
     """Add partial matches when the exact conjunction is too small to fill the page.
 
-    The widening uses a cheaper rank function than the exact pass. Exact matches
-    always stay first, so widening cannot push out a stronger result.
+    Exact matches are excluded in SQL instead of fetched and filtered in Python,
+    so the query returns only new rows. Widening uses at most six selective words
+    and the cheaper ``ts_rank``. Exact matches always stay first.
     """
-    vector = func.to_tsvector("english", LegalPassage.text)
+    if remaining <= 0:
+        return []
+    vector = SEARCH_VECTOR
     broad = func.to_tsquery("english", query)
+    exact = func.to_tsquery("english", exact_query)
     rank = func.ts_rank(vector, broad)
     widened = (
-        statement_base.where(vector.op("@@")(broad))
+        statement_base.where(vector.op("@@")(broad), ~vector.op("@@")(exact))
         .add_columns(rank.label("broad_rank"))
         .order_by(
             rank.desc(),
             LegalPassage.page_number,
             LegalPassage.paragraph_number,
         )
-        .limit(remaining + len(seen) + 10)
+        .limit(remaining)
     )
-    rows = db.execute(widened).all()
-    out: list[PassageHit] = []
-    for passage, source, version, broad_rank in rows:
-        if passage.id in seen:
-            continue
-        out.append(_hit(passage, source, version, moment, broad_rank))
-        seen.add(passage.id)
-        if len(out) >= remaining:
-            break
-    return out
+    return [
+        _hit(passage, source, version, moment, broad_rank)
+        for passage, source, version, broad_rank in db.execute(widened).all()
+    ]
 
 
 def search_with_abstention(
@@ -366,8 +382,8 @@ def search_with_abstention(
     return RetrievalOutcome(hits=hits, abstained=False, reason="lexical_match")
 
 
-def section_lookup(
-    db: Session, source_id: str, section: str, *, as_of: date | None = None
+def _unit_lookup(
+    db: Session, source_id: str, anchor: str, *, as_of: date | None
 ) -> list[PassageHit]:
     version, _ = select_version(db, source_id, as_of=as_of, include_historical=True)
     if version is None:
@@ -377,9 +393,21 @@ def section_lookup(
         _base_query()
         .where(
             LegalPassage.source_version_id == version.id,
-            LegalPassage.anchor == f"section:{section.upper()}",
+            LegalPassage.anchor == anchor,
             LegalPassage.review_state != "rejected",
         )
         .order_by(LegalPassage.page_number, LegalPassage.paragraph_number)
     ).all()
     return [_hit(passage, source, version_row, moment) for passage, source, version_row in rows]
+
+
+def section_lookup(
+    db: Session, source_id: str, section: str, *, as_of: date | None = None
+) -> list[PassageHit]:
+    return _unit_lookup(db, source_id, f"section:{section.upper()}", as_of=as_of)
+
+
+def rule_lookup(
+    db: Session, source_id: str, rule: str, *, as_of: date | None = None
+) -> list[PassageHit]:
+    return _unit_lookup(db, source_id, f"rule:{rule}", as_of=as_of)

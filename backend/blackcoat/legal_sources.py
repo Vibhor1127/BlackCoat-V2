@@ -8,6 +8,12 @@ from fastapi import APIRouter, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 
+from .answers import (
+    AnswerClaim,
+    StructuredAnswer,
+    draft_answer,
+    verify_answer,
+)
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .citations import CitationCheck, verify_citation
 from .legal_versions import current_version, select_version
@@ -19,7 +25,7 @@ from .models import (
     LegalSourceVersion,
     LegalVersionReview,
 )
-from .retrieval import PassageHit, SearchFilters, search_passages, section_lookup
+from .retrieval import PassageHit, SearchFilters, rule_lookup, search_passages, section_lookup
 from .storage import StorageError, get_storage
 
 router = APIRouter(prefix="/legal", tags=["legal-sources"])
@@ -123,6 +129,64 @@ class CitationView(BaseModel):
     anchor: str | None
     passage_id: str | None
     reason: str
+
+
+class AnswerClaimView(BaseModel):
+    text: str
+    citation: str
+    passage_id: str
+    version_sha256: str
+    verified: bool
+    reason: str
+
+
+class AnswerSourceView(BaseModel):
+    passage_id: str
+    citation: str
+    source_title: str
+    anchor: str
+    page_number: int
+    version_label: str
+    version_sha256: str
+    applicability_state: str
+    professional_reviewed: bool
+
+
+class StructuredAnswerView(BaseModel):
+    question: str
+    answer_state: str
+    summary: str
+    claims: list[AnswerClaimView]
+    sources: list[AnswerSourceView]
+    limitations: list[str]
+    citation_verified: bool
+    professional_reviewed: bool
+    generated_by: str
+    reason: str
+
+
+class AnswerVerifyClaim(BaseModel):
+    citation: str = Field(min_length=3, max_length=500)
+    passage_id: str = Field(min_length=1, max_length=36)
+
+
+class AnswerVerifyRequest(BaseModel):
+    claims: list[AnswerVerifyClaim] = Field(min_length=1, max_length=20)
+    as_of: date | None = None
+
+
+class ClaimCheckView(BaseModel):
+    citation: str
+    passage_id: str
+    status: str
+    supported: bool
+    reason: str
+
+
+class AnswerVerifyView(BaseModel):
+    verified: bool
+    claims: list[ClaimCheckView]
+    unsupported: list[str]
 
 
 class VersionReviewCreate(BaseModel):
@@ -330,6 +394,19 @@ def statutory_section(
     return [_hit_view(hit) for hit in section_lookup(db, source_id, section, as_of=as_of)]
 
 
+@router.get("/sources/{source_id}/rules/{rule}", response_model=list[PassageHitView])
+def statutory_rule(
+    source_id: str,
+    rule: str,
+    db: DbDependency,
+    _user: CurrentUser,
+    as_of: Annotated[date | None, Query()] = None,
+) -> list[PassageHitView]:
+    if db.get(LegalSource, source_id) is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Legal source not found")
+    return [_hit_view(hit) for hit in rule_lookup(db, source_id, rule, as_of=as_of)]
+
+
 @router.get("/citations/verify", response_model=CitationView)
 def verify_citation_identity(
     db: DbDependency,
@@ -338,6 +415,75 @@ def verify_citation_identity(
     as_of: Annotated[date | None, Query()] = None,
 ) -> CitationView:
     return _citation_view(verify_citation(db, citation, as_of=as_of))
+
+
+def _answer_view(answer: StructuredAnswer) -> StructuredAnswerView:
+    return StructuredAnswerView(
+        question=answer.question,
+        answer_state=answer.answer_state,
+        summary=answer.summary,
+        claims=[AnswerClaimView(**claim.__dict__) for claim in answer.claims],
+        sources=[AnswerSourceView(**source.__dict__) for source in answer.sources],
+        limitations=list(answer.limitations),
+        citation_verified=answer.citation_verified,
+        professional_reviewed=answer.professional_reviewed,
+        generated_by=answer.generated_by,
+        reason=answer.reason,
+    )
+
+
+@router.get("/answers/draft", response_model=StructuredAnswerView)
+def draft_legal_answer(
+    db: DbDependency,
+    _user: CurrentUser,
+    q: str = Query(min_length=8, max_length=500),
+    as_of: Annotated[date | None, Query()] = None,
+    limit: int = Query(default=5, ge=1, le=5),
+) -> StructuredAnswerView:
+    """Return an extractive answer with per-claim citation checks.
+
+    It abstains when no exact passage matches. It never presents a widened
+    partial match as evidence.
+    """
+    return _answer_view(draft_answer(db, q, as_of=as_of, limit=limit))
+
+
+@router.post("/answers/verify", response_model=AnswerVerifyView)
+def verify_legal_answer(
+    payload: AnswerVerifyRequest,
+    db: DbDependency,
+    _user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> AnswerVerifyView:
+    """Re-check citations supplied by a caller, independently of any answer."""
+    answer = StructuredAnswer(
+        question="caller-supplied claims",
+        answer_state="evidence_found",
+        summary="",
+        claims=tuple(
+            AnswerClaim(
+                text="",
+                citation=claim.citation,
+                passage_id=claim.passage_id,
+                version_sha256="",
+                verified=False,
+                reason="caller supplied",
+            )
+            for claim in payload.claims
+        ),
+        sources=(),
+        limitations=(),
+        citation_verified=False,
+        professional_reviewed=False,
+        generated_by="caller",
+        reason="caller supplied",
+    )
+    report = verify_answer(db, answer, as_of=payload.as_of)
+    return AnswerVerifyView(
+        verified=report.verified,
+        claims=[ClaimCheckView(**check.__dict__) for check in report.claims],
+        unsupported=list(report.unsupported),
+    )
 
 
 @router.get("/review-queue", response_model=list[ReviewQueueItem])

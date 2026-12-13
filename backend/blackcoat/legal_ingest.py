@@ -61,6 +61,9 @@ class StructureReport:
         return not self.missing_sections
 
 
+PAGE_FOOTER = re.compile(r"^\s*Page \d+( of \d+)?\s*$", re.IGNORECASE)
+
+
 def extract_statutory_passages(
     data: bytes,
     *,
@@ -104,6 +107,58 @@ def extract_statutory_passages(
     return passages
 
 
+def extract_rule_passages(
+    data: bytes,
+    *,
+    rules_label: str,
+    expected_rules: int,
+    explicit_rules: tuple[int, ...] = (),
+    omitted_rules: tuple[int, ...] = (),
+    skip_pages: tuple[tuple[int, int], ...] = (),
+    max_pages: int = 500,
+) -> list[SectionPassage]:
+    """Extract numbered rules from a subordinate-legislation PDF.
+
+    Rule number order is monotonic, but several layout hazards exist in the
+    consolidated text: amendment annexures restart their own numbering, some
+    headings have no space after the dot, and some titles wrap before the
+    ``.-`` separator. Annexure blocks are skipped until a heading with a ``.-``
+    separator resumes the sequence. ``explicit_rules`` lists headings whose
+    separator sits outside the look-ahead window; the manifest records them so
+    the choice is reviewable, not guessed.
+
+    The rule number is stored in ``section_number`` so the same structure check
+    applies. The anchor is ``rule:<n>``, which keeps a rule distinct from a
+    section with the same number in the parent Act.
+    """
+    from .rules_parser import parse_rule_pages
+
+    if not is_pdf(data):
+        raise LegalIngestError("Source is not a PDF")
+    pages: list[tuple[int, list[str]]] = []
+    try:
+        with pdfplumber.open(io.BytesIO(data)) as pdf:
+            if len(pdf.pages) > max_pages:
+                raise LegalIngestError("Source exceeds the page limit")
+            for page in pdf.pages:
+                if any(start <= page.page_number <= end for start, end in skip_pages):
+                    # Annexure pages carry restarted lists. The manifest records
+                    # the exact page range so the skip is reviewable.
+                    continue
+                pages.append((page.page_number, (page.extract_text() or "").splitlines()))
+    except LegalIngestError:
+        raise
+    except Exception as exc:
+        raise LegalIngestError("Rule text extraction failed") from exc
+    return parse_rule_pages(
+        pages,
+        rules_label=rules_label,
+        expected_rules=expected_rules,
+        explicit_rules=explicit_rules,
+        omitted_rules=omitted_rules,
+    ).passages
+
+
 def _section_passage(
     *,
     page_number: int,
@@ -112,6 +167,7 @@ def _section_passage(
     schedule: str | None,
     act_label: str,
     body: str,
+    unit: str = "section",
 ) -> SectionPassage:
     if schedule is not None:
         return SectionPassage(
@@ -125,7 +181,9 @@ def _section_passage(
         )
     assert section is not None
     text = body.lstrip()
-    kind = "section"
+    base_kind = "rule" if unit == "rule" else "section"
+    unit_word = "rule" if unit == "rule" else "subsection"
+    kind = base_kind
     subsection = None
     if text.startswith("Provided"):
         kind = "proviso"
@@ -134,13 +192,14 @@ def _section_passage(
     else:
         match = re.search(r"(?m)^\s*\((\d{1,3}[A-Z]?|[a-z])\)", text[:400])
         if match:
-            kind = "subsection"
+            kind = unit_word
             subsection = match.group(1)
+    abbreviation = "r." if unit == "rule" else "s."
     return SectionPassage(
         page_number=page_number,
         paragraph_number=paragraph_number,
-        anchor=f"section:{section}",
-        citation=f"{act_label}, s. {section}",
+        anchor=f"{base_kind}:{section}",
+        citation=f"{act_label}, {abbreviation} {section}",
         text=body,
         kind=kind,
         section_number=section,
@@ -160,6 +219,7 @@ def _consume_page(
     current_section = state.get("section")
     current_schedule = state.get("schedule")
     started = bool(state.get("started"))
+    unit = str(state.get("unit", "section"))
 
     def flush() -> None:
         nonlocal paragraph_number
@@ -177,6 +237,7 @@ def _consume_page(
                     schedule=str(current_schedule) if current_schedule else None,
                     act_label=act_label,
                     body=chunk,
+                    unit=unit,
                 )
             )
 
@@ -184,13 +245,20 @@ def _consume_page(
         if "BE it enacted by Parliament" in line:
             started = True
             continue
+        if PAGE_FOOTER.match(line):
+            continue
         schedule_heading = SCHEDULE_HEADING.match(line)
-        if schedule_heading and started:
+        if schedule_heading and started and unit == "section":
             flush()
             current_section = None
             current_schedule = schedule_heading.group(1).upper()
             continue
         heading = SECTION_HEADING.match(line)
+        if heading and unit == "rule" and re.match(r"\d{4}\b", heading.group(2)):
+            # Annexure commodity lists restart their own numbering and can
+            # continue the rule sequence by accident. A goods entry begins with
+            # a tariff code, so it is body text, not a rule heading.
+            heading = None
         if heading and started and current_schedule is None:
             number = heading.group(1)
             expected = (
@@ -226,6 +294,7 @@ def validate_statutory_structure(
     *,
     expected_sections: int | None = None,
     required_schedules: tuple[str, ...] = (),
+    omitted: tuple[int, ...] = (),
 ) -> StructureReport:
     sections = sorted(
         {item.section_number for item in passages if item.section_number},
@@ -236,8 +305,11 @@ def validate_statutory_structure(
     warnings: list[str] = []
     if expected_sections is not None:
         found = set(sections)
+        skip = {str(number) for number in omitted}
         missing = [
-            str(number) for number in range(1, expected_sections + 1) if str(number) not in found
+            str(number)
+            for number in range(1, expected_sections + 1)
+            if str(number) not in found and str(number) not in skip
         ]
     for label in required_schedules:
         if label not in schedules:

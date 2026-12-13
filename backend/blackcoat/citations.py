@@ -23,6 +23,7 @@ from .models import LegalPassage, LegalSource
 SECTION_PATTERN = re.compile(
     r"\b(?:section|sec\.?|s\.?)\s*[-:]?\s*(\d{1,3}[A-Z]?)\b", re.IGNORECASE
 )
+RULE_PATTERN = re.compile(r"\b(?:rule|r\.)\s*[-:]?\s*(\d{1,3})\b", re.IGNORECASE)
 ACT_ALIASES = {
     "cgst": "cgst act 2017",
     "central goods and services tax": "cgst act 2017",
@@ -31,6 +32,7 @@ ACT_ALIASES = {
     "sgst": "sgst act 2017",
     "state goods and services tax": "sgst act 2017",
 }
+RULES_CITATION = "cgst rules 2017"
 
 
 def _normalise_text(value: str) -> str:
@@ -43,6 +45,11 @@ def _normalise_text(value: str) -> str:
 def canonical_citation(value: str) -> str:
     """Return one stable string for common GST citation spellings."""
     normalised = _normalise_text(value)
+    if "rules" in normalised and ("cgst" in normalised or "central goods" in normalised):
+        rule = RULE_PATTERN.search(value)
+        if rule:
+            return f"{RULES_CITATION} rule {rule.group(1)}"
+        return RULES_CITATION
     section = SECTION_PATTERN.search(value)
     if section:
         alias = next(
@@ -94,8 +101,10 @@ def verify_citation(db: Session, value: str, *, as_of: date | None = None) -> Ci
         r"^(cgst act 2017|igst act 2017|sgst act 2017) section (\d{1,3}[A-Z]?)$",
         canonical,
     )
+    rule_match = re.match(r"^(cgst rules 2017) rule (\d{1,3})$", canonical)
+    identity_match = section_match or rule_match
     lookup_key = hashlib.sha256(
-        (section_match.group(1) if section_match else canonical).encode()
+        (identity_match.group(1) if identity_match else canonical).encode()
     ).hexdigest()
     source = db.scalar(select(LegalSource).where(LegalSource.citation_key == lookup_key))
     if source is None:
@@ -123,7 +132,12 @@ def verify_citation(db: Session, value: str, *, as_of: date | None = None) -> Ci
                 else "No hash-verified version was in force on the requested date"
             ),
         )
-    anchor = f"section:{section_match.group(2).upper()}" if section_match else None
+    if section_match:
+        anchor = f"section:{section_match.group(2).upper()}"
+    elif rule_match:
+        anchor = f"rule:{rule_match.group(2)}"
+    else:
+        anchor = None
     passage = None
     if anchor:
         passage = db.scalar(

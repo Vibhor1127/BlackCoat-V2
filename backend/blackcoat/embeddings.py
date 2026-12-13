@@ -1,12 +1,13 @@
 """Versioned embedding model registry for legal passage retrieval.
 
-This module is deliberately inert. It records which embedding models could be
-used for semantic passage retrieval and refuses to run any of them until a
-model is explicitly approved with a pinned dimension and revision.
+This module stays fail-closed. It records embedding model identities that were
+verified against the official NVIDIA NIM catalog, but no model is approved for
+retrieval until its revision and dimension are pinned and it has been measured
+on the fixture benchmark.
 
-pgvector is not available in the local PostgreSQL build, so no vector column,
-no vector index and no external vector database exist. Semantic retrieval stays
-deferred until the database extension is installed and reviewed.
+pgvector is now verified on PostgreSQL 17 (separate instance). A vector column
+still requires an approved embedding model, so no production vector store is
+opened by this module.
 """
 
 from __future__ import annotations
@@ -14,7 +15,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-ModelStatus = Literal["unverified", "approved", "deprecated"]
+ModelStatus = Literal["unverified", "catalog_verified", "approved", "deprecated"]
 
 
 class EmbeddingError(ValueError):
@@ -40,8 +41,8 @@ class EmbeddingModel:
         return f"{self.key}@{self.revision}:{self.dimension}"
 
 
-# Candidate providers for later approval. Status stays "unverified" until the
-# model is checked against official provider documentation and benchmarked.
+# Verified against build.nvidia.com on 2026-12-13. Status stays
+# "catalog_verified" until a revision is pinned and the model is benchmarked.
 REGISTRY: dict[str, EmbeddingModel] = {
     "nvidia/nv-embedqa-e5-v5": EmbeddingModel(
         key="nvidia/nv-embedqa-e5-v5",
@@ -49,7 +50,15 @@ REGISTRY: dict[str, EmbeddingModel] = {
         revision="unpinned",
         dimension=1024,
         max_input_tokens=512,
-        status="unverified",
+        status="catalog_verified",
+    ),
+    "nvidia/llama-3.2-nv-embedqa-1b-v2": EmbeddingModel(
+        key="nvidia/llama-3.2-nv-embedqa-1b-v2",
+        provider="nvidia_nim",
+        revision="unpinned",
+        dimension=1024,
+        max_input_tokens=8192,
+        status="catalog_verified",
     ),
 }
 
@@ -81,4 +90,4 @@ def build_embedding_text(citation: str, text: str) -> str:
 
 def semantic_retrieval_ready() -> bool:
     """Report whether any semantic path can run. It cannot, until approval."""
-    return False
+    return any(model.status == "approved" for model in REGISTRY.values())

@@ -139,6 +139,70 @@ def test_citation_identity_is_deterministic_and_section_aware() -> None:
     assert citation_key("  § 9  ") == citation_key("Section 9")
 
 
+def test_rule_citation_identity_is_distinct_from_a_section() -> None:
+    assert canonical_citation("CGST Rules 2017 r. 36") == "cgst rules 2017 rule 36"
+    assert canonical_citation("Rule 36 of the CGST Rules, 2017") == "cgst rules 2017 rule 36"
+    assert canonical_citation("CGST Rules, 2017") == "cgst rules 2017"
+    assert citation_key("CGST Rules 2017 r. 36") != citation_key("CGST Act 2017 s. 36")
+    assert citation_key("CGST Rules 2017 r. 36") != citation_key("CGST Rules 2017 r. 46")
+
+
+def test_rule_citation_resolves_to_the_rule_anchor() -> None:
+    with TestingSession() as db:
+        source = LegalSource(
+            source_key="in:cbic:cgst-rules:2017",
+            source_type="rules",
+            title="The Central Goods and Services Tax Rules, 2017",
+            short_title="CGST Rules, 2017",
+            issuing_authority="CBIC",
+            jurisdiction="India (Central)",
+            citation="CGST Rules, 2017",
+            citation_key=citation_key("CGST Rules, 2017"),
+            canonical_url="https://cbic-gst.gov.in/",
+            verification_state="source_authentic",
+        )
+        db.add(source)
+        db.flush()
+        version = LegalSourceVersion(
+            source_id=source.id,
+            version_label="synthetic rules",
+            sha256="e" * 64,
+            retrieved_at=datetime(2026, 12, 13, tzinfo=UTC),
+            published_at=datetime(2017, 6, 19, tzinfo=UTC),
+            effective_from=datetime(2017, 6, 22, tzinfo=UTC),
+            version_status="current",
+            verification_state="source_authentic",
+            professional_review_state="pending",
+        )
+        db.add(version)
+        db.flush()
+        db.add(
+            LegalPassage(
+                source_version_id=version.id,
+                page_number=5,
+                paragraph_number=1,
+                anchor="rule:3",
+                citation="CGST Rules, 2017, r. 3",
+                text="Intimation for composition levy under section 10.",
+                char_count=51,
+                text_sha256="f" * 64,
+                source_verified=True,
+                source_authenticated=True,
+                kind="rule",
+                section_number="3",
+            )
+        )
+        db.commit()
+
+    with TestingSession() as db:
+        found = verify_citation(db, "CGST Rules 2017 r. 3")
+        assert found.status == "source_authenticated"
+        assert found.anchor == "rule:3"
+        assert found.canonical == "cgst rules 2017 rule 3"
+        missing = verify_citation(db, "CGST Rules 2017 r. 99")
+        assert missing.status == "citation_not_found_in_source"
+
+
 def test_citation_verification_distinguishes_missing_unverified_and_unreviewed() -> None:
     with TestingSession() as db:
         missing = verify_citation(db, "CGST Act 2017 s. 16")

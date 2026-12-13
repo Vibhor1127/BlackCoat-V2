@@ -22,6 +22,7 @@ from blackcoat.config import get_settings
 from blackcoat.database import get_session_factory
 from blackcoat.legal_ingest import (
     LegalIngestError,
+    extract_rule_passages,
     extract_statutory_passages,
     validate_statutory_structure,
 )
@@ -59,16 +60,30 @@ def load_source(manifest: dict, pdf_path: str | None) -> bytes:
 
 
 def _parse(data: bytes, manifest: dict):
-    passages = extract_statutory_passages(
-        data,
-        act_label=manifest["act_label"],
-        expected_sections=manifest.get("expected_sections", 174),
-        required_schedules=tuple(manifest.get("required_schedules", ("I", "II", "III"))),
-    )
+    expected = manifest.get("expected_sections", 174)
+    if manifest.get("unit") == "rule":
+        passages = extract_rule_passages(
+            data,
+            rules_label=manifest["act_label"],
+            expected_rules=expected,
+            explicit_rules=tuple(manifest.get("explicit_rules", ())),
+            omitted_rules=tuple(manifest.get("omitted_rules", ())),
+            skip_pages=tuple(
+                (int(start), int(end)) for start, end in manifest.get("skip_pages", ())
+            ),
+        )
+    else:
+        passages = extract_statutory_passages(
+            data,
+            act_label=manifest["act_label"],
+            expected_sections=expected,
+            required_schedules=tuple(manifest.get("required_schedules", ("I", "II", "III"))),
+        )
     report = validate_statutory_structure(
         passages,
-        expected_sections=manifest.get("expected_sections", 174),
-        required_schedules=tuple(manifest.get("required_schedules", ("I", "II", "III"))),
+        expected_sections=expected,
+        required_schedules=tuple(manifest.get("required_schedules", ())),
+        omitted=tuple(manifest.get("omitted_rules", ())),
     )
     return passages, report
 

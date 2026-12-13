@@ -1,6 +1,6 @@
 # BlackCoat V2 project progress
 
-Updated: 2026-12-12
+Updated: 2026-12-13
 Branch: `feat/m1-application-foundation`
 Remote base: `215cab2` (pushed). This batch is committed on top.
 
@@ -176,8 +176,67 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
   Search, passage inspection, citation verification and responsive layout were checked.
   A multi-word search defect in the SQLite development fallback was found and fixed.
 
+## Checkpoint — benchmark design, faster retrieval, pgvector and CGST Rules
+
+- **Benchmark design.** The old Precision@10 of 0.10 was a labelling artefact: each query
+  had one relevant passage, so P@10 could not exceed 0.10. The fixture set now has 49 cases:
+  multi-relevant cases (several provisions answer one question), misleading-authority cases
+  (a plausible but wrong provision, counted separately) and 4 unanswerable cases that measure
+  abstention. `judged_precision`, `misleading_hits_at_10` and category recall were added.
+- **Retrieval speed.** Migration `0010` stores `legal_passages.search_vector` as a generated
+  column with a GIN index. Ranking no longer re-parses candidate rows. Widening excludes exact
+  matches in SQL and uses at most six selective words. On 859 passages the same query set went
+  from 233.6 ms to 27.7 ms mean (p95 475 -> 53 ms). A ranking probe measured 296-359 ms for the
+  expression vector against 1.5-2.3 ms for the stored vector. A three-word budget saved more
+  time but lost recall, so it was rejected.
+- **Final benchmark** (PostgreSQL 17.6, 1633 passages, 49 queries, 45 answerable): Recall@10
+  0.867, judged precision@10 0.867, MRR 0.700, nDCG@10 0.734, 6 misleading authorities in top
+  10, mean latency 14.4 ms, p95 28.3 ms. All 4 unanswerable queries abstained; there were no
+  false answers. Recall@10 is lower than 1.00 because the new Rules and multi-relevant cases
+  are harder; the earlier categories still score 1.00 except the new ones.
+- **pgvector.** Official Windows instructions require an `nmake` build against server headers,
+  which the portable 17.6 install lacks. pgvector 1.0.0 was installed from the official PGDG apt
+  repository on PostgreSQL 17.12 inside the existing WSL Ubuntu (the README's apt route).
+  `scripts/verify_pgvector.py` passed: extension version, `legal_passage_embeddings`,
+  `vector(1024)`, HNSW cosine index, cosine ordering and RRF. Migration `0011` creates the table
+  only where the extension exists; the portable 17.6 cluster still reports `vector: False`.
+- **CGST Rules ingested.** CBIC consolidated text as amended up to 2022-01-01, SHA-256
+  `9b617a65...`, 774 passages across 187 rule anchors: 161 base rules, 26 inserted rules (for
+  example 10A, 31A, 142A) and rule 80 omitted. Anchors are `rule:<n>`; citation `CGST Rules
+  2017 r. 36` resolves to `rule:36`. The PDF interleaves an e-way bill annexure whose commodity
+  numbering collides with rule numbers; pages 155-161 are skipped by an explicit, reviewed
+  range. The dedicated line parser lives in `backend/blackcoat/rules_parser.py` with a pure
+  `parse_rule_pages` function and regression tests for annexure restarts, headings without a
+  space after the dot, wrapped titles, the four explicit layout hints, inserted-rule suffixes
+  and a rejected ambiguous heading (fail closed, never guessed). Rule 80 has no readable
+  heading in this PDF and is recorded as an omission, not invented.
+  `scripts/verify_cgst_rules.py` checks counts, anchors, inserted rules, page provenance, the
+  annexure skip and citation resolution against the pinned document. The CBIC text is a
+  convenience copy with no legal force; professional review is pending.
+- **NIM model registry.** Six models verified in the official NVIDIA catalogue (two answer, two
+  embedding, two rerank). All are `catalog_verified` and disabled; `require_enabled` raises for
+  every one. Live inference stays off.
+- **Answer boundary.** `answers.py` produces extractive answers whose claims quote exact
+  passages. A separate `verify_answer` re-resolves each citation and compares the resolved
+  passage id. Tampered citations are reported as unsupported. Endpoints:
+  `GET /legal/answers/draft`, `POST /legal/answers/verify`. No generative model runs.
+- **Professional practice layer.** Practice workflows, issue categories, drafting guidelines,
+  reference examples and feedback channels live in `data/professional/practice_catalog.json`,
+  behind `professional.py`. Authority is `professional_experience`; items are never citable as
+  law and never appear in statutory retrieval. Feedback requires consent, de-identification and
+  an accepted reviewer role. The fine-tuning gate is closed (0 approved items, 0 feedback).
+- ADRs 0011 (retrieval performance and pgvector), 0012 (answer and model boundary) and 0013
+  (professional practice layer) record these decisions.
+- Backend: 133 tests pass, coverage 90% (85% gate), ruff check and format clean. Frontend:
+  lint, typecheck, 11 Vitest tests and production build pass. PostgreSQL migration verification
+  passed on the portable 17.6 instance (0010 applied, 0011 skipped with a notice) and
+  downgrade to base was re-checked. The legal API verification passed on PostgreSQL. pgvector
+  verification passed on PostgreSQL 17.12 with extension 1.0.0 (the WSL instance must be
+  running; it stops when idle).
+
 ## Exact next engineering task
 
-Verify supported NVIDIA NIM models against official documentation and add the approved,
-still-disabled model configuration. Then ingest the CGST Rules as the next governed corpus
-with the same hash, structure and review controls.
+Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review
+controls. When an embedding model revision is pinned and an API key is authorized, embed the
+corpus, store vectors keyed by model fingerprint and compare lexical, semantic and hybrid
+retrieval on the 49-case fixture set before enabling any hybrid default.

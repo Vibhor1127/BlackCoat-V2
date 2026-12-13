@@ -1,4 +1,4 @@
-"""Measure lexical legal retrieval against a curated fixture set.
+"""Measure legal retrieval against a curated fixture set.
 
 Usage:
     BLACKCOAT_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:55432/blackcoat_bench \
@@ -6,6 +6,8 @@ Usage:
 
 The script is read-only. It fails when a fixture expectation does not exist in
 the searchable corpus, or when recall at the gate is below the given floor.
+`--no-widen` measures the exact-match path alone, so the cost of widening is
+visible instead of assumed.
 """
 
 import argparse
@@ -14,10 +16,21 @@ from pathlib import Path
 
 from blackcoat.config import get_settings
 from blackcoat.database import get_session_factory
-from blackcoat.retrieval_eval import DEFAULT_K, evaluate, load_cases, missing_expectations
+from blackcoat.retrieval import SearchFilters, search_passages
+from blackcoat.retrieval_eval import (
+    DEFAULT_K,
+    evaluate,
+    evaluate_abstention,
+    load_cases,
+    missing_expectations,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "data" / "legal_sources" / "retrieval_benchmark.json"
+
+
+def _exact_only(db, query, depth):  # noqa: ANN001, ANN202
+    return search_passages(db, query, depth, filters=SearchFilters(limit=depth), widen=False)
 
 
 def main() -> int:
@@ -26,6 +39,9 @@ def main() -> int:
     parser.add_argument("--depth", type=int, default=10)
     parser.add_argument("--min-recall-at-10", type=float, default=None)
     parser.add_argument("--json-out", help="optional path for the machine-readable report")
+    parser.add_argument(
+        "--no-widen", action="store_true", help="measure exact matches only (no widening pass)"
+    )
     args = parser.parse_args()
 
     cases = load_cases(args.fixtures)
@@ -36,18 +52,33 @@ def main() -> int:
             for key in missing:
                 print(f"  {key}")
             return 1
-        report = evaluate(db, cases, depth=args.depth)
+        report = evaluate(
+            db,
+            cases,
+            None if not args.no_widen else _exact_only,
+            depth=args.depth,
+            name="lexical_fts_exact" if args.no_widen else "lexical_fts",
+        )
+        abstention = evaluate_abstention(db, cases)
         payload = report.as_dict(DEFAULT_K)
+        payload["abstention"] = abstention.as_dict()
 
     print(f"retriever: {payload['retriever']}")
-    print(f"corpus: {payload['corpus_passages']} passages; queries: {payload['queries']}")
+    print(
+        f"corpus: {payload['corpus_passages']} passages; queries: {payload['queries']} "
+        f"({payload['answerable_queries']} answerable, {payload['unanswerable_queries']} unanswerable)"
+    )
     for k in DEFAULT_K:
         print(
             f"  @{k:<2} recall={payload['recall'][f'@{k}']:.3f} "
             f"precision={payload['precision'][f'@{k}']:.3f} "
+            f"judged_precision={payload['judged_precision'][f'@{k}']:.3f} "
             f"ndcg={payload['ndcg'][f'@{k}']:.3f}"
         )
     print(f"  MRR={payload['mrr']:.3f}")
+    print(f"  recall by category: {payload['recall_by_category']}")
+    print(f"  misleading authorities in top 10: {payload['misleading_hits_at_10']}")
+    print(f"  abstention: {payload['abstention']}")
     print(
         f"  latency mean={payload['mean_latency_ms']:.2f} ms p95={payload['p95_latency_ms']:.2f} ms"
     )

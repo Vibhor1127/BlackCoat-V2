@@ -83,12 +83,84 @@ def test_report_aggregates_and_reports_misses() -> None:
 
 def test_fixture_file_loads_and_rejects_empty_expectations(tmp_path: Path) -> None:
     cases = load_cases(FIXTURES)
-    assert len(cases) == 25
-    assert all(case.expected for case in cases)
+    assert len(cases) == 49
+    answerable = [case for case in cases if not case.unanswerable]
+    assert len(answerable) == 45
+    assert all(case.expected for case in answerable)
+    assert {case.category for case in cases} >= {
+        "multi_relevant",
+        "misleading_authority",
+        "unanswerable",
+    }
+    assert sum(1 for case in cases if case.misleading) == 21
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"cases": [{"query": "x", "expected": []}]}), encoding="utf-8")
     with pytest.raises(BenchmarkError):
         load_cases(bad)
+    conflict = tmp_path / "conflict.json"
+    conflict.write_text(
+        json.dumps(
+            {"cases": [{"query": "x", "expected": ["a|section:1"], "misleading": ["a|section:1"]}]}
+        ),
+        encoding="utf-8",
+    )
+    with pytest.raises(BenchmarkError):
+        load_cases(conflict)
+    unanswerable = tmp_path / "unanswerable.json"
+    unanswerable.write_text(
+        json.dumps({"cases": [{"query": "x", "expected": [], "unanswerable": True}]}),
+        encoding="utf-8",
+    )
+    assert load_cases(unanswerable)[0].unanswerable is True
+
+
+def test_judged_precision_separates_labels_from_retrieval() -> None:
+    single = _result({"a|section:1": 1}, ("a|section:1",))
+    # One label means standard precision@10 cannot exceed 0.1, which is a
+    # property of the label set, not of the retriever.
+    assert single.precision(10) == 0.1
+    assert single.judged_precision(10) == 1.0
+
+    three = _result(
+        {"a|section:1": 1, "a|section:2": 2, "a|section:3": 5},
+        ("a|section:1", "a|section:2", "a|section:3"),
+    )
+    assert three.recall(10) == 1.0
+    assert three.judged_precision(10) == 1.0
+    assert three.judged_precision(3) == pytest.approx(2 / 3)
+
+
+def test_misleading_authorities_are_measured_separately() -> None:
+    result = QueryResult(
+        query="q",
+        first_ranks={"a|section:1": 4},
+        expected=("a|section:1",),
+        latency_ms=1.0,
+        retrieved=10,
+        misleading_ranks={"a|section:2": 1},
+        category="misleading_authority",
+    )
+    assert result.misleading_hits(10) == 1
+    assert result.misleading_hits(1) == 1
+    report = BenchmarkReport("synthetic", 4, [result])
+    assert report.misleading_hits_at(10) == 1
+    assert report.category_recall(10) == {"misleading_authority": 1.0}
+
+
+def test_unanswerable_cases_are_excluded_from_recall() -> None:
+    report = BenchmarkReport(
+        "synthetic",
+        4,
+        [
+            QueryResult("q", {"a|section:1": 1}, ("a|section:1",), 1.0, 10),
+            QueryResult("none", {}, (), 1.0, 0, unanswerable=True, category="unanswerable"),
+        ],
+    )
+    assert report.recall_at(10) == 1.0
+    assert report.mrr == 1.0
+    payload = report.as_dict((10,))
+    assert payload["unanswerable_queries"] == 1
+    assert payload["answerable_queries"] == 1
 
 
 def _seed(db: Session) -> None:
@@ -139,6 +211,23 @@ def _seed(db: Session) -> None:
             )
         )
     db.commit()
+
+
+def test_abstention_is_measured_for_unanswerable_queries() -> None:
+    from blackcoat.retrieval_eval import evaluate_abstention
+
+    with TestingSession() as db:
+        _seed(db)
+        cases = [
+            BenchmarkCase("levied tax called", ("Test Act, 2026|section:9",)),
+            BenchmarkCase("gold jewellery rate", (), unanswerable=True),
+        ]
+        report = evaluate_abstention(db, cases)
+        assert report.cases == 2
+        assert report.abstained == 1
+        assert report.abstention_rate == 0.5
+        assert report.false_answers == []
+        assert report.false_abstentions == []
 
 
 def test_benchmark_runs_against_a_synthetic_corpus() -> None:

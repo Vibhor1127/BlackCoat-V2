@@ -11,7 +11,7 @@ from blackcoat.embeddings import (
 
 
 def test_models_are_registered_but_unapproved() -> None:
-    assert REGISTRY["nvidia/nv-embedqa-e5-v5"].status == "unverified"
+    assert REGISTRY["nvidia/nv-embedqa-e5-v5"].status == "catalog_verified"
     with pytest.raises(EmbeddingError, match="not approved"):
         require_model("nvidia/nv-embedqa-e5-v5")
     with pytest.raises(EmbeddingError, match="unknown"):

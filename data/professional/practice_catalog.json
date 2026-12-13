@@ -1,0 +1,310 @@
+{
+  "version": "2026-12-14",
+  "authority": "professional_experience",
+  "notice": "This catalogue records professional practice for the project owner's workflows. It is not law, it is not returned by statutory retrieval, and it must never be cited as authority. Statute references are pointers that a reviewer must verify separately.",
+  "workflows": [
+    {
+      "id": "gst.notice-response",
+      "title": "Respond to a GST show cause notice",
+      "summary": "Bounded preparation sequence for a response to a departmental notice.",
+      "points": [
+        "Record the notice date, the response deadline and the issuing authority.",
+        "Separate each allegation and the provision it invokes.",
+        "Collect the returns, invoices, ledgers and payment evidence for the period.",
+        "List missing evidence before drafting any legal position.",
+        "Draft the response as allegation, evidence, statutory reference and requested relief.",
+        "Professional review and signature before filing."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 73", "CGST Act, 2017, s. 74"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "gst.itc-reconciliation",
+      "title": "Reconcile input tax credit before a demand",
+      "summary": "Practice steps for matching purchase records with credit claimed.",
+      "points": [
+        "Extract the credit claimed per return and per ledger.",
+        "Match supplier invoices to the purchase register and to the supplier's reported supplies.",
+        "Identify credit that is blocked, time-barred or unsupported by documents.",
+        "Quantify differences before meeting the officer.",
+        "Keep the working papers separate from the client-facing note."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 16", "CGST Act, 2017, s. 17"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "gst.refund-application",
+      "title": "Prepare a refund application",
+      "summary": "Checklist for a refund claim on zero-rated supplies.",
+      "points": [
+        "Confirm the category of refund and the relevant form.",
+        "Assemble export evidence, shipping documents and the undertaking or bond.",
+        "Reconcile the claim to the returns and to the electronic ledgers.",
+        "Check the limitation period before filing.",
+        "Track deficiency memos and respond in writing."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 54", "IGST Act, 2017, s. 16"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "gst.appeal-preparation",
+      "title": "Prepare a first appeal",
+      "summary": "Practice steps before filing an appeal against an order.",
+      "points": [
+        "Confirm the order date, the communication date and the appeal deadline.",
+        "Identify findings of fact, findings of law and the penalty imposed.",
+        "Draft grounds that answer each finding, not the order as a whole.",
+        "Prepare the pre-deposit computation and evidence of payment.",
+        "Keep a chronology and an evidence index with page references."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 107"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "gst.transit-detention",
+      "title": "Handle goods detained in transit",
+      "summary": "Practice sequence after an interception during movement.",
+      "points": [
+        "Collect the detention order, the vehicle records and the documents carried.",
+        "Check the stated ground against the documents actually carried.",
+        "Decide between payment under protest, a bond or a challenge.",
+        "Record timestamps for every step, because delay affects the remedy.",
+        "Do not concede the valuation or the classification in the first reply."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 129", "CGST Act, 2017, s. 130"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    }
+  ],
+  "issue_categories": [
+    {
+      "id": "itc.eligibility",
+      "title": "Input tax credit eligibility and blocked credit",
+      "summary": "Questions about whether credit can be taken and retained.",
+      "points": ["input tax credit", "itc", "blocked credit", "credit note"],
+      "statute_refs": ["CGST Act, 2017, s. 16", "CGST Act, 2017, s. 17"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "demand.fraud",
+      "title": "Demand involving fraud or wilful misstatement",
+      "summary": "Show cause notices that allege fraud, suppression or misstatement.",
+      "points": ["show cause", "demand", "fraud", "suppression", "misstatement"],
+      "statute_refs": ["CGST Act, 2017, s. 74"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "appeal.first",
+      "title": "First appeal against a demand or penalty order",
+      "summary": "Appeal preparation and pre-deposit.",
+      "points": ["appeal", "appellate authority", "pre-deposit", "grounds"],
+      "statute_refs": ["CGST Act, 2017, s. 107"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "refund.zero-rated",
+      "title": "Refund on zero-rated supplies",
+      "summary": "Export refunds, the relevant form and evidence.",
+      "points": ["refund", "export", "zero rated", "zero-rated"],
+      "statute_refs": ["CGST Act, 2017, s. 54", "IGST Act, 2017, s. 16"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "registration.threshold",
+      "title": "Registration liability and compulsory registration",
+      "summary": "Threshold, aggregate turnover and compulsory categories.",
+      "points": ["registration", "threshold", "aggregate turnover"],
+      "statute_refs": ["CGST Act, 2017, s. 22", "CGST Act, 2017, s. 24"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "transit.detention",
+      "title": "Detention, seizure and confiscation in transit",
+      "summary": "Interception of goods and conveyances during movement.",
+      "points": ["detention", "seizure", "confiscation", "e-way bill", "transit"],
+      "statute_refs": ["CGST Act, 2017, s. 129", "CGST Act, 2017, s. 130"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "penalty.false-information",
+      "title": "Penalties for false information and documents",
+      "summary": "Penalty exposure for incorrect or suppressed information.",
+      "points": ["penalty", "false information", "fake invoice"],
+      "statute_refs": ["CGST Act, 2017, s. 122"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "invoice.documentation",
+      "title": "Invoice, debit note and credit note documentation",
+      "summary": "Document particulars and corrections to a supply.",
+      "points": ["invoice", "debit note", "credit note", "particulars"],
+      "statute_refs": ["CGST Act, 2017, s. 31", "CGST Act, 2017, s. 34"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    }
+  ],
+  "drafting_guidelines": [
+    {
+      "id": "draft.quote-exact-text",
+      "title": "Quote statutory text exactly",
+      "summary": "Never paraphrase statutory text inside a quotation.",
+      "points": [
+        "Quote the passage text as stored, with its citation and page reference.",
+        "If a summary is needed, label it as a summary and keep it apart from the quotation."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "draft.separate-fact-law",
+      "title": "Separate facts from law",
+      "summary": "A reader must see which statements are evidence and which are provisions.",
+      "points": [
+        "State facts with the document and page that prove them.",
+        "State law with a citation; never mix the two in one sentence."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "draft.pinpoint-citation",
+      "title": "Cite the narrowest provision",
+      "summary": "Use the subsection, proviso or rule that decides the point.",
+      "points": [
+        "Prefer the subsection over the whole section when the point is specific.",
+        "Check the provision in force on the relevant date."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "draft.list-missing-evidence",
+      "title": "List missing evidence",
+      "summary": "A response states what is not available and why.",
+      "points": [
+        "Name each missing document.",
+        "Say whether it is expected, requested or unlikely to exist."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "draft.avoid-unsupported-conclusion",
+      "title": "Avoid unsupported conclusions",
+      "summary": "No statement of outcome without a provision and evidence.",
+      "points": [
+        "Remove any sentence that has neither a citation nor an evidence reference.",
+        "Use a request for time instead of a conclusion when evidence is incomplete."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "draft.review-before-filing",
+      "title": "Professional review before filing",
+      "summary": "Nothing leaves the desk without an accountable reviewer.",
+      "points": [
+        "Record the reviewer, the date and the version reviewed.",
+        "Keep the client's approval of facts separate from the legal review."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    }
+  ],
+  "reference_examples": [
+    {
+      "id": "example.notice-response-skeleton",
+      "title": "Show cause notice response skeleton",
+      "summary": "Heading order for a response. Not a template to file unchanged.",
+      "points": [
+        "Reference and date of the notice.",
+        "Preliminary submissions and reservation of rights.",
+        "Allegation-wise reply with evidence and citations.",
+        "Documents relied on, indexed by page.",
+        "Requested relief and request for a personal hearing."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 73"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "example.appeal-grounds-skeleton",
+      "title": "Appeal grounds skeleton",
+      "summary": "Structure for grounds of appeal against a demand order.",
+      "points": [
+        "Impugned order and the findings challenged.",
+        "Grounds of fact with evidence.",
+        "Grounds of law with pinpoint citations.",
+        "Pre-deposit proof.",
+        "Prayer."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 107"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "example.refund-covering-note",
+      "title": "Refund covering note skeleton",
+      "summary": "Short covering note for a refund application.",
+      "points": [
+        "Claim category and period.",
+        "Reconciliation to returns and ledgers.",
+        "List of annexures.",
+        "Declaration and undertaking reference."
+      ],
+      "statute_refs": ["CGST Act, 2017, s. 54"],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    }
+  ],
+  "feedback_channels": [
+    {
+      "id": "feedback.post-matter-review",
+      "title": "Post-matter review",
+      "summary": "After a matter closes, record what worked and what failed.",
+      "points": [
+        "Which retrieval result was actually used.",
+        "Which guideline was missing.",
+        "Which provision was cited in the final filing."
+      ],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "feedback.issue-taxonomy",
+      "title": "Issue taxonomy suggestion",
+      "summary": "Propose a new issue category with example questions.",
+      "points": ["Category name.", "Three example questions.", "Provisions usually involved."],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    },
+    {
+      "id": "feedback.drafting-correction",
+      "title": "Drafting correction",
+      "summary": "Report a guideline or example that produced a weak draft.",
+      "points": ["The weak sentence.", "The corrected sentence.", "The reason for the change."],
+      "statute_refs": [],
+      "review_status": "draft",
+      "author": "project_owner_brief"
+    }
+  ]
+}

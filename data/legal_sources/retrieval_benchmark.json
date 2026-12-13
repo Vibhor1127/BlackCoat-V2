@@ -1,132 +1,326 @@
 {
-  "name": "GST statutory retrieval baseline",
-  "version": "2026-12-13",
-  "description": "Curated lexical queries with the statutory unit that answers them. Keys are '<short_title>|<anchor>'. Relevance is fixed here and is never derived from retrieval scores.",
+  "name": "GST statutory and rules retrieval benchmark",
+  "version": "2026-12-14",
+  "description": "Curated queries with fixed statutory relevance. Keys are '<short_title>|<anchor>'. Relevance is fixed here and is never derived from retrieval scores. Multi-relevant cases list every provision that answers the question. Misleading cases name a plausible but wrong authority, which is measured separately. Unanswerable cases have no supporting passage in the corpus and measure abstention.",
   "cases": [
     {
       "query": "levy and collection of central tax",
       "expected": ["CGST Act, 2017|section:9"],
+      "category": "charging_section",
       "note": "Charging section of the CGST Act."
     },
     {
       "query": "composition levy small taxpayer",
       "expected": ["CGST Act, 2017|section:10"],
-      "note": "Composition scheme."
+      "misleading": ["CGST Act, 2017|section:9"],
+      "category": "misleading_authority",
+      "note": "Composition scheme, not the general charging section."
     },
     {
       "query": "power to grant exemption from tax by notification",
       "expected": ["CGST Act, 2017|section:11"],
+      "category": "statutory_lookup",
       "note": "Exemption power."
     },
     {
       "query": "time of supply of goods",
       "expected": ["CGST Act, 2017|section:12"],
+      "category": "statutory_lookup",
       "note": "Time of supply, goods."
     },
     {
       "query": "time of supply of services",
       "expected": ["CGST Act, 2017|section:13"],
-      "note": "Time of supply, services."
+      "misleading": ["CGST Act, 2017|section:12"],
+      "category": "misleading_authority",
+      "note": "Services, not goods."
     },
     {
       "query": "value of taxable supply transaction value",
       "expected": ["CGST Act, 2017|section:15"],
+      "category": "statutory_lookup",
       "note": "Valuation."
     },
     {
       "query": "eligibility and conditions for taking input tax credit",
       "expected": ["CGST Act, 2017|section:16"],
-      "note": "ITC eligibility."
+      "misleading": ["CGST Act, 2017|section:17"],
+      "category": "misleading_authority",
+      "note": "Eligibility is s.16; apportionment and blocked credits are s.17."
     },
     {
       "query": "apportionment of credit and blocked credits",
       "expected": ["CGST Act, 2017|section:17"],
-      "note": "Blocked ITC."
+      "misleading": ["CGST Act, 2017|section:16"],
+      "category": "misleading_authority",
+      "note": "Blocked credits."
+    },
+    {
+      "query": "input tax credit eligibility and blocked credits",
+      "expected": ["CGST Act, 2017|section:16", "CGST Act, 2017|section:17"],
+      "category": "multi_relevant",
+      "note": "Two provisions answer one question."
     },
     {
       "query": "liability to be registered aggregate turnover",
       "expected": ["CGST Act, 2017|section:22"],
+      "category": "statutory_lookup",
       "note": "Registration threshold."
+    },
+    {
+      "query": "persons liable for registration and compulsory registration",
+      "expected": ["CGST Act, 2017|section:22", "CGST Act, 2017|section:24"],
+      "category": "multi_relevant",
+      "note": "Threshold and compulsory categories."
     },
     {
       "query": "tax invoice contents particulars",
       "expected": ["CGST Act, 2017|section:31"],
-      "note": "Tax invoice."
+      "misleading": ["CGST Act, 2017|section:32"],
+      "category": "misleading_authority",
+      "note": "Invoice contents are s.31; s.32 prohibits unauthorised collection."
+    },
+    {
+      "query": "prohibition of unauthorised collection of tax",
+      "expected": ["CGST Act, 2017|section:32"],
+      "category": "statutory_lookup",
+      "note": "Collection without authority."
     },
     {
       "query": "credit note issued by the supplier",
       "expected": ["CGST Act, 2017|section:34"],
-      "note": "Credit notes."
+      "misleading": ["CGST Act, 2017|section:33"],
+      "category": "misleading_authority",
+      "note": "Credit notes are s.34; debit notes are s.33."
+    },
+    {
+      "query": "debit note issued by the recipient",
+      "expected": ["CGST Act, 2017|section:33"],
+      "misleading": ["CGST Act, 2017|section:34"],
+      "category": "misleading_authority",
+      "note": "Debit notes are s.33."
     },
     {
       "query": "furnishing details of outward supplies",
       "expected": ["CGST Act, 2017|section:37"],
+      "category": "statutory_lookup",
       "note": "Outward supply statements."
     },
     {
       "query": "furnishing of returns by registered person",
       "expected": ["CGST Act, 2017|section:39"],
+      "category": "statutory_lookup",
       "note": "Returns."
     },
     {
       "query": "payment of tax electronic cash ledger",
       "expected": ["CGST Act, 2017|section:49"],
+      "category": "statutory_lookup",
       "note": "Payment of tax."
     },
     {
       "query": "interest on delayed payment of tax",
       "expected": ["CGST Act, 2017|section:50"],
-      "note": "Interest."
+      "misleading": ["CGST Act, 2017|section:56"],
+      "category": "misleading_authority",
+      "note": "Delayed payment is s.50; delayed refund is s.56."
+    },
+    {
+      "query": "interest on delayed refund",
+      "expected": ["CGST Act, 2017|section:56"],
+      "misleading": ["CGST Act, 2017|section:50"],
+      "category": "misleading_authority",
+      "note": "Delayed refund is s.56."
     },
     {
       "query": "refund of tax on zero rated supplies",
-      "expected": ["CGST Act, 2017|section:54"],
-      "note": "Refunds."
+      "expected": ["CGST Act, 2017|section:54", "IGST Act, 2017|section:16"],
+      "category": "multi_relevant",
+      "note": "Refund machinery and zero-rated supply are in different Acts."
     },
     {
       "query": "demand of tax not paid or short paid",
-      "expected": ["CGST Act, 2017|section:73"],
-      "note": "Demand, no fraud."
+      "expected": ["CGST Act, 2017|section:73", "CGST Act, 2017|section:74"],
+      "category": "multi_relevant",
+      "note": "No-fraud and fraud demands are separate sections."
+    },
+    {
+      "query": "demand of tax by reason of fraud or wilful misstatement",
+      "expected": ["CGST Act, 2017|section:74"],
+      "misleading": ["CGST Act, 2017|section:73"],
+      "category": "misleading_authority",
+      "note": "Fraud demands are s.74."
     },
     {
       "query": "appeal to appellate authority against an order",
       "expected": ["CGST Act, 2017|section:107"],
+      "category": "statutory_lookup",
       "note": "First appeal."
+    },
+    {
+      "query": "appeal to appellate tribunal and appeal to high court",
+      "expected": ["CGST Act, 2017|section:112", "CGST Act, 2017|section:117"],
+      "category": "multi_relevant",
+      "note": "Tribunal and High Court appeal."
     },
     {
       "query": "detention seizure and release of goods in transit",
       "expected": ["CGST Act, 2017|section:129"],
-      "note": "Transit detention."
+      "misleading": ["CGST Act, 2017|section:130"],
+      "category": "misleading_authority",
+      "note": "Detention and seizure is s.129; confiscation is s.130."
+    },
+    {
+      "query": "confiscation of goods and conveyance",
+      "expected": ["CGST Act, 2017|section:130"],
+      "misleading": ["CGST Act, 2017|section:129"],
+      "category": "misleading_authority",
+      "note": "Confiscation is s.130."
     },
     {
       "query": "penalty for furnishing false information",
       "expected": ["CGST Act, 2017|section:122"],
+      "category": "statutory_lookup",
       "note": "Penalties."
     },
     {
       "query": "anti-profiteering measure",
       "expected": ["CGST Act, 2017|section:171"],
+      "category": "statutory_lookup",
       "note": "Anti-profiteering."
     },
     {
       "query": "levy and collection of integrated tax",
       "expected": ["IGST Act, 2017|section:5"],
-      "note": "IGST charging section."
+      "misleading": ["CGST Act, 2017|section:9"],
+      "category": "cross_act",
+      "note": "IGST charging section, not the CGST one."
+    },
+    {
+      "query": "levy and collection of central tax and integrated tax",
+      "expected": ["CGST Act, 2017|section:9", "IGST Act, 2017|section:5"],
+      "category": "cross_act",
+      "note": "The same words appear in two Acts."
     },
     {
       "query": "supply in the course of inter-State trade or commerce",
       "expected": ["IGST Act, 2017|section:7"],
+      "category": "statutory_lookup",
       "note": "Inter-State supply."
     },
     {
       "query": "place of supply of goods",
       "expected": ["IGST Act, 2017|section:10"],
-      "note": "Place of supply, goods."
+      "misleading": ["IGST Act, 2017|section:12"],
+      "category": "misleading_authority",
+      "note": "Goods are s.10; services are s.12."
+    },
+    {
+      "query": "place of supply of services",
+      "expected": ["IGST Act, 2017|section:12"],
+      "misleading": ["IGST Act, 2017|section:10"],
+      "category": "misleading_authority",
+      "note": "Services are s.12."
     },
     {
       "query": "zero rated supply for export",
       "expected": ["IGST Act, 2017|section:16"],
-      "note": "Zero-rated supply."
+      "misleading": ["IGST Act, 2017|section:7"],
+      "category": "misleading_authority",
+      "note": "Zero-rated supply is s.16."
+    },
+    {
+      "query": "application for registration under the rules",
+      "expected": ["CGST Rules, 2017|rule:8"],
+      "category": "rules_lookup",
+      "note": "Registration application rule."
+    },
+    {
+      "query": "documentary requirements and conditions for claiming input tax credit",
+      "expected": ["CGST Rules, 2017|rule:36"],
+      "misleading": ["CGST Act, 2017|section:16"],
+      "category": "rules_lookup",
+      "note": "The Rules prescribe documents; the Act grants the credit."
+    },
+    {
+      "query": "tax invoice particulars under the rules",
+      "expected": ["CGST Rules, 2017|rule:46"],
+      "misleading": ["CGST Rules, 2017|rule:53"],
+      "category": "rules_lookup",
+      "note": "Rule 46 is the tax invoice; rule 53 covers credit and debit notes."
+    },
+    {
+      "query": "credit note and debit note under the rules",
+      "expected": ["CGST Rules, 2017|rule:53"],
+      "misleading": ["CGST Rules, 2017|rule:46"],
+      "category": "rules_lookup",
+      "note": "Rule 53, not the invoice rule."
+    },
+    {
+      "query": "information to be furnished prior to commencement of movement of goods",
+      "expected": ["CGST Rules, 2017|rule:138"],
+      "category": "rules_lookup",
+      "note": "E-way bill rule."
+    },
+    {
+      "query": "application for refund of tax interest penalty fees",
+      "expected": ["CGST Rules, 2017|rule:89"],
+      "misleading": ["CGST Act, 2017|section:54"],
+      "category": "rules_lookup",
+      "note": "Refund procedure is in the Rules; the right is in the Act."
+    },
+    {
+      "query": "inspection search and seizure by the proper officer",
+      "expected": ["CGST Rules, 2017|rule:139"],
+      "category": "rules_lookup",
+      "note": "Inspection rule."
+    },
+    {
+      "query": "notice and order for demand of amounts payable under the act",
+      "expected": ["CGST Rules, 2017|rule:142"],
+      "misleading": ["CGST Act, 2017|section:73"],
+      "category": "rules_lookup",
+      "note": "The demand procedure is in the Rules."
+    },
+    {
+      "query": "procedure for compounding of offences",
+      "expected": ["CGST Rules, 2017|rule:162"],
+      "category": "rules_lookup",
+      "note": "Compounding procedure."
+    },
+    {
+      "query": "recovery by deduction from money owed and recovery from a third person",
+      "expected": ["CGST Rules, 2017|rule:143", "CGST Rules, 2017|rule:145"],
+      "category": "multi_relevant",
+      "note": "Two recovery modes answer one question."
+    },
+    {
+      "query": "rate of GST on gold jewellery",
+      "expected": [],
+      "unanswerable": true,
+      "category": "unanswerable",
+      "note": "Rates are set by notification, not by the Acts."
+    },
+    {
+      "query": "due date for filing GSTR-9 annual return for financial year 2023-24",
+      "expected": [],
+      "unanswerable": true,
+      "category": "unanswerable",
+      "note": "Due dates are extended by notification and are not in the Acts."
+    },
+    {
+      "query": "GST rate for electric vehicles",
+      "expected": [],
+      "unanswerable": true,
+      "category": "unanswerable",
+      "note": "Rate notification, not statutory text."
+    },
+    {
+      "query": "late fee waiver scheme for pending returns",
+      "expected": [],
+      "unanswerable": true,
+      "category": "unanswerable",
+      "note": "Amnesty schemes are notified, not codified in the Act."
     }
   ]
 }

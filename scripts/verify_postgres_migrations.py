@@ -63,15 +63,22 @@ def main() -> int:
         )
         # The FTS GIN index is intentionally PostgreSQL-only and has no
         # portable SQLAlchemy metadata counterpart.
-        diff = [
-            item
-            for item in diff
-            if not (
-                isinstance(item, tuple)
-                and item[0] == "remove_index"
-                and getattr(item[1], "name", None) == "ix_legal_passages_fts"
-            )
-        ]
+        # The stored search vector, its GIN index and the pgvector embedding
+        # table are PostgreSQL-only and have no portable metadata counterpart.
+        ignored_indexes = {"ix_legal_passages_search_vector", "ix_legal_passages_fts"}
+
+        def _is_generated(item: object) -> bool:
+            if not isinstance(item, tuple):
+                return False
+            operation = item[0]
+            names = {getattr(part, "name", None) for part in item[1:] if part is not None}
+            if operation == "remove_column" and "search_vector" in names:
+                return True
+            if operation == "remove_index" and names & ignored_indexes:
+                return True
+            return operation == "remove_table" and "legal_passage_embeddings" in names
+
+        diff = [item for item in diff if not _is_generated(item)]
         if diff:
             fail(f"schema drift: {diff}")
         print(f"upgrade ok: {len(EXPECTED_TABLES)} tables, no drift")
@@ -147,6 +154,7 @@ def main() -> int:
         for expected in (
             "source_authenticated",
             "extraction_state",
+            "search_vector",
             "kind",
             "section_number",
             "subsection_label",
@@ -333,11 +341,22 @@ def main() -> int:
         if tuple(reviews) != (1, 1):
             fail(f"review records were not stored: {reviews}")
         fts_index = connection.execute(
-            text("select indexname from pg_indexes where indexname = 'ix_legal_passages_fts'")
+            text(
+                "select indexname from pg_indexes "
+                "where indexname = 'ix_legal_passages_search_vector'"
+            )
         ).scalar()
         if fts_index is None:
-            fail("missing PostgreSQL full-text index ix_legal_passages_fts")
-    print("PostgreSQL full-text retrieval and GIN index ok")
+            fail("missing PostgreSQL full-text index ix_legal_passages_search_vector")
+        generated = connection.execute(
+            text(
+                "select attgenerated from pg_attribute "
+                "where attrelid = 'legal_passages'::regclass and attname = 'search_vector'"
+            )
+        ).scalar()
+        if generated != "s":
+            fail("legal_passages.search_vector is not a stored generated column")
+    print("PostgreSQL full-text retrieval and stored GIN index ok")
 
     engine.dispose()
     print("POSTGRES VERIFICATION PASSED")
