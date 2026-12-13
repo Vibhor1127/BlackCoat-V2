@@ -147,8 +147,37 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
 - Backend: 93 tests pass, 91% coverage, ruff clean. Frontend: lint, typecheck, 11 tests and
   production build pass.
 
+## Checkpoint — PostgreSQL verification and measured lexical retrieval
+
+- Migration `0009` was upgraded, downgraded to base and upgraded again on real PostgreSQL
+  (15 tables, no drift). The verifier now checks the period, review and provenance columns,
+  the review tables and indexes, a superseded duplicate passage and the FTS current-version
+  filter. It also reports that the `vector` extension is not available.
+- `scripts/verify_legal_api_postgres.py` exercised authenticated legal APIs on PostgreSQL:
+  source list and detail, full-text search, `as_of` historical selection, section lookup,
+  citation verification, staff refusal on review endpoints, exact-hash review, passage
+  acceptance and rejection, review history and audit events. It passed.
+- Retrieval was widened and measured. PostgreSQL matches all meaningful words as prefixes,
+  ranks with `ts_rank_cd`, then adds partially matching passages ranked with `ts_rank`.
+  The SQLite development fallback now requires every word and ranks partial matches by the
+  number of matched words.
+- `data/legal_sources/retrieval_benchmark.json` holds 25 curated queries with fixed statutory
+  anchors. `scripts/benchmark_retrieval.py` reports Recall@K, Precision@K, MRR, nDCG@K and
+  latency, and fails when an expectation is missing from the corpus.
+- Baseline on real PostgreSQL (859 passages): Recall@10 1.00, Recall@3 0.92, MRR 0.795,
+  nDCG@10 0.845, mean latency 203 ms, p95 393 ms.
+- `search_with_abstention` returns an explicit `no_matching_passage` or score-floor reason
+  and uses exact matches only. Passage hits now carry the source short title and lexical
+  score.
+- `backend/blackcoat/embeddings.py` registers embedding model identities with revision,
+  dimension and status. It fails closed; no embedding exists and no vector database was
+  added. ADR 0010 records the measurement, the pgvector gap and the deferred semantic plan.
+- The legal research interface was reviewed in a real browser at 1440 px and 390 px.
+  Search, passage inspection, citation verification and responsive layout were checked.
+  A multi-word search defect in the SQLite development fallback was found and fixed.
+
 ## Exact next engineering task
 
-Run the legal APIs and migration 0009 against real PostgreSQL. Then add retrieval evaluation
-fixtures and the lexical benchmark (Recall@K, Precision@K, MRR, nDCG), followed by the
-selected structured legal-answer boundary with NVIDIA NIM disabled.
+Verify supported NVIDIA NIM models against official documentation and add the approved,
+still-disabled model configuration. Then ingest the CGST Rules as the next governed corpus
+with the same hash, structure and review controls.

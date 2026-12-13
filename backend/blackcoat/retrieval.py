@@ -5,10 +5,11 @@ for tests and local development. By default only the version that is current
 now is searched, and historical provisions are never presented as current law.
 """
 
+import re
 from dataclasses import dataclass
 from datetime import date, datetime
 
-from sqlalchemy import Select, func, or_, select
+from sqlalchemy import Integer, Select, func, or_, select
 from sqlalchemy.orm import Session
 
 from .legal_versions import VERIFIED_STATES, at_date, select_version
@@ -20,6 +21,7 @@ class PassageHit:
     passage_id: str
     source_id: str
     source_title: str
+    source_short_title: str
     source_type: str
     citation: str
     anchor: str
@@ -44,6 +46,21 @@ class PassageHit:
     passage_review_state: str
     professional_reviewed: bool
     source_url: str
+    score: float
+
+
+@dataclass(frozen=True)
+class RetrievalOutcome:
+    """Search result plus an explicit abstention decision.
+
+    The threshold is a floor on the lexical score, not a measure of legal
+    correctness. A low score means "no supporting passage found", not "the law
+    says nothing".
+    """
+
+    hits: list[PassageHit]
+    abstained: bool
+    reason: str
 
 
 @dataclass(frozen=True)
@@ -89,12 +106,17 @@ def _applicability(version: LegalSourceVersion, moment: datetime) -> str:
 
 
 def _hit(
-    passage: LegalPassage, source: LegalSource, version: LegalSourceVersion, moment: datetime
+    passage: LegalPassage,
+    source: LegalSource,
+    version: LegalSourceVersion,
+    moment: datetime,
+    score: float = 0.0,
 ) -> PassageHit:
     return PassageHit(
         passage_id=passage.id,
         source_id=source.id,
         source_title=source.title,
+        source_short_title=source.short_title,
         source_type=source.source_type,
         citation=passage.citation,
         anchor=passage.anchor,
@@ -122,7 +144,57 @@ def _hit(
         professional_reviewed=version.professional_review_state == "approved"
         and passage.review_state == "accepted",
         source_url=source.canonical_url,
+        score=float(score),
     )
+
+
+TOKEN_PATTERN = re.compile(r"[A-Za-z0-9]{2,}")
+MAX_QUERY_TOKENS = 12
+STOPWORDS = frozenset(
+    {
+        "and",
+        "or",
+        "of",
+        "the",
+        "a",
+        "an",
+        "to",
+        "in",
+        "on",
+        "for",
+        "by",
+        "with",
+        "shall",
+        "is",
+        "are",
+        "be",
+        "as",
+        "that",
+        "this",
+        "from",
+        "at",
+        "it",
+        "under",
+        "any",
+    }
+)
+
+
+def _tokens(query: str) -> list[str]:
+    words = TOKEN_PATTERN.findall(query.casefold())
+    meaningful = [word for word in words if word not in STOPWORDS]
+    return (meaningful or words)[:MAX_QUERY_TOKENS]
+
+
+def _and_tsquery(query: str) -> str:
+    """All words must match, with prefix matching for the last word."""
+    tokens = _tokens(query)
+    return " & ".join(f"{token}:*" for token in tokens)
+
+
+def _or_tsquery(query: str) -> str:
+    """Widening fallback: any word may match. Used without rank ordering."""
+    return " | ".join(f"{token}:*" for token in _tokens(query))
 
 
 def search_passages(
@@ -131,6 +203,7 @@ def search_passages(
     limit: int = 10,
     *,
     filters: SearchFilters | None = None,
+    widen: bool = True,
 ) -> list[PassageHit]:
     filters = filters or SearchFilters(limit=limit)
     cleaned = query.strip()
@@ -162,26 +235,135 @@ def search_passages(
         if filters.review_state in ("pending", "accepted"):
             statement = statement.where(LegalPassage.review_state == filters.review_state)
 
-    if db.get_bind().dialect.name == "postgresql":
-        tsquery = func.plainto_tsquery("english", cleaned)
-        statement = statement.where(
-            func.to_tsvector("english", LegalPassage.text).op("@@")(tsquery)
-        ).order_by(
-            func.ts_rank_cd(func.to_tsvector("english", LegalPassage.text), tsquery).desc(),
+    if db.get_bind().dialect.name == "postgresql" and _tokens(cleaned):
+        vector = func.to_tsvector("english", LegalPassage.text)
+        exact = func.to_tsquery("english", _and_tsquery(cleaned))
+        rank = func.ts_rank_cd(vector, exact)
+        filtered = statement
+        exact_statement = (
+            filtered.where(vector.op("@@")(exact))
+            .add_columns(rank.label("rank"))
+            .order_by(
+                rank.desc(),
+                LegalPassage.page_number,
+                LegalPassage.paragraph_number,
+            )
+        )
+        rows = db.execute(exact_statement.offset(filters.offset).limit(filters.limit)).all()
+        hits = [
+            _hit(passage, source, version, moment, rank_value)
+            for passage, source, version, rank_value in rows
+        ]
+        if widen and len(hits) < filters.limit and filters.offset == 0:
+            hits.extend(
+                _widen(
+                    db,
+                    statement_base=filtered,
+                    query=_or_tsquery(cleaned),
+                    moment=moment,
+                    seen={hit.passage_id for hit in hits},
+                    remaining=filters.limit - len(hits),
+                )
+            )
+        return hits[: filters.limit]
+    tokens = _tokens(cleaned) or [cleaned]
+    token_conditions = [
+        or_(
+            LegalPassage.text.ilike(f"%{token}%", escape="\\"),
+            LegalPassage.citation.ilike(f"%{token}%", escape="\\"),
+            LegalPassage.anchor.ilike(f"%{token}%", escape="\\"),
+        )
+        for token in tokens
+    ]
+    rows = db.execute(
+        statement.where(*token_conditions)
+        .order_by(LegalPassage.page_number, LegalPassage.paragraph_number)
+        .offset(filters.offset)
+        .limit(filters.limit)
+    ).all()
+    hits = [_hit(passage, source, version, moment) for passage, source, version in rows]
+    if widen and len(hits) < filters.limit and filters.offset == 0:
+        seen = {hit.passage_id for hit in hits}
+        match_count = token_conditions[0].cast(Integer)
+        for condition in token_conditions[1:]:
+            match_count = match_count + condition.cast(Integer)
+        widened = (
+            statement.where(or_(*token_conditions))
+            .order_by(
+                match_count.desc(),
+                LegalPassage.page_number,
+                LegalPassage.paragraph_number,
+            )
+            .limit(filters.limit + len(seen))
+        )
+        for passage, source, version in db.execute(widened).all():
+            if passage.id in seen:
+                continue
+            hits.append(_hit(passage, source, version, moment))
+            if len(hits) >= filters.limit:
+                break
+    return hits[: filters.limit]
+
+
+def _widen(
+    db: Session,
+    *,
+    statement_base: Select[tuple[LegalPassage, LegalSource, LegalSourceVersion]],
+    query: str,
+    moment: datetime,
+    seen: set[str],
+    remaining: int,
+) -> list[PassageHit]:
+    """Add partial matches when the exact conjunction is too small to fill the page.
+
+    The widening uses a cheaper rank function than the exact pass. Exact matches
+    always stay first, so widening cannot push out a stronger result.
+    """
+    vector = func.to_tsvector("english", LegalPassage.text)
+    broad = func.to_tsquery("english", query)
+    rank = func.ts_rank(vector, broad)
+    widened = (
+        statement_base.where(vector.op("@@")(broad))
+        .add_columns(rank.label("broad_rank"))
+        .order_by(
+            rank.desc(),
             LegalPassage.page_number,
             LegalPassage.paragraph_number,
         )
-    else:
-        escaped = cleaned.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
-        statement = statement.where(
-            or_(
-                LegalPassage.text.ilike(f"%{escaped}%", escape="\\"),
-                LegalPassage.citation.ilike(f"%{escaped}%", escape="\\"),
-                LegalPassage.anchor.ilike(f"%{escaped}%", escape="\\"),
-            )
-        ).order_by(LegalPassage.page_number, LegalPassage.paragraph_number)
-    rows = db.execute(statement.offset(filters.offset).limit(filters.limit)).all()
-    return [_hit(passage, source, version, moment) for passage, source, version in rows]
+        .limit(remaining + len(seen) + 10)
+    )
+    rows = db.execute(widened).all()
+    out: list[PassageHit] = []
+    for passage, source, version, broad_rank in rows:
+        if passage.id in seen:
+            continue
+        out.append(_hit(passage, source, version, moment, broad_rank))
+        seen.add(passage.id)
+        if len(out) >= remaining:
+            break
+    return out
+
+
+def search_with_abstention(
+    db: Session,
+    query: str,
+    limit: int = 10,
+    *,
+    min_score: float = 0.0,
+    filters: SearchFilters | None = None,
+) -> RetrievalOutcome:
+    """Return hits only when the best lexical score clears the floor."""
+    hits = search_passages(db, query, limit, filters=filters, widen=False)
+    if not hits:
+        return RetrievalOutcome(hits=[], abstained=True, reason="no_matching_passage")
+    best = max(hit.score for hit in hits)
+    if best < min_score:
+        return RetrievalOutcome(
+            hits=[],
+            abstained=True,
+            reason=f"best_score_below_threshold:{best:.3f}<{min_score:.3f}",
+        )
+    return RetrievalOutcome(hits=hits, abstained=False, reason="lexical_match")
 
 
 def section_lookup(

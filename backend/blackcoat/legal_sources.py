@@ -72,6 +72,7 @@ class PassageHitView(BaseModel):
     passage_id: str
     source_id: str
     source_title: str
+    source_short_title: str
     source_type: str
     citation: str
     anchor: str
@@ -96,6 +97,7 @@ class PassageHitView(BaseModel):
     passage_review_state: str
     professional_reviewed: bool
     source_url: str
+    score: float
 
 
 class CitationView(BaseModel):

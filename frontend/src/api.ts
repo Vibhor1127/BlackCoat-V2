@@ -267,6 +267,7 @@ export interface LegalPassageHit {
   passage_id: string
   source_id: string
   source_title: string
+  source_short_title: string
   source_type: string
   citation: string
   anchor: string
@@ -291,6 +292,7 @@ export interface LegalPassageHit {
   passage_review_state: string
   professional_reviewed: boolean
   source_url: string
+  score: number
 }
 
 export interface LegalCitationView {

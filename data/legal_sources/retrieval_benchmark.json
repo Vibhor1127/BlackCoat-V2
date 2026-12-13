@@ -1,0 +1,132 @@
+{
+  "name": "GST statutory retrieval baseline",
+  "version": "2026-12-13",
+  "description": "Curated lexical queries with the statutory unit that answers them. Keys are '<short_title>|<anchor>'. Relevance is fixed here and is never derived from retrieval scores.",
+  "cases": [
+    {
+      "query": "levy and collection of central tax",
+      "expected": ["CGST Act, 2017|section:9"],
+      "note": "Charging section of the CGST Act."
+    },
+    {
+      "query": "composition levy small taxpayer",
+      "expected": ["CGST Act, 2017|section:10"],
+      "note": "Composition scheme."
+    },
+    {
+      "query": "power to grant exemption from tax by notification",
+      "expected": ["CGST Act, 2017|section:11"],
+      "note": "Exemption power."
+    },
+    {
+      "query": "time of supply of goods",
+      "expected": ["CGST Act, 2017|section:12"],
+      "note": "Time of supply, goods."
+    },
+    {
+      "query": "time of supply of services",
+      "expected": ["CGST Act, 2017|section:13"],
+      "note": "Time of supply, services."
+    },
+    {
+      "query": "value of taxable supply transaction value",
+      "expected": ["CGST Act, 2017|section:15"],
+      "note": "Valuation."
+    },
+    {
+      "query": "eligibility and conditions for taking input tax credit",
+      "expected": ["CGST Act, 2017|section:16"],
+      "note": "ITC eligibility."
+    },
+    {
+      "query": "apportionment of credit and blocked credits",
+      "expected": ["CGST Act, 2017|section:17"],
+      "note": "Blocked ITC."
+    },
+    {
+      "query": "liability to be registered aggregate turnover",
+      "expected": ["CGST Act, 2017|section:22"],
+      "note": "Registration threshold."
+    },
+    {
+      "query": "tax invoice contents particulars",
+      "expected": ["CGST Act, 2017|section:31"],
+      "note": "Tax invoice."
+    },
+    {
+      "query": "credit note issued by the supplier",
+      "expected": ["CGST Act, 2017|section:34"],
+      "note": "Credit notes."
+    },
+    {
+      "query": "furnishing details of outward supplies",
+      "expected": ["CGST Act, 2017|section:37"],
+      "note": "Outward supply statements."
+    },
+    {
+      "query": "furnishing of returns by registered person",
+      "expected": ["CGST Act, 2017|section:39"],
+      "note": "Returns."
+    },
+    {
+      "query": "payment of tax electronic cash ledger",
+      "expected": ["CGST Act, 2017|section:49"],
+      "note": "Payment of tax."
+    },
+    {
+      "query": "interest on delayed payment of tax",
+      "expected": ["CGST Act, 2017|section:50"],
+      "note": "Interest."
+    },
+    {
+      "query": "refund of tax on zero rated supplies",
+      "expected": ["CGST Act, 2017|section:54"],
+      "note": "Refunds."
+    },
+    {
+      "query": "demand of tax not paid or short paid",
+      "expected": ["CGST Act, 2017|section:73"],
+      "note": "Demand, no fraud."
+    },
+    {
+      "query": "appeal to appellate authority against an order",
+      "expected": ["CGST Act, 2017|section:107"],
+      "note": "First appeal."
+    },
+    {
+      "query": "detention seizure and release of goods in transit",
+      "expected": ["CGST Act, 2017|section:129"],
+      "note": "Transit detention."
+    },
+    {
+      "query": "penalty for furnishing false information",
+      "expected": ["CGST Act, 2017|section:122"],
+      "note": "Penalties."
+    },
+    {
+      "query": "anti-profiteering measure",
+      "expected": ["CGST Act, 2017|section:171"],
+      "note": "Anti-profiteering."
+    },
+    {
+      "query": "levy and collection of integrated tax",
+      "expected": ["IGST Act, 2017|section:5"],
+      "note": "IGST charging section."
+    },
+    {
+      "query": "supply in the course of inter-State trade or commerce",
+      "expected": ["IGST Act, 2017|section:7"],
+      "note": "Inter-State supply."
+    },
+    {
+      "query": "place of supply of goods",
+      "expected": ["IGST Act, 2017|section:10"],
+      "note": "Place of supply, goods."
+    },
+    {
+      "query": "zero rated supply for export",
+      "expected": ["IGST Act, 2017|section:16"],
+      "note": "Zero-rated supply."
+    }
+  ]
+}

@@ -31,6 +31,8 @@ EXPECTED_TABLES = {
     "legal_sources",
     "legal_source_versions",
     "legal_passages",
+    "legal_version_reviews",
+    "legal_passage_reviews",
     "audit_events",
 }
 
@@ -73,6 +75,10 @@ def main() -> int:
         if diff:
             fail(f"schema drift: {diff}")
         print(f"upgrade ok: {len(EXPECTED_TABLES)} tables, no drift")
+        vector_available = connection.execute(
+            text("select 1 from pg_available_extensions where name = 'vector'")
+        ).scalar()
+        print(f"pgvector extension available: {vector_available is not None}")
 
         command.downgrade(config, "base")
         remaining = set(inspect(connection).get_table_names()) - {"alembic_version"}
@@ -118,6 +124,55 @@ def main() -> int:
         if "fence" not in job_columns:
             fail("missing processing_jobs.fence")
         print("OCR provenance and worker fence columns ok")
+
+        version_columns = {
+            column["name"]
+            for column in inspect(connection).get_columns("legal_source_versions")
+        }
+        for expected in (
+            "published_at",
+            "amended_at",
+            "version_status",
+            "superseded_by_id",
+            "reviewed_by_id",
+            "reviewed_at",
+            "review_note",
+            "correction_reason",
+        ):
+            if expected not in version_columns:
+                fail(f"missing legal_source_versions.{expected}")
+        passage_columns = {
+            column["name"] for column in inspect(connection).get_columns("legal_passages")
+        }
+        for expected in (
+            "source_authenticated",
+            "extraction_state",
+            "kind",
+            "section_number",
+            "subsection_label",
+            "schedule_label",
+            "review_state",
+            "professional_reviewed",
+            "reviewed_by_id",
+            "reviewed_at",
+            "review_note",
+            "correction_reason",
+        ):
+            if expected not in passage_columns:
+                fail(f"missing legal_passages.{expected}")
+        review_indexes = {
+            index["name"]
+            for table in ("legal_passages", "legal_version_reviews", "legal_passage_reviews")
+            for index in inspect(connection).get_indexes(table)
+        }
+        for expected in (
+            "ix_legal_passages_review_state",
+            "ix_legal_version_reviews_version",
+            "ix_legal_passage_reviews_passage",
+        ):
+            if expected not in review_indexes:
+                fail(f"missing review index {expected}")
+        print("legal period, review and provenance columns ok")
 
     seed_statements = [
         "delete from legal_passages",
@@ -174,6 +229,23 @@ def main() -> int:
         " anchor, citation, text, char_count, text_sha256, source_verified, created_at)"
         " values ('lp1', 'lv1', 1, 1, 'section:9', 'Test Act, 2026, s. 9',"
         f" 'There shall be levied a tax called the central tax.', 52, '{'e' * 64}', true, now())",
+        "insert into legal_source_versions (id, source_id, version_label, sha256, storage_key,"
+        " media_type, byte_size, source_url, retrieved_at, effective_from, effective_to,"
+        " acquisition_method, verification_state, professional_review_state, supersedes_id,"
+        f" version_status, created_at) values ('lv2', 'ls1', 'v0 superseded', '{'f' * 64}', null,"
+        " 'application/pdf', 100, 'https://example.test/act.pdf', now(),"
+        " now() - interval '2 years', now() - interval '1 year', 'official_download',"
+        " 'source_authentic', 'pending', null, 'superseded', now())",
+        "insert into legal_passages (id, source_version_id, page_number, paragraph_number,"
+        " anchor, citation, text, char_count, text_sha256, source_verified, created_at)"
+        " values ('lp2', 'lv2', 1, 1, 'section:9', 'Test Act, 2026, s. 9',"
+        f" 'There shall be levied a tax called the central tax.', 52, '{'a' * 64}', true, now())",
+        "insert into legal_version_reviews (id, source_version_id, reviewer_user_id, decision,"
+        " reviewed_sha256, note, correction_reason, created_at)"
+        f" values ('lvr1', 'lv1', 'u1', 'approved', '{'d' * 64}', null, null, now())",
+        "insert into legal_passage_reviews (id, passage_id, reviewer_user_id, decision, note,"
+        " correction_reason, created_at)"
+        " values ('lpr1', 'lp1', 'u1', 'accepted', null, null, now())",
     ]
     with engine.begin() as connection:
         for statement in seed_statements:
@@ -237,12 +309,29 @@ def main() -> int:
     with engine.begin() as connection:
         fts = connection.execute(
             text(
-                "select count(*) from legal_passages where "
-                "to_tsvector('english', text) @@ plainto_tsquery('english', 'levied')"
+                "select count(*) from legal_passages p join legal_source_versions v "
+                "on p.source_version_id = v.id where v.version_status = 'current' and "
+                "to_tsvector('english', p.text) @@ plainto_tsquery('english', 'levied')"
             )
         ).scalar()
         if fts != 1:
             fail(f"PostgreSQL full-text retrieval returned {fts} rows, expected 1")
+        all_periods = connection.execute(
+            text(
+                "select count(*) from legal_passages where "
+                "to_tsvector('english', text) @@ plainto_tsquery('english', 'levied')"
+            )
+        ).scalar()
+        if all_periods != 2:
+            fail(f"historical passages were not stored: {all_periods} rows")
+        reviews = connection.execute(
+            text(
+                "select (select count(*) from legal_version_reviews), "
+                "(select count(*) from legal_passage_reviews)"
+            )
+        ).one()
+        if tuple(reviews) != (1, 1):
+            fail(f"review records were not stored: {reviews}")
         fts_index = connection.execute(
             text("select indexname from pg_indexes where indexname = 'ix_legal_passages_fts'")
         ).scalar()
