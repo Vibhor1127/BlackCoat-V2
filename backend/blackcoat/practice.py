@@ -11,6 +11,7 @@ from fastapi import APIRouter, Query
 from pydantic import BaseModel
 
 from .auth import CurrentUser
+from .methodology import load_methodology
 from .professional import PracticeItem, fine_tuning_gate, load_catalog
 
 router = APIRouter(prefix="/practice", tags=["professional-practice"])
@@ -44,6 +45,45 @@ class TrainingGateView(BaseModel):
     benchmark_recall_at_10: float
 
 
+class InvestigationStepView(BaseModel):
+    step: int
+    id: str
+    title: str
+    produces: str
+    requires: list[str]
+
+
+class AuthorizationBoundaryView(BaseModel):
+    id: str
+    label: str
+    requires: str
+    ai_may_execute: bool
+
+
+class VerificationItemView(BaseModel):
+    id: str
+    claim: str
+    pointer: str
+    status: str
+    blocks_drafting: bool
+
+
+class MethodologyView(BaseModel):
+    version: str
+    baseline: str
+    captured_on: str
+    source: str
+    authority: str
+    status: str
+    notice: str
+    investigation_sequence: list[InvestigationStepView]
+    fact_classes: list[str]
+    matter_stages: list[str]
+    review_dimensions: list[str]
+    authorization_boundaries: list[AuthorizationBoundaryView]
+    verification_items: list[VerificationItemView]
+
+
 def _item_view(item: PracticeItem) -> PracticeItemView:
     return PracticeItemView(
         kind=item.kind,
@@ -68,6 +108,68 @@ def practice_catalog(_user: CurrentUser) -> PracticeCatalogView:
         coverage=catalog.coverage(),
         items=[_item_view(item) for item in catalog.items],
     )
+
+
+@router.get("/methodology", response_model=MethodologyView)
+def advocate_methodology(_user: CurrentUser) -> MethodologyView:
+    """The advocate method, with its authority label and its open verification queue."""
+    method = load_methodology()
+    return MethodologyView(
+        version=method.version,
+        baseline=method.baseline,
+        captured_on=method.captured_on,
+        source=method.source,
+        authority=method.authority,
+        status=method.status,
+        notice=method.notice,
+        investigation_sequence=[
+            InvestigationStepView(
+                step=step.step,
+                id=step.id,
+                title=step.title,
+                produces=step.produces,
+                requires=list(step.requires),
+            )
+            for step in method.investigation_sequence
+        ],
+        fact_classes=list(method.fact_classes),
+        matter_stages=list(method.matter_stages),
+        review_dimensions=list(method.review_dimensions),
+        authorization_boundaries=[
+            AuthorizationBoundaryView(
+                id=item.id,
+                label=item.label,
+                requires=item.requires,
+                ai_may_execute=item.ai_may_execute,
+            )
+            for item in method.authorization_boundaries
+        ],
+        verification_items=[
+            VerificationItemView(
+                id=item.id,
+                claim=item.claim,
+                pointer=item.pointer,
+                status=item.status,
+                blocks_drafting=item.blocks_drafting,
+            )
+            for item in method.verification_items
+        ],
+    )
+
+
+@router.get("/methodology/verification-queue", response_model=list[VerificationItemView])
+def verification_queue(_user: CurrentUser) -> list[VerificationItemView]:
+    """Practitioner claims that a governed source and a reviewer must settle."""
+    return [
+        VerificationItemView(
+            id=item.id,
+            claim=item.claim,
+            pointer=item.pointer,
+            status=item.status,
+            blocks_drafting=item.blocks_drafting,
+        )
+        for item in load_methodology().unverified
+    ]
 
 
 @router.get("/training-gate", response_model=TrainingGateView)

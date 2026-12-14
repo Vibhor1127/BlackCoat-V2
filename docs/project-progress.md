@@ -234,9 +234,41 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
   verification passed on PostgreSQL 17.12 with extension 1.0.0 (the WSL instance must be
   running; it stops when idle).
 
-## Exact next engineering task
+## Checkpoint — advocate methodology baseline and requirements traceability
 
-Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review
-controls. When an embedding model revision is pinned and an API key is authorized, embed the
-corpus, store vectors keyed by model fingerprint and compare lexical, semantic and hybrid
-retrieval on the 49-case fixture set before enabling any hybrid default.
+- **Repository audit.** `docs/traceability-matrix.md` maps directive §§3–58 to a state
+  (implemented, partial, missing, deferred), the evidence or gap, a milestone and a test
+  requirement. It also records the current module, test and corpus inventory. Summary: M1 is
+  complete; M2, M3, M4 and M7 have partial foundations; M5, M6, M8 and M9 have no
+  implementation. Nothing in the matrix claims more than the code and tests show.
+- **Advocate Methodology Baseline v1.0.** `data/professional/advocate_methodology_v1.json`
+  records the 2026-12-13 interview with Advocate Subodh Kumar Srivastava: 20 ordered
+  investigation steps with dependencies, 7 fact classes, 19 matter stages, 15 review
+  dimensions and 9 authorization boundaries. Authority is `professional_experience`; status is
+  `draft_pending_advocate_signoff`.
+- **Verification queue.** 13 practitioner claims (reassessment limitation and approval,
+  provision versions, rectification maintainability, remand powers, additional evidence,
+  pre-deposit, administrative stay, tribunal stay, penalty waiver, mens rea, NRI exemptions,
+  retrospective applicability) are stored as `unverified`. They block authoritative drafting
+  until a governed source and a reviewer settle them. The baseline does not encode them as law.
+- **Loader and endpoints.** `backend/blackcoat/methodology.py` fails closed: a reordered or
+  missing step, fewer than 20 steps, a dangling dependency, a missing fact class, stage or
+  review dimension, a boundary that does not require advocate approval, or a `verified` claim
+  without a governed source raises `MethodologyError`. `GET /api/v1/practice/methodology` and
+  `GET /api/v1/practice/methodology/verification-queue` are authenticated read-only endpoints.
+  No boundary is executable by the AI.
+- ADR 0014 records the decision and its limits.
+- Backend: 144 tests pass, coverage 91% (85% gate), ruff check and format clean.
+
+## Exact next engineering tasks
+
+1. **M2a** — add a matter stage field and audited stage transitions, gate actions by stage and
+   role, and derive a staff checklist from the investigation sequence.
+2. **M2b** — client interview: questionnaire, versioned statements, clear separation of a
+   client's oral explanation from documentary proof.
+3. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
+   and a temporal test suite against pinned versions.
+4. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review
+   controls. When an embedding model revision is pinned and an API key is authorized, embed the
+   corpus, store vectors keyed by model fingerprint and compare lexical, semantic and hybrid
+   retrieval on the 49-case fixture set before enabling any hybrid default.

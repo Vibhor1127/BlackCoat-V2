@@ -1,0 +1,273 @@
+{
+  "version": "1.0",
+  "baseline": "advocate-methodology-v1",
+  "captured_on": "2026-12-13",
+  "source": "Structured interview with Advocate Subodh Kumar Srivastava, practising tax consultant and advocate.",
+  "authority": "professional_experience",
+  "status": "draft_pending_advocate_signoff",
+  "notice": "This record captures professional method, not law. No entry is a legal authority, no entry is returned by statutory retrieval, and every statutory pointer must be verified against a governed source before use. Where the method and the verified law differ, the difference must be shown to the advocate and the method corrected, not the law.",
+  "investigation_sequence": [
+    {
+      "step": 1,
+      "id": "identify_proceedings",
+      "title": "Identify the nature of the proceedings",
+      "produces": "notice_type, regime, issuing_authority"
+    },
+    {
+      "step": 2,
+      "id": "verify_authenticity",
+      "title": "Verify the authenticity of the notice or order",
+      "produces": "authenticity_status, reference, issue_date, service_date"
+    },
+    {
+      "step": 3,
+      "id": "legal_validity",
+      "title": "Examine the legal validity of the proceedings",
+      "produces": "procedural_objections"
+    },
+    {
+      "step": 4,
+      "id": "jurisdiction_and_authority",
+      "title": "Identify jurisdiction and statutory authority",
+      "produces": "jurisdiction_finding"
+    },
+    {
+      "step": 5,
+      "id": "limitation",
+      "title": "Verify limitation",
+      "produces": "limitation_finding with dates and provision"
+    },
+    {
+      "step": 6,
+      "id": "departmental_allegations",
+      "title": "Identify the departmental allegations",
+      "produces": "allegation_list, each with amount and provision"
+    },
+    {
+      "step": 7,
+      "id": "client_interview",
+      "title": "Interview the client",
+      "produces": "client_statements, follow_up_questions"
+    },
+    {
+      "step": 8,
+      "id": "document_collection",
+      "title": "Collect the relevant documents",
+      "produces": "document_index, missing_document_list"
+    },
+    {
+      "step": 9,
+      "id": "reconstruct_facts",
+      "title": "Reconstruct the actual facts",
+      "produces": "fact_timeline with fact classes"
+    },
+    {
+      "step": 10,
+      "id": "financial_reconciliation",
+      "title": "Reconcile the financial and documentary records",
+      "requires": ["reconstruct_facts", "document_collection"],
+      "produces": "reconciliation_statement"
+    },
+    {
+      "step": 11,
+      "id": "disputed_and_undisputed",
+      "title": "Separate disputed from undisputed issues",
+      "produces": "issue_list with a dispute status per issue"
+    },
+    {
+      "step": 12,
+      "id": "statutory_research",
+      "title": "Research the applicable statutory provisions",
+      "requires": ["limitation"],
+      "produces": "governed_citations with effective dates"
+    },
+    {
+      "step": 13,
+      "id": "precedent_research",
+      "title": "Research the relevant judicial precedents",
+      "produces": "favourable_and_adverse_authorities"
+    },
+    {
+      "step": 14,
+      "id": "departmental_counterarguments",
+      "title": "Examine the departmental counterarguments",
+      "produces": "counterargument_list"
+    },
+    {
+      "step": 15,
+      "id": "available_remedies",
+      "title": "Identify the available legal remedies",
+      "produces": "remedy_options with limitation per remedy"
+    },
+    {
+      "step": 16,
+      "id": "preliminary_facts_and_grounds",
+      "title": "Prepare the preliminary facts and grounds",
+      "requires": ["financial_reconciliation", "statutory_research"],
+      "produces": "preliminary_case_note"
+    },
+    {
+      "step": 17,
+      "id": "advocate_discussion",
+      "title": "Discuss the findings with the advocate",
+      "produces": "advocate_decisions"
+    },
+    {
+      "step": 18,
+      "id": "professional_drafting",
+      "title": "Produce the professional legal draft",
+      "requires": ["advocate_discussion"],
+      "produces": "draft_version"
+    },
+    {
+      "step": 19,
+      "id": "independent_review",
+      "title": "Conduct an independent legal review",
+      "produces": "review_findings"
+    },
+    {
+      "step": 20,
+      "id": "advocate_final_approval",
+      "title": "Obtain final advocate approval",
+      "produces": "approval_record"
+    }
+  ],
+  "fact_classes": [
+    { "id": "verified_fact", "label": "Verified fact", "evidence_rule": "Traceable to a document or record in the matter." },
+    { "id": "client_reported_fact", "label": "Client-reported fact", "evidence_rule": "Recorded from the client. Not proof." },
+    { "id": "staff_observation", "label": "Staff observation", "evidence_rule": "Recorded by staff during preparation." },
+    { "id": "departmental_allegation", "label": "Departmental allegation", "evidence_rule": "Stated by the department. Not an established fact." },
+    { "id": "ai_hypothesis", "label": "AI-generated hypothesis", "evidence_rule": "An option to test. Never a finding." },
+    { "id": "advocate_approved_conclusion", "label": "Advocate-approved conclusion", "evidence_rule": "Approved by the advocate with a recorded basis." },
+    { "id": "unresolved_question", "label": "Unresolved question", "evidence_rule": "Open point that blocks a conclusion." }
+  ],
+  "matter_stages": [
+    "notice_received",
+    "staff_assigned",
+    "document_collection",
+    "client_interview",
+    "preliminary_facts_and_grounds",
+    "ai_investigation",
+    "legal_and_financial_analysis",
+    "advocate_discussion",
+    "strategy_approval",
+    "professional_drafting",
+    "independent_review",
+    "advocate_corrections",
+    "final_approval",
+    "authorized_filing_or_export",
+    "hearing_tracking",
+    "case_law_monitoring",
+    "order_analysis",
+    "further_remedy_assessment",
+    "case_closure_and_approved_learning"
+  ],
+  "review_dimensions": [
+    "statutory_accuracy",
+    "temporal_applicability",
+    "citation_authenticity",
+    "judicial_relevance",
+    "financial_calculations",
+    "factual_consistency",
+    "evidence_references",
+    "chronological_accuracy",
+    "contradictions",
+    "missing_grounds",
+    "procedural_compliance",
+    "inappropriate_admissions",
+    "unaddressed_adverse_authority",
+    "overstated_conclusions",
+    "relief_consistency"
+  ],
+  "authorization_boundaries": [
+    { "id": "finalize_submission", "label": "Finalise a legal submission", "requires": "advocate_approval" },
+    { "id": "file_or_export", "label": "File or export any document to an external party", "requires": "advocate_approval" },
+    { "id": "make_admission", "label": "Admit a liability or a fact", "requires": "advocate_approval" },
+    { "id": "communicate_final_strategy", "label": "Communicate a final strategy to the client", "requires": "advocate_approval" },
+    { "id": "send_confidential_information", "label": "Send confidential information externally", "requires": "advocate_approval" },
+    { "id": "initiate_payment", "label": "Initiate a payment", "requires": "advocate_approval" },
+    { "id": "accept_settlement", "label": "Accept a settlement", "requires": "advocate_approval" },
+    { "id": "withdraw_proceedings", "label": "Withdraw any proceeding", "requires": "advocate_approval" },
+    { "id": "irreversible_action", "label": "Take any other irreversible legal action", "requires": "advocate_approval" }
+  ],
+  "verification_items": [
+    {
+      "id": "reassessment_limitation",
+      "claim": "The periods within which a reassessment may be initiated.",
+      "status": "unverified",
+      "pointer": "Income-tax Act, 1961, ss. 149, 153 and the successor provisions in force for the relevant year"
+    },
+    {
+      "id": "reassessment_approval_authority",
+      "claim": "The approving authority required before a reassessment notice is issued.",
+      "status": "unverified",
+      "pointer": "Income-tax Act, 1961, s. 151 as in force for the relevant year"
+    },
+    {
+      "id": "income_tax_provision_versions",
+      "claim": "Which version of a section applies to a given assessment year.",
+      "status": "unverified",
+      "pointer": "Governed, date-stamped statutory versions"
+    },
+    {
+      "id": "rectification_maintainability",
+      "claim": "Whether a mistake is apparent from the record and rectifiable.",
+      "status": "unverified",
+      "pointer": "Income-tax Act, 1961, s. 154 as applicable"
+    },
+    {
+      "id": "remand_powers",
+      "claim": "Whether a given appellate authority may remand or set aside an order.",
+      "status": "unverified",
+      "pointer": "Forum-specific appellate provisions"
+    },
+    {
+      "id": "additional_evidence_requirements",
+      "claim": "The conditions for admitting additional evidence on appeal.",
+      "status": "unverified",
+      "pointer": "Tribunal and court procedural rules"
+    },
+    {
+      "id": "statutory_pre_deposit",
+      "claim": "The pre-deposit required for each appeal regime.",
+      "status": "unverified",
+      "pointer": "CGST Act, 2017, s. 107(6); Income-tax Act, 1961, s. 249; forum rules"
+    },
+    {
+      "id": "administrative_stay_guidelines",
+      "claim": "Administrative instructions on recovery and stay.",
+      "status": "unverified",
+      "pointer": "Central Board of Indirect Taxes and Customs and Central Board of Direct Taxes instructions"
+    },
+    {
+      "id": "tribunal_stay_conditions",
+      "claim": "The conditions a tribunal may impose for a stay.",
+      "status": "unverified",
+      "pointer": "Tribunal practice and orders; not a fixed percentage"
+    },
+    {
+      "id": "penalty_waiver_conditions",
+      "claim": "When a penalty may be reduced or waived.",
+      "status": "unverified",
+      "pointer": "CGST Act, 2017, s. 73, s. 74 and s. 126; Income-tax Act, 1961, s. 273A and s. 273AA"
+    },
+    {
+      "id": "mens_rea_requirements",
+      "claim": "Which penalty provisions require a specific mental element.",
+      "status": "unverified",
+      "pointer": "The penalty provision invoked and its judicial interpretation"
+    },
+    {
+      "id": "nri_tax_exemptions",
+      "claim": "Which receipts of a non-resident are exempt, taxable or capital.",
+      "status": "unverified",
+      "pointer": "Income-tax Act, 1961, residential status and source rules; applicable tax treaty"
+    },
+    {
+      "id": "retrospective_applicability",
+      "claim": "Whether an amendment applies retrospectively or prospectively.",
+      "status": "unverified",
+      "pointer": "The amendment's commencement clause and the governed version record"
+    }
+  ]
+}

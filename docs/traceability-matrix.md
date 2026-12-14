@@ -1,0 +1,180 @@
+# BlackCoat V2 — requirements traceability matrix
+
+Audit date: 2026-12-14. Baseline commit: `ac0eeec` (branch `feat/m1-application-foundation`).
+Source of requirements: Master Legal Intelligence Directive (Parts I–XII) and Advocate
+Methodology Baseline v1.0 (`data/professional/advocate_methodology_v1.json`).
+
+## How to read this matrix
+
+| State | Meaning |
+| --- | --- |
+| Implemented | Works and is covered by an automated test or a verifier. |
+| Partial | A real, tested part exists; the requirement is not met end to end. |
+| Missing | No implementation. |
+| Deferred | Deliberately not built, with a recorded reason and gate. |
+
+Milestones follow directive §53.
+
+- M1 application foundation (complete)
+- M2 matter management, documents, notice classification, client interview
+- M3 versioned statutory knowledge, legal validity, research
+- M4 GST and Income Tax financial investigation
+- M5 argument graphs, precedent reasoning, strategy
+- M6 appeals, rectification, recovery, stay
+- M7 drafting, independent review, approval
+- M8 developments monitoring, controlled learning
+- M9 advanced learning, hardening, deployment readiness
+
+## Repository audit — what exists at `ac0eeec`
+
+| Area | Implementation | Tests |
+| --- | --- | --- |
+| Identity and security | Opaque hash sessions, CSRF, login lockout, `auth.py`, `security.py` | `test_auth_and_matters.py`, `test_security.py` |
+| Matters and authorization | `matters.py`, `permissions.py`; admin/staff plus owner/contributor/reviewer/viewer | `test_permissions.py` |
+| Documents | Immutable versions, exact-hash approvals, storage, quarantine, ClamAV gate | `test_documents_and_audit.py`, `test_uploads_and_extraction.py` |
+| Processing | Durable jobs, leases, fencing, backpressure, OCR, metrics | `test_processing_jobs.py`, `test_ocr_and_metrics.py` |
+| Legal sources | Governed sources, versions, review, passages, FTS, citations | `test_legal_sources.py`, `test_migrations.py` |
+| Corpus | CGST Act 757 passages, IGST Act 113, CGST Rules 774 (187 anchors) | `verify_cgst_rules.py` |
+| Retrieval | PostgreSQL FTS with stored `search_vector`, widening, abstention | `test_retrieval_eval.py`, `benchmark_retrieval.py` |
+| Vectors | pgvector table, HNSW, RRF; no embedding model approved | `test_vector_store.py`, `verify_pgvector.py` |
+| Answers | Extractive claims with exact quotes; separate `verify_answer` | `test_answers.py` |
+| Models | NVIDIA NIM registry, six catalogue-verified, all disabled | `test_nim_models.py`, `test_nim.py` |
+| Practice | Catalogue, issue keywords, feedback validation, training gate | `test_professional.py` |
+| Methodology | Baseline v1.0, loader, verification queue, boundaries | `test_methodology.py` |
+| UI | Login, dashboard, matters, documents, legal research, light/dark | `App.test.tsx` |
+
+Totals: 7 backend tables groups (18 tables), 2 API routers for practice, 133 tests before
+this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
+
+## Part I — reasoning philosophy
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 3 | Structured 20-step investigation, never answer-first | Partial | Baseline records the 20 steps, fact classes and gates; no matter-level engine enforces them | M2 |
+| 4 | Legal validity before merits | Missing | Only citation and version checks exist; no jurisdiction, competence, service or natural-justice evaluator | M3 |
+| 5 | Temporal legal intelligence and versioned law | Partial | `legal_versions.py` selects current or historical versions and `as_on` search works; no amendment timeline for the Income-tax Act | M3 |
+
+## Part II — GST intelligence
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 6 | GSTR-1/3B/2A/2B/9/9C, ledgers, purchase and sales reconciliation | Missing | No return or ledger ingestion or matching | M4 |
+| 7 | Clerical error and revenue-impact analysis | Missing | No classification of discrepancy cause | M4 |
+| 8 | GST notice intelligence (ASMT, DRC, scrutiny, detention, recovery) | Missing | Documents are stored but no notice parser or classification | M2 |
+| 9 | ITC investigation engine | Partial | One practice issue category with keyword match; no eligibility computation | M4 |
+| 10 | Blocked credit under s. 17(5) | Partial | Practice pointer only; no expenditure classification | M4 |
+| 11 | Supplier amendment lineage | Missing | No invoice-level model | M4 |
+| 12 | E-way bill and goods-movement disputes | Partial | Practice workflow only; no correlation of trip records | M4 |
+| 13 | GST appeal intelligence | Partial | Practice workflow and s. 107 pointer; no draft generation or pre-deposit arithmetic | M6 |
+
+## Part III — Income Tax intelligence
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 14 | Notice classification across 139(9) to 148A and 154 | Missing | No classifier, no Income-tax corpus | M2/M3 |
+| 15 | Financial investigation and reconciliation | Missing | No bank, cash book or ledger ingestion; no matching | M4 |
+| 16 | Scrutiny investigation | Missing | Depends on 14 and 15 | M4 |
+| 17 | Reassessment validity | Missing | Claim recorded in the verification queue only | M6 |
+| 18 | Best-judgment and ex parte proceedings | Missing | No service-history or hardship analysis | M6 |
+| 19 | Two appeal workflows (no participation; submissions ignored) | Missing | No reply-to-order comparison | M6 |
+| 20 | Rectification and alternative remedies | Partial | A verification item records the "apparent from record" test; no engine | M6 |
+| 21 | Liability and admission control | Partial | Nine authorization boundaries stored; document approvals exist; no demand admission model | M7 |
+| 22 | Tax, interest and penalty analysed separately | Missing | No computation | M4 |
+| 23 | NRI tax intelligence | Missing | Claim recorded in the verification queue only | M4 |
+
+## Part IV — recovery, stay and higher appeals
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 24 | Recovery and stay intelligence | Missing | No demand, attachment or stay model; no hardcoded 20% rule exists (good) | M6 |
+| 25 | Early fixation engine | Missing | Depends on 24 | M6 |
+| 26 | Forum-specific higher appeals | Missing | No forum registry | M6 |
+| 27 | Tribunal stay | Missing | Depends on 26 | M6 |
+
+## Part V — research and reasoning
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 28 | Authoritative knowledge engine with versions and treatment | Partial | Statutes and Rules are governed, hash-pinned and reviewed; no judgments, circulars or notifications | M3 |
+| 29 | Structured precedent reasoning (facts, ratio, treatment) | Missing | No judgment corpus and no similarity model | M5 |
+| 30 | Favourable and adverse authority analysis | Partial | `misleading_hits_at_10` measures wrong-authority retrieval; no adverse-authority analysis | M5 |
+| 31 | Bona fide intention and mens rea | Partial | Verification item only; no provision-specific test | M5 |
+| 32 | Legal argument graph (fact → evidence → issue → provision → authority → relief) | Missing | Planned; no graph model | M5 |
+| 33 | Developments monitoring and case impact | Missing | No source monitor | M8 |
+
+## Part VI — drafting and review
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 34 | Interconnected 11-part drafting structure | Partial | Six drafting guidelines and extractive answers; no draft generator | M7 |
+| 35 | Document generation with placeholders | Partial | Documents can be stored and downloaded; nothing is generated | M7 |
+| 36 | Independent review that challenges the draft | Partial | `verify_answer` re-resolves citations independently; no statutory, temporal or factual review | M7 |
+
+## Part VII — workflow and roles
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 37 | Staff investigation checklist | Partial | Upload, processing and document screens exist; no checklist, no preliminary conclusion | M2 |
+| 38 | Client interview system | Missing | No questionnaire, statement capture or versioned corrections | M2 |
+| 39 | AI investigation after staff preparation | Partial | Retrieval and extractive answers; no consistency or reconciliation pass | M4 |
+| 40 | Advocate discussion workspace | Partial | Document panel, research UI and approvals; no issue-by-issue decisions | M7 |
+| 41 | Configurable 19-stage lifecycle with returns to earlier stages | Missing | `Matter` has no stage field; stages recorded in the baseline only | M2 |
+| 42 | Role-based access, least privilege | Partial | Server-side deny-by-default matrix and tests; no MFA-gated admin, no stage gating | M2 |
+
+## Part VIII — AI architecture and learning
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 43 | Hybrid intelligence: hybrid retrieval, graphs, deterministic rules | Partial | Lexical retrieval plus pgvector storage and RRF verified; no embeddings, no graph, no rule engine | M4/M5 |
+| 44 | Documented ML research with baselines | Partial | Registry and fail-closed gate; no experiment record | M9 |
+| 45 | Advocate feedback learning | Partial | Catalogue, validation and a closed gate (0 approved, 0 feedback); no feedback store | M8 |
+| 46 | Learning from case outcomes | Missing | No outcome record | M8 |
+| 47 | NIM-first provider architecture with routing and limits | Partial | Two adapters, six registered models, all disabled; no routing, limits or usage monitor | M9 |
+
+## Part IX — security and privacy
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 48 | Authentication, MFA, encryption, audit, retention, tenant isolation | Partial | Sessions, CSRF, lockout, audit ledger, quarantine, least privilege; no MFA, no encryption at rest, no retention policy | M9 |
+| 49 | AI guardrails against injection and cross-matter leakage | Partial | `guard.py` policy and tests; documents are untrusted; no live model to attack yet | M9 |
+| 50 | Mandatory human authorization for consequential acts | Partial | Nine boundaries stored and non-executable; document approval workflow exists | M7 |
+
+## Part X — interface
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Login, dashboard, matters, documents, legal research, light/dark; no matter workspace | M2/M7 |
+| 52 | Matter workspace with source-level traceability | Missing | No workspace aggregation | M2 |
+
+## Part XI — delivery and quality
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 53 | Milestone-based delivery with documented deviations | Implemented | This matrix and `project-progress.md` | continuous |
+| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | 133 tests and 5 verifiers; missing financial, temporal and cross-matter isolation suites | M4 |
+| 55 | 18 legal scenario evaluations with ten metrics | Partial | Only retrieval is measured (49 cases, 8 metrics); no scenario evaluation set | M5 |
+| 56 | Architecture, schema, API, security, limitations, requirements record | Partial | ADRs, progress log, baseline; no schema or API reference | M9 |
+
+## Part XII — legal verification
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 57 | Verify practitioner claims before encoding law | Implemented as a control | 13 claims sit in the queue at `unverified`; a claim cannot become `verified` without a governed source reference | M3 |
+| 58 | Decision support with explicit uncertainty; no outcome guarantees | Partial | Answers carry limitations and abstain; no strategy or probability output exists (good) | M7 |
+
+## Next bounded slices, in dependency order
+
+1. **M2a** — matter stage field, stage transitions with an audit event, stage-gated actions, and
+   a staff checklist derived from the baseline investigation sequence. Tests: transition rules,
+   role gating, audit.
+2. **M2b** — client interview: notice-specific questionnaire, versioned statements, separation of
+   client statement from documentary proof.
+3. **M3a** — temporal rules: version interval table, `as_on` enforcement in answer and draft
+   paths, and a temporal test suite against pinned versions.
+4. **M4a** — reconciliation core: CSV bank and ledger import, deterministic categorisation,
+   own-account and reversal matching, traceability to source rows, no narrations invented.
+5. **M5a** — argument graph: node and edge schema, ground completeness check (fact → evidence →
+   issue → provision → authority → relief), adverse-authority slot required.
+
+Rules that hold for every slice: PostgreSQL authoritative, no paid service, no external
+transmission, no model training, advocate approval before any external act.
