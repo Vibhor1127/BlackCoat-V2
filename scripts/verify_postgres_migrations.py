@@ -37,6 +37,10 @@ EXPECTED_TABLES = {
     "matter_stage_transitions",
     "matter_checklist_items",
     "matter_workflow_approvals",
+    "interview_sessions",
+    "interview_questions",
+    "interview_statements",
+    "statement_evidence",
 }
 
 

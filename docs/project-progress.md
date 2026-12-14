@@ -327,11 +327,45 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
 - Backend: 159 tests pass, coverage 91%, ruff clean. Frontend: lint, typecheck, 11 Vitest tests
   and production build pass.
 
+## Checkpoint — workflow gates closed and client interview core
+
+- **Approval gate closed.** An approval is refused with 409 while any investigation step up to the
+  current stage is neither done nor not applicable. The refusal lists the outstanding steps. A
+  reasoned exception still cannot pass an `approval:*` gate. A reviewer cannot approve a
+  checklist they edited; the matter owner may, because the advocate is the final decision-maker.
+- **Version binding.** `matter_workflow_approvals.methodology_version` (migration `0013`) records
+  the baseline version an approval relied on. An approval from another version shows as stale
+  even when the checklist hash matches.
+- **Atomicity.** The approval endpoint locks the matter row before it reads the checklist and
+  the prerequisite set, so a concurrent edit cannot slip between the check and the approval.
+- **Vitest.** `WorkflowPanel.test.tsx` covers a blocked transition with a missing approval, a
+  stale-approval warning, and a read-only viewer who sees no save or approve controls. 14
+  frontend tests pass.
+- **Client interviews (backend).** Migration `0014` adds `interview_sessions`,
+  `interview_questions`, `interview_statements` and `statement_evidence`. A session copies a
+  versioned GST or Income Tax questionnaire (`data/professional/interview_questionnaires.json`,
+  13 and 14 prompts). Statements are immutable: a correction appends a new version with its own
+  reason, recorder and `supersedes_id`, and history keeps every version.
+- **Authority boundary.** Every statement carries an authority taken from the method's fact
+  classes: client explanations are `client_reported_fact`, staff notes are `staff_observation`,
+  follow-ups and missing documents are `unresolved_question`. A statement can never be created
+  as `verified_fact` or `advocate_approved_conclusion`; document evidence does not promote it.
+- **Evidence integrity.** Evidence links store the matter, document, exact version and optional
+  page. A document from another matter returns 404, and an unknown version returns 422. A newer
+  document version marks earlier evidence as superseded in the response; nothing is deleted.
+- **Audit and isolation.** Interview creation, statements, corrections and evidence links are
+  audited. Outsiders get 404 on every interview route; a viewer can read but not write.
+- Not built: the interview screen, allegation-to-evidence mapping with legal issues, the
+  preliminary report, point-wise advocate review of findings and learning capture.
+- Backend: 168 tests pass (9 new interview tests, 2 new workflow gate tests), coverage 91%,
+  ruff clean. Frontend: lint, typecheck, 14 tests and production build pass.
+- PostgreSQL 17.12: migration verification passed through `0014` (22 tables, downgrade to base,
+  no drift).
+
 ## Exact next engineering tasks
 
-1. **M2b** — client interview: sessions, notice-specific questions, immutable statement
-   versions with correction history, and clear separation of a client's explanation from
-   documentary proof.
+1. **M2b UI** — interview workspace: session list, questionnaire, statement capture, corrected
+   versions, evidence picker with page numbers and superseded markers.
 2. **M2c** — allegation → explanation → evidence (document version and page) → candidate fact →
    reviewed fact → legal issue, with reviewer decisions and approval invalidation.
 3. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,

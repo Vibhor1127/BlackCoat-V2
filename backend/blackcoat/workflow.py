@@ -119,6 +119,7 @@ class WorkflowApprovalView(BaseModel):
     stage: str
     decision: str
     checklist_sha256: str
+    methodology_version: str
     note: str | None
     approver_user_id: str
     created_at: datetime
@@ -140,6 +141,7 @@ class WorkflowView(BaseModel):
     stage: str
     stage_title: str
     stage_index: int
+    methodology_version: str
     checklist: list[ChecklistItemView]
     transitions: list[TransitionOptionView]
     approvals: list[WorkflowApprovalView]
@@ -208,6 +210,8 @@ def _current_approval(
     )
     if approval is None or approval.checklist_sha256 != checklist_hash:
         return None
+    if approval.methodology_version != _methodology().version:
+        return None
     return approval
 
 
@@ -259,6 +263,17 @@ def _audit(
     )
 
 
+def _outstanding_for_approval(items: list[ChecklistItemView], stage: str) -> list[str]:
+    """Steps up to the current stage that are neither done nor not applicable."""
+    order = _stage_order()
+    limit = order.index(stage)
+    return [
+        item.item_id
+        for item in items
+        if order.index(item.stage) <= limit and item.status not in ("done", "not_applicable")
+    ]
+
+
 def _approvals(db: DbDependency, matter_id: str, checklist_hash: str) -> list[WorkflowApprovalView]:
     rows = db.scalars(
         select(MatterWorkflowApproval)
@@ -271,10 +286,14 @@ def _approvals(db: DbDependency, matter_id: str, checklist_hash: str) -> list[Wo
             stage=row.stage,
             decision=row.decision,
             checklist_sha256=row.checklist_sha256,
+            methodology_version=row.methodology_version,
             note=row.note,
             approver_user_id=row.approver_user_id,
             created_at=row.created_at,
-            stale=row.checklist_sha256 != checklist_hash,
+            stale=(
+                row.checklist_sha256 != checklist_hash
+                or row.methodology_version != _methodology().version
+            ),
         )
         for row in rows
     ]
@@ -333,6 +352,7 @@ def get_workflow(matter_id: str, db: DbDependency, user: CurrentUser) -> Workflo
         stage=matter.stage,
         stage_title=_methodology().title_for(matter.stage),
         stage_index=current_index,
+        methodology_version=_methodology().version,
         checklist=items,
         transitions=transitions,
         approvals=_approvals(db, matter_id, checklist_hash),
@@ -555,22 +575,34 @@ def record_workflow_approval(
     user: CurrentUser,
     _csrf: CsrfProtection,
 ) -> WorkflowApprovalView:
-    matter = _matter(db, user, matter_id, MatterAction.WORKFLOW_APPROVE)
+    matter = _matter(db, user, matter_id, MatterAction.WORKFLOW_APPROVE, for_update=True)
+    # The checklist is read only after the matter row is locked, so a concurrent
+    # checklist edit cannot slip between the prerequisite check and the approval.
     items = _merged_checklist(db, matter_id)
     checklist_hash = _checklist_hash(items)
     rows = db.scalars(
         select(MatterChecklistItem).where(MatterChecklistItem.matter_id == matter_id)
     ).all()
-    if user.role != UserRole.ADMIN and any(row.updated_by_id == user.id for row in rows):
+    if _matter_role(db, user, matter_id) == "reviewer" and any(
+        row.updated_by_id == user.id for row in rows
+    ):
         raise HTTPException(
             status.HTTP_403_FORBIDDEN,
             "A reviewer cannot approve a checklist they contributed to",
         )
+    if payload.decision == "approved":
+        outstanding = _outstanding_for_approval(items, matter.stage)
+        if outstanding:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "The investigation is incomplete: " + ", ".join(outstanding),
+            )
     approval = MatterWorkflowApproval(
         matter_id=matter_id,
         stage=matter.stage,
         decision=payload.decision,
         checklist_sha256=checklist_hash,
+        methodology_version=_methodology().version,
         note=payload.note,
         approver_user_id=user.id,
     )

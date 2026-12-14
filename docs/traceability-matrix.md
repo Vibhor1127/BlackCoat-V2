@@ -114,8 +114,8 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 37 | Staff investigation checklist | Partial | Checklist API and a staff/advocate workflow screen exist; no preliminary-conclusion capture yet | M2 |
-| 38 | Client interview system | Missing | No questionnaire, statement capture or versioned corrections | M2 |
+| 37 | Staff investigation checklist | Partial | Checklist API, workflow screen and staff observation/conclusion statement kinds exist; no single staff workspace yet | M2 |
+| 38 | Client interview system | Partial | Matter-scoped sessions, versioned GST and Income Tax questionnaires, immutable statements, corrections with reasons, exact-version evidence links and audit; no interview screen yet | M2 |
 | 39 | AI investigation after staff preparation | Partial | Retrieval and extractive answers; no consistency or reconciliation pass | M4 |
 | 40 | Advocate discussion workspace | Partial | Document panel, research UI and approvals; no issue-by-issue decisions | M7 |
 | 41 | Configurable 19-stage lifecycle with returns to earlier stages | Partial | Stage, audited transitions, prerequisite gates, reasoned returns and exceptions, plus a workflow screen; stages fixed to the baseline order | M2 |

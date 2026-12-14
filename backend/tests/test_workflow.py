@@ -6,12 +6,14 @@ import pytest
 from blackcoat.config import Settings, get_settings
 from blackcoat.database import get_db
 from blackcoat.main import app
+from blackcoat.methodology import load_methodology
 from blackcoat.models import (
     AuditEvent,
     Base,
     Matter,
     MatterChecklistItem,
     MatterMembership,
+    MatterWorkflowApproval,
     User,
 )
 from blackcoat.permissions import MatterAction, role_allows
@@ -112,26 +114,8 @@ def set_stage(matter_id: str, stage: str) -> None:
         db.commit()
 
 
-ALL_STEPS = (
-    "identify_proceedings",
-    "verify_authenticity",
-    "departmental_allegations",
-    "client_interview",
-    "document_collection",
-    "reconstruct_facts",
-    "disputed_and_undisputed",
-    "financial_reconciliation",
-    "statutory_research",
-    "precedent_research",
-    "available_remedies",
-    "preliminary_facts_and_grounds",
-    "professional_drafting",
-    "independent_review",
-    "advocate_corrections",
-    "authorized_filing_or_export",
-    "order_analysis",
-    "further_remedy_assessment",
-)
+# Every step in the baseline. Deriving it keeps the test aligned with the method.
+ALL_STEPS = tuple(step.id for step in load_methodology().investigation_sequence)
 
 
 def test_new_matter_starts_at_notice_received_with_the_full_checklist() -> None:
@@ -454,9 +438,44 @@ def test_approval_is_bound_to_the_checklist_and_goes_stale_on_change() -> None:
     assert "approval:strategy_approval" in blocked.json()["detail"]
 
 
+def test_an_approval_is_refused_while_the_investigation_is_incomplete() -> None:
+    matter_id = seed()
+    set_stage(matter_id, "strategy_approval")
+    reviewer, reviewer_headers = session("reviewer")
+    response = reviewer.post(
+        f"{BASE}/{matter_id}/workflow/approvals",
+        json={"decision": "approved"},
+        headers=reviewer_headers,
+    )
+    assert response.status_code == 409
+    assert "incomplete" in response.json()["detail"]
+    assert "identify_proceedings" in response.json()["detail"]
+
+
+def test_an_approval_is_stale_when_the_methodology_version_changes() -> None:
+    matter_id = seed()
+    set_stage(matter_id, "strategy_approval")
+    mark_done(matter_id, *ALL_STEPS)
+    reviewer, reviewer_headers = session("reviewer")
+    approved = reviewer.post(
+        f"{BASE}/{matter_id}/workflow/approvals",
+        json={"decision": "approved"},
+        headers=reviewer_headers,
+    )
+    assert approved.status_code == 201
+    assert approved.json()["methodology_version"] == "1.0"
+    with TestingSession() as db:
+        row = db.scalars(select(MatterWorkflowApproval)).one()
+        row.methodology_version = "0.9"
+        db.commit()
+    workflow = reviewer.get(f"{BASE}/{matter_id}/workflow", headers=reviewer_headers).json()
+    assert workflow["approvals"][-1]["stale"] is True
+
+
 def test_a_reviewer_cannot_approve_their_own_checklist_work() -> None:
     matter_id = seed()
     set_stage(matter_id, "strategy_approval")
+    mark_done(matter_id, *ALL_STEPS)
     reviewer, reviewer_headers = session("reviewer")
     assert (
         reviewer.put(

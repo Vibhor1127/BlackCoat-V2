@@ -468,6 +468,7 @@ export interface WorkflowApprovalView {
   stage: string
   decision: string
   checklist_sha256: string
+  methodology_version: string
   note: string | null
   approver_user_id: string
   created_at: string
@@ -489,6 +490,7 @@ export interface WorkflowView {
   stage: string
   stage_title: string
   stage_index: number
+  methodology_version: string
   checklist: ChecklistItemView[]
   transitions: TransitionOptionView[]
   approvals: WorkflowApprovalView[]

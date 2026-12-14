@@ -439,8 +439,97 @@ class MatterWorkflowApproval(Base):
     stage: Mapped[str] = mapped_column(String(40))
     decision: Mapped[str] = mapped_column(String(20))
     checklist_sha256: Mapped[str] = mapped_column(String(64))
+    methodology_version: Mapped[str] = mapped_column(String(20), default="")
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     approver_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class InterviewSession(Base):
+    """One matter-scoped client interview."""
+
+    __tablename__ = "interview_sessions"
+    __table_args__ = (Index("ix_interview_sessions_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    regime: Mapped[str] = mapped_column(String(20), default="gst")
+    title: Mapped[str] = mapped_column(String(240))
+    status: Mapped[str] = mapped_column(String(20), default="planned")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class InterviewQuestion(Base):
+    """One questionnaire prompt for one session, copied from the template at creation."""
+
+    __tablename__ = "interview_questions"
+    __table_args__ = (
+        UniqueConstraint("session_id", "code", name="uq_interview_question_code"),
+        Index("ix_interview_questions_session", "session_id", "position"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    code: Mapped[str] = mapped_column(String(80))
+    category: Mapped[str] = mapped_column(String(40))
+    prompt: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+
+
+class InterviewStatement(Base):
+    """An immutable statement version. A correction adds a new row, never an edit."""
+
+    __tablename__ = "interview_statements"
+    __table_args__ = (
+        UniqueConstraint("thread_id", "version", name="uq_interview_statement_version"),
+        Index("ix_interview_statements_session", "session_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    session_id: Mapped[str] = mapped_column(
+        ForeignKey("interview_sessions.id", ondelete="CASCADE"), index=True
+    )
+    thread_id: Mapped[str] = mapped_column(String(36), index=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    supersedes_id: Mapped[str | None] = mapped_column(
+        ForeignKey("interview_statements.id", ondelete="SET NULL"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(40))
+    authority: Mapped[str] = mapped_column(String(40), default="client_reported_fact")
+    text: Mapped[str] = mapped_column(Text)
+    supplied_by: Mapped[str] = mapped_column(String(20), default="client")
+    recorded_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    question_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    contradicts_thread_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class StatementEvidence(Base):
+    """An exact document version and page relied on for one statement version."""
+
+    __tablename__ = "statement_evidence"
+    __table_args__ = (
+        Index("ix_statement_evidence_statement", "statement_id", "created_at"),
+        Index("ix_statement_evidence_version", "document_version_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    statement_id: Mapped[str] = mapped_column(
+        ForeignKey("interview_statements.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    document_version_id: Mapped[str] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE")
+    )
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    relevance: Mapped[str] = mapped_column(String(20), default="supports")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
