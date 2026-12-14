@@ -47,6 +47,17 @@ EXPECTED_TABLES = {
     "finding_reviews",
     "evidence_bundles",
     "evidence_bundle_items",
+    "approval_dependencies",
+    "legal_authority_links",
+    "authority_assessments",
+    "legal_conditions",
+    "legal_arguments",
+    "validity_checks",
+    "judicial_decisions",
+    "decision_treatments",
+    "ground_details",
+    "ground_remedy_links",
+    "reconciliation_items",
 }
 
 
@@ -136,18 +147,21 @@ def main() -> int:
                 fail(f"missing index {expected}")
         print("constraints and indexes ok")
 
-        page_columns = {column["name"] for column in inspect(connection).get_columns("document_pages")}
+        page_columns = {
+            column["name"] for column in inspect(connection).get_columns("document_pages")
+        }
         for expected in ("extraction_method", "ocr_confidence", "uncertain", "verified"):
             if expected not in page_columns:
                 fail(f"missing OCR column {expected}")
-        job_columns = {column["name"] for column in inspect(connection).get_columns("processing_jobs")}
+        job_columns = {
+            column["name"] for column in inspect(connection).get_columns("processing_jobs")
+        }
         if "fence" not in job_columns:
             fail("missing processing_jobs.fence")
         print("OCR provenance and worker fence columns ok")
 
         version_columns = {
-            column["name"]
-            for column in inspect(connection).get_columns("legal_source_versions")
+            column["name"] for column in inspect(connection).get_columns("legal_source_versions")
         }
         for expected in (
             "published_at",

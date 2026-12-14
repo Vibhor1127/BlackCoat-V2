@@ -72,7 +72,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 14 | Notice classification across 139(9) to 148A and 154 | Missing | No classifier, no Income-tax corpus | M2/M3 |
-| 15 | Financial investigation and reconciliation | Missing | No bank, cash book or ledger ingestion; no matching | M4 |
+| 15 | Financial investigation and reconciliation | Partial | Staff-entered decimal reconciliation items with per-period demand/disputed totals and admitted always `0.00`; no bank, cash book or ledger ingestion and no matching yet | M4 |
 | 16 | Scrutiny investigation | Missing | Depends on 14 and 15 | M4 |
 | 17 | Reassessment validity | Missing | Claim recorded in the verification queue only | M6 |
 | 18 | Best-judgment and ex parte proceedings | Missing | No service-history or hardship analysis | M6 |
@@ -95,11 +95,11 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 28 | Authoritative knowledge engine with versions and treatment | Partial | Statutes and Rules are governed, hash-pinned and reviewed; no judgments, circulars or notifications | M3 |
-| 29 | Structured precedent reasoning (facts, ratio, treatment) | Missing | No judgment corpus and no similarity model | M5 |
-| 30 | Favourable and adverse authority analysis | Partial | `misleading_hits_at_10` measures wrong-authority retrieval; no adverse-authority analysis | M5 |
+| 28 | Authoritative knowledge engine with versions and treatment | Partial | Statutes and Rules are governed, hash-pinned and reviewed; judgment records can be registered against a governed source but the corpus is empty and no circular or notification source exists | M3 |
+| 29 | Structured precedent reasoning (facts, ratio, treatment) | Partial | `JudicialDecision` records court, bench, date, questions, ratio, material facts and append-only treatments against a governed judgment source and exact version; the corpus itself is empty and there is no similarity model | M5 |
+| 30 | Favourable and adverse authority analysis | Partial | `AuthorityAssessment` records role, binding state, similar/differing material facts, statutory version and passage support; adverse or distinguishable requires the differing facts, confirming needs professional authority, and grounds show supporting and adverse counts together; `misleading_hits_at_10` still measures retrieval | M5 |
 | 31 | Bona fide intention and mens rea | Partial | Verification item only; no provision-specific test | M5 |
-| 32 | Legal argument graph (fact → evidence → issue → provision → authority → relief) | Missing | Planned; no graph model | M5 |
+| 32 | Legal argument graph (fact → evidence → issue → provision → authority → relief) | Partial | Relational graph in `reasoning.py`: legal issue → statutory condition (5 states, version-checked) → governed authority link → argument/counterargument (potential/verified/advocate-approved) → ground detail → remedy; no graph database | M5 |
 | 33 | Developments monitoring and case impact | Missing | No source monitor | M8 |
 
 ## Part VI — drafting and review
@@ -151,7 +151,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 53 | Milestone-based delivery with documented deviations | Implemented | This matrix and `project-progress.md` | continuous |
-| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | 179 tests and 5 verifiers, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, concurrent update and approval invalidation; missing financial reconciliation and temporal suites | M4 |
+| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | 189 backend tests and the PostgreSQL verifier, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, concurrent update, narrow approval invalidation, governed authority, argument approval, validity and reconciliation rules; temporal suite still missing | M4 |
 | 55 | 18 legal scenario evaluations with ten metrics | Partial | Only retrieval is measured (49 cases, 8 metrics); no scenario evaluation set | M5 |
 | 56 | Architecture, schema, API, security, limitations, requirements record | Partial | ADRs, progress log, baseline; no schema or API reference | M9 |
 
@@ -164,15 +164,13 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 ## Next bounded slices, in dependency order
 
-1. **M2d** — link a legal issue to a governed statutory passage and a precedent, so a ground
-   carries a checked citation rather than free text.
-2. **M2e** — professional draft workspace: approved facts and grounds only, with an
+1. **M2e** — professional draft workspace: approved facts and grounds only, with an
    adverse-authority slot that must be answered before a draft can be marked complete.
-3. **M3a** — temporal rules: version interval table, `as_on` enforcement in answer and draft
+2. **M3a** — temporal rules: version interval table, `as_on` enforcement in answer and draft
    paths, and a temporal test suite against pinned versions.
-4. **M4a** — reconciliation core: CSV bank and ledger import, deterministic categorisation,
+3. **M4a** — reconciliation core: CSV bank and ledger import, deterministic categorisation,
    own-account and reversal matching, traceability to source rows, no narrations invented.
-5. **M6a** — annexure generation from a transaction bundle, with page numbering checked against
+4. **M6a** — annexure generation from a transaction bundle, with page numbering checked against
    the exact versions.
 
 Rules that hold for every slice: PostgreSQL authoritative, no paid service, no external

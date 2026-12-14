@@ -27,6 +27,8 @@ from .auth import CsrfProtection, CurrentUser, DbDependency
 from .interview_intelligence import (
     InterviewContext,
     external_provider_status,
+    known_rule_codes,
+    rules_version,
     suggest_questions,
 )
 from .matters import has_professional_authority, require_matter_access
@@ -119,6 +121,7 @@ class QuestionView(BaseModel):
     position: int
     origin: str
     rationale: str | None
+    rules_version: str | None
 
 
 class EvidenceView(BaseModel):
@@ -387,6 +390,7 @@ def get_session(
                 position=item.position,
                 origin=item.origin,
                 rationale=item.rationale,
+                rules_version=item.rules_version,
             )
             for item in questions
         ],
@@ -834,7 +838,7 @@ def get_suggestions(
     context = _suggestion_context(db, session)
     suggestions = suggest_questions(context)
     return SuggestionResult(
-        rules_version="1.0",
+        rules_version=rules_version(),
         provider="deterministic",
         suggestions=[
             SuggestionView(
@@ -880,6 +884,15 @@ def add_question(
     )
     if exists is not None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This question is already in the session")
+    # An adaptive question is bound to the exact rule file version that produced it.
+    bound_version: str | None = None
+    if payload.origin == "adaptive_rule":
+        if payload.code not in known_rule_codes():
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "An adaptive question must come from the current rule set",
+            )
+        bound_version = rules_version()
     last = db.scalar(
         select(InterviewQuestion.position)
         .where(InterviewQuestion.session_id == session.id)
@@ -894,6 +907,7 @@ def add_question(
         position=(last or 0) + 1,
         origin=payload.origin,
         rationale=payload.rationale,
+        rules_version=bound_version,
     )
     db.add(question)
     db.flush()
@@ -915,4 +929,5 @@ def add_question(
         position=question.position,
         origin=question.origin,
         rationale=question.rationale,
+        rules_version=question.rules_version,
     )

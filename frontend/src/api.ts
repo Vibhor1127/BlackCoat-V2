@@ -563,6 +563,7 @@ export interface InterviewQuestionView {
   position: number
   origin: string
   rationale: string | null
+  rules_version: string | null
 }
 
 export interface StatementEvidenceView {
@@ -979,4 +980,261 @@ export function addBundleItem(
 
 export function preliminaryReport(matterId: string): Promise<PreliminaryReport> {
   return api(`/api/v1/matters/${matterId}/investigation/report`)
+}
+
+export interface LegalAuthorityLinkView {
+  id: string
+  subject_type: string
+  subject_id: string
+  source_id: string
+  source_title: string
+  source_version_id: string
+  version_label: string
+  passage_id: string | null
+  citation: string
+  canonical_citation: string
+  authority_type: string
+  anchor: string | null
+  page_number: number | null
+  paragraph_number: number | null
+  jurisdiction: string
+  effective_from: string | null
+  effective_to: string | null
+  applicability_state: string
+  current_applicability: string
+  verification_state: string
+  professional_review_state: string
+  passage_exists: boolean
+  passage_text: string | null
+  link_role: string
+  note: string | null
+  created_at: string
+}
+
+export interface AuthorityAssessmentView {
+  id: string
+  authority_link_id: string
+  role: string
+  binding_state: string
+  similar_facts: string | null
+  differing_facts: string | null
+  statutory_version: string | null
+  passage_supports: boolean | null
+  treatment_known: boolean
+  note: string | null
+  confirmed_by_id: string | null
+  created_at: string
+}
+
+export interface LegalConditionView {
+  id: string
+  issue_finding_id: string
+  code: string
+  statement: string
+  status: string
+  authority_link_id: string | null
+  evidence_finding_id: string | null
+  note: string | null
+  version: number
+  reviewed_by_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  created_at: string
+}
+
+export interface LegalArgumentView {
+  id: string
+  ground_finding_id: string
+  kind: string
+  text: string
+  status: string
+  basis: string | null
+  reviewed_by_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  authority_count: number
+  created_at: string
+}
+
+export interface ValidityCheckView {
+  check_code: string
+  title: string
+  category: string
+  question: string
+  required_evidence: string[]
+  status: string
+  finding: string
+  document_id: string | null
+  document_version_id: string | null
+  page_number: number | null
+  authority_link_id: string | null
+  note: string | null
+  version: number
+  reviewed_by_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  updated_at: string | null
+}
+
+export interface GroundView {
+  finding_id: string
+  text: string
+  review_state: string
+  material_facts: string
+  defect: string
+  distinguishing_factors: string
+  missing_information: string
+  proposed_argument: string
+  version: number
+  authorities_supporting: number
+  authorities_adverse: number
+  conditions_open: number
+  remedies: Array<{ remedy_finding_id: string; note: string }>
+  arguments: Array<{ id: string; kind: string; status: string }>
+}
+
+export interface ReconciliationItemView {
+  id: string
+  regime: string
+  financial_year: string
+  tax_period: string
+  tax_head: string
+  transaction_reference: string
+  invoice_reference: string
+  return_entry_reference: string
+  bank_entry_reference: string
+  demand_amount: string | null
+  disputed_amount: string | null
+  admitted_amount: string | null
+  discrepancy: string
+  status: string
+  created_at: string
+}
+
+export interface ReconciliationSummary {
+  periods: Array<{ tax_period: string; demand_total: string; disputed_total: string; admitted_total: string }>
+  notice: string
+}
+
+export interface JudicialDecisionView {
+  id: string
+  source_id: string
+  source_version_id: string
+  source_title: string
+  version_label: string
+  case_name: string
+  court: string
+  bench: string
+  judgment_date: string | null
+  citation: string
+  jurisdiction: string
+  outcome: string
+  ratio_decidendi: string
+  questions_of_law: string
+  material_facts: string
+  synthetic: boolean
+  verification_state: string
+  professional_review_state: string
+  reviewed_at: string | null
+  treatments: Array<{ id: string; treatment: string; note: string; treated_by_decision_id: string | null; created_at: string }>
+  created_at: string
+}
+
+const investigationPath = (matterId: string, suffix: string) =>
+  `/api/v1/matters/${matterId}/investigation/${suffix}`
+
+function postJson<T>(path: string, body: unknown): Promise<T> {
+  return api(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...csrfHeader() }, body: JSON.stringify(body) })
+}
+
+export function listAuthorityLinks(matterId: string): Promise<LegalAuthorityLinkView[]> {
+  return api(investigationPath(matterId, 'authorities'))
+}
+
+export function linkAuthority(matterId: string, payload: { subject_type: 'finding' | 'condition' | 'argument'; subject_id: string; passage_id?: string | null; citation?: string | null; as_of?: string | null; link_role?: string; note?: string | null }): Promise<LegalAuthorityLinkView> {
+  return postJson(investigationPath(matterId, 'authorities'), payload)
+}
+
+export function listAuthorityAssessments(matterId: string, linkId: string): Promise<AuthorityAssessmentView[]> {
+  return api(investigationPath(matterId, `authorities/${linkId}/assessments`))
+}
+
+export function assessAuthority(matterId: string, linkId: string, payload: { role: string; binding_state: string; similar_facts?: string | null; differing_facts?: string | null; statutory_version?: string | null; passage_supports?: boolean | null; treatment_known?: boolean; note?: string | null; confirm?: boolean }): Promise<AuthorityAssessmentView> {
+  return postJson(investigationPath(matterId, `authorities/${linkId}/assessments`), payload)
+}
+
+export function listConditions(matterId: string): Promise<LegalConditionView[]> {
+  return api(investigationPath(matterId, 'conditions'))
+}
+
+export function createCondition(matterId: string, payload: { issue_finding_id: string; code: string; statement: string; status?: string; authority_link_id?: string | null; evidence_finding_id?: string | null; note?: string | null }): Promise<LegalConditionView> {
+  return postJson(investigationPath(matterId, 'conditions'), payload)
+}
+
+export function updateCondition(matterId: string, conditionId: string, payload: { status: string; note?: string | null; expected_version?: number | null }): Promise<LegalConditionView> {
+  return postJson(investigationPath(matterId, `conditions/${conditionId}`), payload)
+}
+
+export function reviewCondition(matterId: string, conditionId: string, payload: { note: string }): Promise<LegalConditionView> {
+  return postJson(investigationPath(matterId, `conditions/${conditionId}/review`), payload)
+}
+
+export function listArguments(matterId: string): Promise<LegalArgumentView[]> {
+  return api(investigationPath(matterId, 'arguments'))
+}
+
+export function createArgument(matterId: string, payload: { ground_finding_id: string; kind: string; text: string; basis?: string | null }): Promise<LegalArgumentView> {
+  return postJson(investigationPath(matterId, 'arguments'), payload)
+}
+
+export function reviewArgument(matterId: string, argumentId: string, payload: { status: string; note: string }): Promise<LegalArgumentView> {
+  return postJson(investigationPath(matterId, `arguments/${argumentId}/review`), payload)
+}
+
+export function listValidityChecks(matterId: string): Promise<ValidityCheckView[]> {
+  return api(investigationPath(matterId, 'validity'))
+}
+
+export function updateValidityCheck(matterId: string, checkCode: string, payload: { status: string; finding?: string; document_id?: string | null; document_version_id?: string | null; page_number?: number | null; authority_link_id?: string | null; note?: string | null; expected_version?: number | null }): Promise<ValidityCheckView> {
+  return postJson(investigationPath(matterId, `validity/${encodeURIComponent(checkCode)}`), payload)
+}
+
+export function listGrounds(matterId: string): Promise<GroundView[]> {
+  return api(investigationPath(matterId, 'grounds'))
+}
+
+export function saveGroundDetail(matterId: string, findingId: string, payload: { material_facts: string; defect: string; distinguishing_factors: string; missing_information: string; proposed_argument: string }): Promise<GroundView> {
+  return postJson(investigationPath(matterId, `grounds/${findingId}/details`), payload)
+}
+
+export function linkGroundRemedy(matterId: string, findingId: string, payload: { remedy_finding_id: string; note?: string | null }): Promise<GroundView> {
+  return postJson(investigationPath(matterId, `grounds/${findingId}/remedies`), payload)
+}
+
+export function listReconciliation(matterId: string): Promise<ReconciliationItemView[]> {
+  return api(investigationPath(matterId, 'reconciliation'))
+}
+
+export function getReconciliationSummary(matterId: string): Promise<ReconciliationSummary> {
+  return api(investigationPath(matterId, 'reconciliation/summary'))
+}
+
+export function createReconciliationItem(matterId: string, payload: { regime?: string; financial_year?: string; tax_period?: string; tax_head?: string; transaction_reference?: string; invoice_reference?: string; return_entry_reference?: string; bank_entry_reference?: string; demand_amount?: string | null; disputed_amount?: string | null; discrepancy?: string }): Promise<ReconciliationItemView> {
+  return postJson(investigationPath(matterId, 'reconciliation'), payload)
+}
+
+export function listDecisions(): Promise<JudicialDecisionView[]> {
+  return api('/api/v1/legal/decisions')
+}
+
+export function recordDecision(payload: { source_id: string; source_version_id: string; case_name: string; court: string; bench?: string; judgment_date?: string | null; citation?: string; jurisdiction?: string; outcome?: string; ratio_decidendi?: string; questions_of_law?: string; material_facts?: string; synthetic?: boolean }): Promise<JudicialDecisionView> {
+  return postJson('/api/v1/legal/decisions', payload)
+}
+
+export function addDecisionTreatment(decisionId: string, payload: { treatment: string; note: string; treated_by_decision_id?: string | null }): Promise<JudicialDecisionView> {
+  return postJson(`/api/v1/legal/decisions/${decisionId}/treatments`, payload)
+}
+
+export function reviewDecision(decisionId: string, payload: { decision: string; note: string }): Promise<JudicialDecisionView> {
+  return postJson(`/api/v1/legal/decisions/${decisionId}/review`, payload)
 }

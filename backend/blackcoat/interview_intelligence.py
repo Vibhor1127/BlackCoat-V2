@@ -116,7 +116,7 @@ def _matches(when: dict[str, Any], context: InterviewContext) -> list[str]:
 
 
 @lru_cache(maxsize=2)
-def _load_rules(_mtime_ns: int, _size: int) -> tuple[dict[str, Any], ...]:
+def _load_rules(_mtime_ns: int, _size: int) -> tuple[str, tuple[dict[str, Any], ...]]:
     payload = json.loads(RULES_PATH.read_text(encoding="utf-8"))
     if payload.get("authority") != "professional_experience":
         raise RuleError("adaptive questions must declare professional_experience authority")
@@ -142,20 +142,31 @@ def _load_rules(_mtime_ns: int, _size: int) -> tuple[dict[str, Any], ...]:
         rules.append(raw)
     if not rules:
         raise RuleError("adaptive question rules are empty")
-    return tuple(rules)
+    return str(payload["version"]), tuple(rules)
 
 
 def rules_version() -> str:
+    """The version written in the rules file, never a constant in code."""
     stat = RULES_PATH.stat()
-    _load_rules(stat.st_mtime_ns, stat.st_size)
-    return str(json.loads(RULES_PATH.read_text(encoding="utf-8"))["version"])
+    version, _ = _load_rules(stat.st_mtime_ns, stat.st_size)
+    return version
+
+
+def rule_snapshot() -> tuple[str, tuple[dict[str, Any], ...]]:
+    stat = RULES_PATH.stat()
+    return _load_rules(stat.st_mtime_ns, stat.st_size)
+
+
+def known_rule_codes() -> set[str]:
+    _, rules = rule_snapshot()
+    return {rule["code"] for rule in rules}
 
 
 def suggest_questions(context: InterviewContext) -> list[Suggestion]:
     """Select additional questions for this session, in file order."""
-    stat = RULES_PATH.stat()
+    _, rules = rule_snapshot()
     suggestions: list[Suggestion] = []
-    for rule in _load_rules(stat.st_mtime_ns, stat.st_size):
+    for rule in rules:
         if rule["code"] in context.asked_codes:
             continue
         fired = _matches(rule["when"], context)

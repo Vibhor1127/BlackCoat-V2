@@ -489,7 +489,11 @@ def record_allegation(
         {"reference": row.reference, "amount": row.amount, "provision": row.provision},
     )
     invalidate_approvals(
-        db, matter_id, "A departmental allegation was recorded after the approval", user.id
+        db,
+        matter_id,
+        "A departmental allegation was recorded after the approval",
+        user.id,
+        broad=True,
     )
     db.commit()
     return list_allegations(matter_id, db, user)[-1]
@@ -717,12 +721,24 @@ def link_finding_evidence(
             "relevance": payload.relevance,
         },
     )
-    invalidate_approvals(
-        db,
-        matter_id,
-        "Material evidence changed after the approval",
-        user.id,
-    )
+    if payload.relevance == "contradicts":
+        # Contrary evidence can undermine a conclusion it was never reviewed against.
+        invalidate_approvals(
+            db,
+            matter_id,
+            "Contradictory evidence was discovered after the approval",
+            user.id,
+            broad=True,
+        )
+    else:
+        invalidate_approvals(
+            db,
+            matter_id,
+            "Material evidence changed after the approval",
+            user.id,
+            subject_type="finding",
+            subject_id=finding.id,
+        )
     db.commit()
     return EvidenceLinkView(
         id=link.id,
@@ -864,6 +880,9 @@ def review_finding(
             matter_id,
             f"Finding review recorded a {payload.decision} decision",
             user.id,
+            subject_type="finding",
+            subject_id=finding.id,
+            broad=payload.decision == "reject",
         )
     db.commit()
     return _finding_view(db, finding)

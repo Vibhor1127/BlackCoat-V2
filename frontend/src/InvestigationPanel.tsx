@@ -35,6 +35,7 @@ import {
   type PreliminaryReport,
   type UserView,
 } from './api'
+import { LegalReasoningPanel } from './LegalReasoningPanel'
 import './interview.css'
 
 const KIND_LABEL: Record<string, string> = {
@@ -892,6 +893,8 @@ export function InvestigationPanel({ matter, user }: { matter: MatterView; user:
           </div>
         )}
       </section>
+
+      <LegalReasoningPanel matter={matter} user={user} findings={findings} documents={documents} />
     </section>
   )
 }

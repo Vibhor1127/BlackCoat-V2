@@ -1,6 +1,7 @@
 """Transactional identity, matter, audit, document and approval models."""
 
 from datetime import UTC, datetime
+from decimal import Decimal
 from enum import StrEnum
 from uuid import uuid4
 
@@ -11,6 +12,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    Numeric,
     String,
     Text,
     UniqueConstraint,
@@ -486,6 +488,8 @@ class InterviewQuestion(Base):
     # baseline questionnaire, deterministic rule, advocate addition or future AI proposal
     origin: Mapped[str] = mapped_column(String(30), default="baseline")
     rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The exact rule-set version that produced an adaptive question.
+    rules_version: Mapped[str | None] = mapped_column(String(20), nullable=True)
 
 
 class InterviewStatement(Base):
@@ -704,6 +708,321 @@ class EvidenceBundleItem(Base):
     sequence: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ApprovalDependency(Base):
+    """One subject an approval relied on, so a change withdraws only that approval."""
+
+    __tablename__ = "approval_dependencies"
+    __table_args__ = (
+        UniqueConstraint(
+            "approval_id", "subject_type", "subject_id", name="uq_approval_dependency"
+        ),
+        Index("ix_approval_dependencies_subject", "subject_type", "subject_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    approval_id: Mapped[str] = mapped_column(
+        ForeignKey("matter_workflow_approvals.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    subject_type: Mapped[str] = mapped_column(String(40))
+    subject_id: Mapped[str] = mapped_column(String(36))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalAuthorityLink(Base):
+    """One governed authority relied on by a finding, condition or argument.
+
+    The row snapshots what was read: exact source version, passage, page and
+    paragraph. Verification state is stored as it was, and re-checked on read.
+    """
+
+    __tablename__ = "legal_authority_links"
+    __table_args__ = (
+        Index("ix_legal_authority_links_subject", "subject_type", "subject_id"),
+        Index("ix_legal_authority_links_matter", "matter_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    subject_type: Mapped[str] = mapped_column(String(40))
+    subject_id: Mapped[str] = mapped_column(String(36))
+    source_id: Mapped[str] = mapped_column(ForeignKey("legal_sources.id", ondelete="CASCADE"))
+    source_version_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_source_versions.id", ondelete="CASCADE")
+    )
+    passage_id: Mapped[str | None] = mapped_column(
+        ForeignKey("legal_passages.id", ondelete="SET NULL"), nullable=True
+    )
+    citation: Mapped[str] = mapped_column(String(500), default="")
+    canonical_citation: Mapped[str] = mapped_column(String(500), default="")
+    authority_type: Mapped[str] = mapped_column(String(40), default="statute")
+    anchor: Mapped[str | None] = mapped_column(String(240), nullable=True)
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    paragraph_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    jurisdiction: Mapped[str] = mapped_column(String(120), default="")
+    effective_from: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    effective_to: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    applicability_state: Mapped[str] = mapped_column(String(40), default="unknown")
+    verification_state: Mapped[str] = mapped_column(String(40), default="unverified")
+    professional_review_state: Mapped[str] = mapped_column(String(40), default="pending")
+    link_role: Mapped[str] = mapped_column(String(30), default="supports")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class AuthorityAssessment(Base):
+    """How one authority relates to one issue: facts alike, facts different, treatment."""
+
+    __tablename__ = "authority_assessments"
+    __table_args__ = (Index("ix_authority_assessments_link", "authority_link_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    authority_link_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_authority_links.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    issue_finding_id: Mapped[str | None] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="SET NULL"), nullable=True
+    )
+    role: Mapped[str] = mapped_column(String(30), default="unresolved")
+    binding_state: Mapped[str] = mapped_column(String(30), default="unknown")
+    similar_facts: Mapped[str | None] = mapped_column(Text, nullable=True)
+    differing_facts: Mapped[str | None] = mapped_column(Text, nullable=True)
+    statutory_version: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    passage_supports: Mapped[bool | None] = mapped_column(Boolean, nullable=True)
+    treatment_known: Mapped[bool] = mapped_column(Boolean, default=False)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalCondition(Base):
+    """One statutory condition, with its own evidence and its own state."""
+
+    __tablename__ = "legal_conditions"
+    __table_args__ = (
+        Index("ix_legal_conditions_matter", "matter_id", "created_at"),
+        Index("ix_legal_conditions_issue", "issue_finding_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    issue_finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE")
+    )
+    code: Mapped[str] = mapped_column(String(80))
+    statement: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), default="unknown")
+    authority_link_id: Mapped[str | None] = mapped_column(
+        ForeignKey("legal_authority_links.id", ondelete="SET NULL"), nullable=True
+    )
+    evidence_finding_id: Mapped[str | None] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="SET NULL"), nullable=True
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LegalArgument(Base):
+    """A proposed argument or counterargument. Separate from an advocate decision."""
+
+    __tablename__ = "legal_arguments"
+    __table_args__ = (
+        Index("ix_legal_arguments_matter", "matter_id", "created_at"),
+        Index("ix_legal_arguments_ground", "ground_finding_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    ground_finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE")
+    )
+    kind: Mapped[str] = mapped_column(String(30), default="argument")
+    text: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(String(30), default="potential")
+    basis: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ValidityCheck(Base):
+    """One legal-validity check. A defect is never declared by the system itself."""
+
+    __tablename__ = "validity_checks"
+    __table_args__ = (
+        UniqueConstraint("matter_id", "check_code", name="uq_validity_check_code"),
+        Index("ix_validity_checks_matter", "matter_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    check_code: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(40), default="not_examined")
+    finding: Mapped[str] = mapped_column(Text, default="")
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), nullable=True
+    )
+    document_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    authority_link_id: Mapped[str | None] = mapped_column(
+        ForeignKey("legal_authority_links.id", ondelete="SET NULL"), nullable=True
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class JudicialDecision(Base):
+    """One decision, attached to a governed legal source and exact version."""
+
+    __tablename__ = "judicial_decisions"
+    __table_args__ = (
+        UniqueConstraint("source_id", "case_name", name="uq_judicial_decision_case"),
+        Index("ix_judicial_decisions_court", "court", "judgment_date"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    source_id: Mapped[str] = mapped_column(ForeignKey("legal_sources.id", ondelete="CASCADE"))
+    source_version_id: Mapped[str] = mapped_column(
+        ForeignKey("legal_source_versions.id", ondelete="CASCADE")
+    )
+    case_name: Mapped[str] = mapped_column(String(400))
+    court: Mapped[str] = mapped_column(String(200))
+    bench: Mapped[str] = mapped_column(String(300), default="")
+    judgment_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    citation: Mapped[str] = mapped_column(String(400), default="")
+    jurisdiction: Mapped[str] = mapped_column(String(120), default="")
+    outcome: Mapped[str] = mapped_column(Text, default="")
+    ratio_decidendi: Mapped[str] = mapped_column(Text, default="")
+    questions_of_law: Mapped[str] = mapped_column(Text, default="")
+    material_facts: Mapped[str] = mapped_column(Text, default="")
+    synthetic: Mapped[bool] = mapped_column(Boolean, default=False)
+    verification_state: Mapped[str] = mapped_column(String(40), default="unverified")
+    professional_review_state: Mapped[str] = mapped_column(String(40), default="pending")
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DecisionTreatment(Base):
+    """Append-only record of how later courts treated a decision."""
+
+    __tablename__ = "decision_treatments"
+    __table_args__ = (Index("ix_decision_treatments_decision", "decision_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    decision_id: Mapped[str] = mapped_column(
+        ForeignKey("judicial_decisions.id", ondelete="CASCADE"), index=True
+    )
+    treatment: Mapped[str] = mapped_column(String(40), default="unknown")
+    note: Mapped[str] = mapped_column(Text)
+    treated_by_decision_id: Mapped[str | None] = mapped_column(
+        ForeignKey("judicial_decisions.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class GroundDetail(Base):
+    """The professional content of one candidate ground."""
+
+    __tablename__ = "ground_details"
+    __table_args__ = (UniqueConstraint("finding_id", name="uq_ground_detail_finding"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE")
+    )
+    material_facts: Mapped[str] = mapped_column(Text, default="")
+    defect: Mapped[str] = mapped_column(Text, default="")
+    distinguishing_factors: Mapped[str] = mapped_column(Text, default="")
+    missing_information: Mapped[str] = mapped_column(Text, default="")
+    proposed_argument: Mapped[str] = mapped_column(Text, default="")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    updated_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class GroundRemedyLink(Base):
+    """An explicit relationship between a candidate ground and a proposed remedy."""
+
+    __tablename__ = "ground_remedy_links"
+    __table_args__ = (
+        UniqueConstraint("ground_finding_id", "remedy_finding_id", name="uq_ground_remedy"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    ground_finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE")
+    )
+    remedy_finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE")
+    )
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ReconciliationItem(Base):
+    """One financial line prepared for reconciliation. Money uses exact decimals."""
+
+    __tablename__ = "reconciliation_items"
+    __table_args__ = (
+        Index("ix_reconciliation_items_matter", "matter_id", "tax_period"),
+        Index("ix_reconciliation_items_transaction", "transaction_reference"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    regime: Mapped[str] = mapped_column(String(20), default="gst")
+    financial_year: Mapped[str] = mapped_column(String(20), default="")
+    tax_period: Mapped[str] = mapped_column(String(40), default="")
+    tax_head: Mapped[str] = mapped_column(String(20), default="")
+    transaction_reference: Mapped[str] = mapped_column(String(120), default="")
+    invoice_reference: Mapped[str] = mapped_column(String(120), default="")
+    return_entry_reference: Mapped[str] = mapped_column(String(120), default="")
+    bank_entry_reference: Mapped[str] = mapped_column(String(120), default="")
+    demand_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    disputed_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    admitted_amount: Mapped[Decimal | None] = mapped_column(Numeric(18, 2), nullable=True)
+    discrepancy: Mapped[str] = mapped_column(Text, default="")
+    status: Mapped[str] = mapped_column(String(30), default="unresolved")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 

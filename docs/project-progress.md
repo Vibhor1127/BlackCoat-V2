@@ -416,13 +416,108 @@ evidence bundles. ADR 0017 records the reasoning.
   synthetic event, so the reset read a null target. The reference is now captured before the
   await.
 
+
+## M2d — governed legal reasoning and argument intelligence
+
+Migration `0017` and ADR 0018 add governed authority links, authority
+assessments, statutory conditions, arguments, validity checks, the judicial
+precedent registry, ground details, ground-remedy links and reconciliation
+items — 11 tables, 39 in total. `backend/blackcoat/reasoning.py` carries the
+matter routes; `precedents.py` the `/legal/decisions` registry.
+
+- **P0 hardening.** The adaptive-question rule file now carries a real version;
+  `rules_version()` reads it instead of a hardcoded `"1.0"`.
+  `InterviewQuestion.rules_version` binds an `adaptive_rule` question to that
+  exact version at creation, and an unknown rule code is refused with 422.
+  Approval invalidation is narrow: at approval time the workflow snapshots
+  explicit `ApprovalDependency` rows, and a later change withdraws only the
+  approvals that depend on the changed subject. Broad invalidation is kept
+  only for a new allegation, contradictory evidence, a rejected finding
+  review, a contradicting authority link, a condition becoming disputed or
+  not satisfied, and a confirmed validity defect. Contradictory evidence
+  invalidates the approvals of the affected finding and, as a named broad
+  trigger, the live approvals of the matter. Nothing deletes records.
+- **P1 governed authority links.** A link binds a finding, condition or
+  argument to one exact source version and passage, snapshotting citation,
+  canonical citation, authority type, anchor, page, paragraph, jurisdiction,
+  effective period, snapshot applicability, verification and professional
+  review states, and link role. A citation with no governed passage is refused
+  with 422. The read path re-checks the version and reports current
+  applicability beside the snapshot.
+- **P2 argument graph.** Fact → evidence → issue → condition → authority →
+  argument → counterargument → remedy is held relationally. A condition is
+  `satisfied`, `not_satisfied`, `disputed`, `unknown` or `not_applicable`; a
+  decided state needs linked evidence or a governed authority; updates carry
+  `expected_version` (409 on a stale write) and professional review is a
+  separate act. An argument starts `potential`; `advocate_approved` needs
+  professional authority and a governed supporting authority, and a
+  counterargument is answered, never approved as the office case.
+- **P3 legal validity.** The 11-check framework in
+  `data/professional/legal_validity_checks.json` declares
+  `professional_experience` authority. A defect needs the exact document
+  version or a governed authority link; `advocate_approved` needs professional
+  authority. No endpoint declares a proceeding invalid.
+- **P4 precedents.** A decision needs a governed `judgment` source with
+  `reuse_allowed` and the exact version, and is created unverified/pending.
+  Treatments are append-only. Review is admin-only and a synthetic scenario
+  can never be approved (422). No case law is fabricated; corpus rules and the
+  11 priority issues are recorded in `data/legal_sources/judgments/README.md`.
+- **P5 favourable and adverse.** An assessment records role, binding state,
+  similar and differing material facts, the statutory version read, passage
+  support and known later treatment. Adverse or distinguishable needs the
+  differing facts in writing; confirming needs professional authority. Grounds
+  report supporting and adverse counts together, so adverse binding authority
+  is never suppressed.
+- **P6 grounds and remedies.** `GroundDetail` (material facts, defect,
+  distinguishing factors, missing information, proposed argument) sits beside
+  the finding at its own version, and `GroundRemedyLink` joins one recorded
+  ground to one recorded remedy.
+- **P7 interface.** `LegalReasoningPanel` extends the investigation screen:
+  authority links with assessments, conditions with state edits and review,
+  arguments with review, the 11 validity checks with exact-version and
+  authority pickers, ground details with remedy linking, reconciliation with
+  per-period totals, and the precedent registry with treatments and admin
+  review. Viewer and outsider behaviour is unchanged: viewers read, outsiders
+  get 404.
+- **P8 reconciliation interface.** Staff enter demand and disputed amounts as
+  exact decimals; `admitted_amount` is always `None` on create and the summary
+  reports admitted `0.00` with a notice that no figure replaces a professional
+  computation. No LLM is used as a calculator.
+- **P9 research programme.** Items remain candidates only; nothing in M2d
+  promotes a research candidate to authority.
+- **Legal verification queue.** The 13 methodology claims stay `unverified`.
+  The validity framework is labelled `professional_experience` and is refused
+  by the loader if it claims any other authority, so practitioner experience
+  is never encoded as verified law. No new claim was verified in this slice.
+- **Evaluation.** `backend/tests/test_legal_reasoning.py` adds 10 tests:
+  authority snapshot and passage refusal, assessment rules, condition support,
+  stale-version 409 and review authority, argument approval needing authority
+  and professional power, the validity catalogue and defect requirements,
+  ground details and remedies, decimal reconciliation totals with admitted
+  `0.00`, narrow invalidation withdrawing only the dependent approval,
+  synthetic precedent refusal, adaptive-question rules-version binding, and
+  viewer/outsider access. Retrieval remains the only measured evaluation (49
+  cases, 8 metrics); the 18-scenario set is still outstanding.
+- **Checked.** Backend 189 tests (10 new), coverage 91%, ruff clean. Frontend lint,
+  typecheck, 14 tests and production build pass. PostgreSQL 17.12
+  migration verification passed through `0017` (39 tables, no drift,
+  downgrade to base and re-upgrade, concurrent job-claim check).
+  Migration `0017` was also applied to the local development database.
+- **Browser.** Checked in the local browser with separate accounts on the
+  development database: the advocate (owner with professional authority) sees
+  write and review controls; the junior contributor sees write controls but
+  no professional review forms; the viewer reads without write controls.
+  No action-refused banner appeared after the API was restarted on the new
+  code, and the 11 validity checks render with exact-version and authority
+  pickers. A mobile-width (390 px) pass was interrupted when the browser tab
+  closed, so the mobile layout of the new panels is not yet verified.
+- **Not built.** A judgment corpus, embeddings, drafting and annexure generation.
+
 ## Exact next engineering tasks
 
-1. **M2d** — link a legal issue to a governed statutory passage and a precedent, so a ground
-   carries a checked citation rather than free text.
-2. **M2e** — professional draft workspace: approved facts and grounds only, with an
+1. **M2e** — professional draft workspace: approved facts and grounds only, with an
    adverse-authority slot that must be answered before a draft is marked complete.
-3. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
+2. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
    and a temporal test suite against pinned versions.
 4. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review
    controls. When an embedding model revision is pinned and an API key is authorized, embed the

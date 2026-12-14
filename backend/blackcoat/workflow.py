@@ -28,13 +28,19 @@ from .auth import CsrfProtection, CurrentUser, DbDependency
 from .matters import has_professional_authority, require_matter_access
 from .methodology import load_methodology
 from .models import (
+    ApprovalDependency,
     AuditEvent,
+    InterviewStatement,
+    InvestigationFinding,
+    LegalAuthorityLink,
+    LegalCondition,
     Matter,
     MatterChecklistItem,
     MatterMembership,
     MatterStageTransition,
     MatterWorkflowApproval,
     UserRole,
+    ValidityCheck,
 )
 from .permissions import MatterAction, role_allows
 
@@ -305,16 +311,81 @@ def _approvals(db: DbDependency, matter_id: str, checklist_hash: str) -> list[Wo
     ]
 
 
-def invalidate_approvals(
-    db: DbDependency, matter_id: str, reason: str, actor_user_id: str | None
-) -> int:
-    """Withdraw live approvals after material evidence changed. Nothing is deleted."""
-    rows = db.scalars(
-        select(MatterWorkflowApproval).where(
-            MatterWorkflowApproval.matter_id == matter_id,
-            MatterWorkflowApproval.invalidated_at.is_(None),
-        )
+def _approval_dependencies(db: DbDependency, matter_id: str, approval_id: str) -> None:
+    """Record exactly what the approval rested on, so a later change can be narrow."""
+    subjects: set[tuple[str, str]] = set()
+    findings = db.scalars(
+        select(InvestigationFinding).where(InvestigationFinding.matter_id == matter_id)
     ).all()
+    for finding in findings:
+        if (
+            finding.review_state == "accepted"
+            or finding.kind == "reviewed_fact"
+            or finding.reviewed_by_id is not None
+        ):
+            subjects.add(("finding", finding.id))
+    statements = db.scalars(
+        select(InterviewStatement).where(InterviewStatement.matter_id == matter_id)
+    ).all()
+    for statement in statements:
+        if statement.review_status not in (None, "", "unreviewed"):
+            subjects.add(("statement", statement.id))
+    for link_id in db.scalars(
+        select(LegalAuthorityLink.id).where(LegalAuthorityLink.matter_id == matter_id)
+    ).all():
+        subjects.add(("authority", link_id))
+    for condition_id in db.scalars(
+        select(LegalCondition.id).where(LegalCondition.matter_id == matter_id)
+    ).all():
+        subjects.add(("condition", condition_id))
+    for check_id in db.scalars(
+        select(ValidityCheck.id).where(ValidityCheck.matter_id == matter_id)
+    ).all():
+        subjects.add(("validity", check_id))
+    for subject_type, subject_id in sorted(subjects):
+        db.add(
+            ApprovalDependency(
+                approval_id=approval_id,
+                matter_id=matter_id,
+                subject_type=subject_type,
+                subject_id=subject_id,
+            )
+        )
+
+
+def invalidate_approvals(
+    db: DbDependency,
+    matter_id: str,
+    reason: str,
+    actor_user_id: str | None,
+    *,
+    subject_type: str | None = None,
+    subject_id: str | None = None,
+    broad: bool = False,
+) -> int:
+    """Withdraw live approvals a change actually affects. Nothing is deleted.
+
+    ``subject_type``/``subject_id`` narrow the withdrawal to approvals that recorded
+    a dependency on that subject. ``broad`` is for a change that can affect any
+    conclusion, such as a new allegation or newly discovered contrary evidence that
+    was never part of the original review. With neither, every live approval is
+    withdrawn, which is the safe default for older records.
+    """
+    statement = select(MatterWorkflowApproval).where(
+        MatterWorkflowApproval.matter_id == matter_id,
+        MatterWorkflowApproval.invalidated_at.is_(None),
+    )
+    if not broad and subject_type and subject_id:
+        statement = statement.where(
+            MatterWorkflowApproval.id.in_(
+                select(ApprovalDependency.approval_id).where(
+                    ApprovalDependency.matter_id == matter_id,
+                    ApprovalDependency.subject_type == subject_type,
+                    ApprovalDependency.subject_id == subject_id,
+                )
+            )
+        )
+    rows = db.scalars(statement).all()
     if not rows:
         return 0
     now = datetime.now(UTC)
@@ -651,6 +722,7 @@ def record_workflow_approval(
     )
     db.add(approval)
     db.flush()
+    _approval_dependencies(db, matter_id, approval.id)
     _audit(
         db,
         user,
