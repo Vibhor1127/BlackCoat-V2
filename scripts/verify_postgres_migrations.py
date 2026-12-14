@@ -34,6 +34,9 @@ EXPECTED_TABLES = {
     "legal_version_reviews",
     "legal_passage_reviews",
     "audit_events",
+    "matter_stage_transitions",
+    "matter_checklist_items",
+    "matter_workflow_approvals",
 }
 
 

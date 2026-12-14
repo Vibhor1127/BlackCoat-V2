@@ -27,6 +27,9 @@ EXPECTED_TABLES = {
     "legal_passages",
     "legal_version_reviews",
     "legal_passage_reviews",
+    "matter_stage_transitions",
+    "matter_checklist_items",
+    "matter_workflow_approvals",
 }
 
 

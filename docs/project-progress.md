@@ -260,12 +260,43 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
 - ADR 0014 records the decision and its limits.
 - Backend: 144 tests pass, coverage 91% (85% gate), ruff check and format clean.
 
+## Checkpoint — M2a matter lifecycle and workflow engine
+
+- **Persistent stages.** Migration `0012` adds `matters.stage` (default `notice_received`) and
+  `stage_changed_at`, plus three tables: `matter_stage_transitions` (append-only), 
+  `matter_checklist_items` and `matter_workflow_approvals`. The 19 stages come from Advocate
+  Methodology Baseline v1.0.
+- **Controlled transitions.** `backend/blackcoat/workflow.py` derives the transition kind:
+  advance to the next stage, return to an earlier stage, or exception that skips stages. A
+  return needs a reason and is never blocked by entry prerequisites, so new evidence can always
+  reopen work. An exception needs a reason and, for a staff contributor, is refused past the
+  preparation stages. Unknown stages, same-stage moves, missing prerequisites and short reasons
+  are rejected with explicit status codes.
+- **Checklist.** Twenty items derived from the investigation sequence, each with status, evidence,
+  reviewer comment, editor and a version used for optimistic concurrency (`expected_version`).
+  Staff write status and evidence; only a reviewer can add a review comment or mark an item not
+  applicable. A reviewer cannot approve a checklist they edited.
+- **Bound approvals.** An approval stores the SHA-256 of the checklist items it relied on. When
+  status or evidence changes, the approval reports `stale` and `professional_drafting` cannot be
+  entered until a fresh approval exists. Approvals are append-only and audited.
+- **Authorization.** New actions: `matter.stage_change`, `checklist.write`, `checklist.review`,
+  `workflow.approve`. The matrix stays deny by default; a viewer or outsider can read but not
+  act; an outsider gets 404, not 403. Reading the workflow is allowed at every stage, so a stage
+  restriction never hides evidence or blocks a deadline.
+- **API.** `GET /api/v1/matters/{id}/workflow`, `POST .../transition`,
+  `PUT .../checklist/{item_id}`, `POST .../approvals`. Matter views now include `stage`.
+- Not built in this slice: the staff workspace screen, client interview, evidence mapping and the
+  advocate discussion UI. The workflow is backend-only and was not inspected in a browser.
+- Backend: 156 tests pass, coverage 91% (85% gate), ruff check and format clean. Workflow module
+  coverage is 97%.
+- PostgreSQL: migration verifier passed on PostgreSQL 17.12 with pgvector 1.0.0 (upgrade,
+  downgrade to base, second upgrade, no drift, 18 tables). The legal API verifier passed on the
+  same instance.
+
 ## Exact next engineering tasks
 
-1. **M2a** — add a matter stage field and audited stage transitions, gate actions by stage and
-   role, and derive a staff checklist from the investigation sequence.
-2. **M2b** — client interview: questionnaire, versioned statements, clear separation of a
-   client's oral explanation from documentary proof.
+1. **M2b** — client interview: questionnaire, versioned statements, clear separation of a
+   client's oral explanation from documentary proof, and allegation-to-evidence mapping.
 3. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
    and a temporal test suite against pinned versions.
 4. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review

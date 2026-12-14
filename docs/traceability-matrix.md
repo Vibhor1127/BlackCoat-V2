@@ -114,12 +114,12 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 37 | Staff investigation checklist | Partial | Upload, processing and document screens exist; no checklist, no preliminary conclusion | M2 |
+| 37 | Staff investigation checklist | Partial | Checklist API with evidence, status and comments exists; no staff workspace screen or preliminary conclusion yet | M2 |
 | 38 | Client interview system | Missing | No questionnaire, statement capture or versioned corrections | M2 |
 | 39 | AI investigation after staff preparation | Partial | Retrieval and extractive answers; no consistency or reconciliation pass | M4 |
 | 40 | Advocate discussion workspace | Partial | Document panel, research UI and approvals; no issue-by-issue decisions | M7 |
-| 41 | Configurable 19-stage lifecycle with returns to earlier stages | Missing | `Matter` has no stage field; stages recorded in the baseline only | M2 |
-| 42 | Role-based access, least privilege | Partial | Server-side deny-by-default matrix and tests; no MFA-gated admin, no stage gating | M2 |
+| 41 | Configurable 19-stage lifecycle with returns to earlier stages | Partial | `matters.stage`, audited transitions, prerequisite gates, reasoned returns and exceptions work with tests; stages are fixed to the baseline order, no per-matter configuration | M2 |
+| 42 | Role-based access, least privilege | Partial | Server-side deny-by-default matrix, workflow actions and stage limits for staff; no MFA-gated admin | M2 |
 
 ## Part VIII — AI architecture and learning
 
@@ -137,7 +137,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | --- | --- | --- | --- | --- |
 | 48 | Authentication, MFA, encryption, audit, retention, tenant isolation | Partial | Sessions, CSRF, lockout, audit ledger, quarantine, least privilege; no MFA, no encryption at rest, no retention policy | M9 |
 | 49 | AI guardrails against injection and cross-matter leakage | Partial | `guard.py` policy and tests; documents are untrusted; no live model to attack yet | M9 |
-| 50 | Mandatory human authorization for consequential acts | Partial | Nine boundaries stored and non-executable; document approval workflow exists | M7 |
+| 50 | Mandatory human authorization for consequential acts | Partial | Nine boundaries stored and non-executable; document approval and checklist-bound workflow approvals exist | M7 |
 
 ## Part X — interface
 

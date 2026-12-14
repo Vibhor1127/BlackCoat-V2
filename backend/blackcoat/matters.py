@@ -17,6 +17,7 @@ class MatterView(BaseModel):
     title: str
     jurisdiction: str
     active: bool
+    stage: str
     matter_role: str | None = None
 
 
@@ -50,6 +51,7 @@ def _view(matter: Matter, matter_role: str | None) -> MatterView:
         title=matter.title,
         jurisdiction=matter.jurisdiction,
         active=matter.active,
+        stage=matter.stage or "notice_received",
         matter_role=matter_role,
     )
 

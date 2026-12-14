@@ -11,19 +11,40 @@ class MatterAction(StrEnum):
     DOCUMENT_WRITE = "document.write"
     DOCUMENT_APPROVE = "document.approve"
     AUDIT_READ = "audit.read"
+    MATTER_STAGE_CHANGE = "matter.stage_change"
+    CHECKLIST_WRITE = "checklist.write"
+    CHECKLIST_REVIEW = "checklist.review"
+    WORKFLOW_APPROVE = "workflow.approve"
 
 
 _ALL = frozenset(MatterAction)
 
 # Contribution and approval stay separate: contributors never approve work.
-_CONTRIBUTOR = frozenset(MatterAction) - {MatterAction.DOCUMENT_APPROVE}
+_CONTRIBUTOR = frozenset(
+    {
+        MatterAction.MATTER_READ,
+        MatterAction.DOCUMENT_READ,
+        MatterAction.DOCUMENT_WRITE,
+        MatterAction.AUDIT_READ,
+        MatterAction.MATTER_STAGE_CHANGE,
+        MatterAction.CHECKLIST_WRITE,
+    }
+)
 
 ROLE_ACTIONS: dict[str, frozenset[MatterAction]] = {
     MatterRole.OWNER: _ALL,
     MatterRole.CONTRIBUTOR: _CONTRIBUTOR,
     MatterRole.REVIEWER: frozenset(
-        {MatterAction.MATTER_READ, MatterAction.DOCUMENT_READ, MatterAction.AUDIT_READ}
-        | {MatterAction.DOCUMENT_APPROVE}
+        {
+            MatterAction.MATTER_READ,
+            MatterAction.DOCUMENT_READ,
+            MatterAction.AUDIT_READ,
+            MatterAction.DOCUMENT_APPROVE,
+            MatterAction.MATTER_STAGE_CHANGE,
+            MatterAction.CHECKLIST_WRITE,
+            MatterAction.CHECKLIST_REVIEW,
+            MatterAction.WORKFLOW_APPROVE,
+        }
     ),
     MatterRole.VIEWER: frozenset({MatterAction.MATTER_READ, MatterAction.DOCUMENT_READ}),
 }
