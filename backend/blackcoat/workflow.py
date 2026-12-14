@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import logging
 from datetime import UTC, datetime
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .matters import require_matter_access
@@ -37,29 +39,9 @@ from .models import (
 from .permissions import MatterAction, role_allows
 
 router = APIRouter(prefix="/matters/{matter_id}/workflow", tags=["matter-workflow"])
+logger = logging.getLogger(__name__)
 
 CHECKLIST_STATUS = {"open", "in_progress", "done", "not_applicable"}
-STAGE_TITLES = {
-    "notice_received": "Notice received",
-    "staff_assigned": "Staff assigned",
-    "document_collection": "Document collection",
-    "client_interview": "Client interview",
-    "preliminary_facts_and_grounds": "Preliminary facts and grounds",
-    "ai_investigation": "AI investigation",
-    "legal_and_financial_analysis": "Legal and financial analysis",
-    "advocate_discussion": "Advocate discussion",
-    "strategy_approval": "Strategy approval",
-    "professional_drafting": "Professional drafting",
-    "independent_review": "Independent review",
-    "advocate_corrections": "Advocate corrections",
-    "final_approval": "Final approval",
-    "authorized_filing_or_export": "Authorised filing or export",
-    "hearing_tracking": "Hearing tracking",
-    "case_law_monitoring": "Case-law monitoring",
-    "order_analysis": "Order analysis",
-    "further_remedy_assessment": "Further remedy assessment",
-    "case_closure_and_approved_learning": "Case closure and approved learning",
-}
 
 # Checklist steps that must be done before a stage can be entered.
 STAGE_PREREQUISITES: dict[str, tuple[str, ...]] = {
@@ -172,32 +154,6 @@ def _stage_order() -> tuple[str, ...]:
     return _methodology().matter_stages
 
 
-def _step_stage_map() -> dict[str, str]:
-    """Place each investigation step in the lifecycle stage it belongs to."""
-    return {
-        "identify_proceedings": "notice_received",
-        "verify_authenticity": "notice_received",
-        "legal_validity": "legal_and_financial_analysis",
-        "jurisdiction_and_authority": "legal_and_financial_analysis",
-        "limitation": "legal_and_financial_analysis",
-        "departmental_allegations": "document_collection",
-        "client_interview": "client_interview",
-        "document_collection": "document_collection",
-        "reconstruct_facts": "preliminary_facts_and_grounds",
-        "financial_reconciliation": "legal_and_financial_analysis",
-        "disputed_and_undisputed": "preliminary_facts_and_grounds",
-        "statutory_research": "legal_and_financial_analysis",
-        "precedent_research": "legal_and_financial_analysis",
-        "departmental_counterarguments": "legal_and_financial_analysis",
-        "available_remedies": "advocate_discussion",
-        "preliminary_facts_and_grounds": "preliminary_facts_and_grounds",
-        "advocate_discussion": "advocate_discussion",
-        "professional_drafting": "professional_drafting",
-        "independent_review": "independent_review",
-        "advocate_final_approval": "final_approval",
-    }
-
-
 def _items_by_id(db: DbDependency, matter_id: str) -> dict[str, MatterChecklistItem]:
     rows = db.scalars(
         select(MatterChecklistItem).where(MatterChecklistItem.matter_id == matter_id)
@@ -207,7 +163,6 @@ def _items_by_id(db: DbDependency, matter_id: str) -> dict[str, MatterChecklistI
 
 def _merged_checklist(db: DbDependency, matter_id: str) -> list[ChecklistItemView]:
     stored = _items_by_id(db, matter_id)
-    stages = _step_stage_map()
     view: list[ChecklistItemView] = []
     for step in _methodology().investigation_sequence:
         row = stored.get(step.id)
@@ -216,7 +171,7 @@ def _merged_checklist(db: DbDependency, matter_id: str) -> list[ChecklistItemVie
                 item_id=step.id,
                 step=step.step,
                 title=step.title,
-                stage=stages.get(step.id, "notice_received"),
+                stage=step.stage,
                 status=row.status if row else "open",
                 evidence=row.evidence if row else "",
                 reviewer_comment=row.reviewer_comment if row else None,
@@ -325,10 +280,23 @@ def _approvals(db: DbDependency, matter_id: str, checklist_hash: str) -> list[Wo
     ]
 
 
-def _matter(db: DbDependency, user: CurrentUser, matter_id: str, action: MatterAction) -> Matter:
+def _matter(
+    db: DbDependency,
+    user: CurrentUser,
+    matter_id: str,
+    action: MatterAction,
+    *,
+    for_update: bool = False,
+) -> Matter:
     matter = require_matter_access(db, user, matter_id, action)
     if matter.stage is None:
         matter.stage = "notice_received"
+    if for_update:
+        # PostgreSQL takes a row lock so two stage changes cannot interleave.
+        # SQLite ignores the clause, and its single writer serialises the write.
+        locked = db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
+        if locked is not None:
+            matter = locked
     return matter
 
 
@@ -349,7 +317,7 @@ def get_workflow(matter_id: str, db: DbDependency, user: CurrentUser) -> Workflo
         transitions.append(
             TransitionOptionView(
                 stage=stage,
-                title=STAGE_TITLES.get(stage, stage),
+                title=_methodology().title_for(stage),
                 kind=kind,
                 allowed=not missing,
                 missing=missing,
@@ -363,7 +331,7 @@ def get_workflow(matter_id: str, db: DbDependency, user: CurrentUser) -> Workflo
     return WorkflowView(
         matter_id=matter_id,
         stage=matter.stage,
-        stage_title=STAGE_TITLES.get(matter.stage, matter.stage),
+        stage_title=_methodology().title_for(matter.stage),
         stage_index=current_index,
         checklist=items,
         transitions=transitions,
@@ -391,7 +359,7 @@ def change_stage(
     user: CurrentUser,
     _csrf: CsrfProtection,
 ) -> WorkflowView:
-    matter = _matter(db, user, matter_id, MatterAction.MATTER_STAGE_CHANGE)
+    matter = _matter(db, user, matter_id, MatterAction.MATTER_STAGE_CHANGE, for_update=True)
     order = _stage_order()
     if payload.to_stage not in order:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown matter stage")
@@ -431,15 +399,17 @@ def change_stage(
         if kind == "return"
         else _missing_for(db, matter_id, payload.to_stage, items, _checklist_hash(items))
     )
+    approval_missing = [item for item in missing if item.startswith("approval:")]
+    if approval_missing:
+        # Neither an advance nor a reasoned exception may bypass an approval gate.
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            f"An advocate approval is required: {', '.join(approval_missing)}",
+        )
     if missing and kind != "exception":
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             f"Prerequisites are not complete: {', '.join(missing)}",
-        )
-    if missing and kind == "exception" and payload.reason is None:
-        raise HTTPException(
-            status.HTTP_422_UNPROCESSABLE_ENTITY,
-            "An exception needs a recorded reason",
         )
     db.add(
         MatterStageTransition(
@@ -531,7 +501,7 @@ def update_checklist_item(
         row = MatterChecklistItem(
             matter_id=matter_id,
             item_id=item_id,
-            stage=_step_stage_map().get(item_id, "notice_received"),
+            stage=_methodology().stage_for(item_id),
             status="open",
             evidence="",
             updated_by_id=user.id,
@@ -549,12 +519,20 @@ def update_checklist_item(
     row.updated_at = datetime.now(UTC)
     try:
         db.flush()
-    except Exception as exc:  # noqa: BLE001 - concurrent create of the same item
+    except IntegrityError as exc:
+        # Only a concurrent create of the same item is a real conflict.
         db.rollback()
         raise HTTPException(
             status.HTTP_409_CONFLICT,
             "This checklist item changed since you loaded it",
         ) from exc
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("checklist update failed for matter %s item %s", matter_id, item_id)
+        raise HTTPException(
+            status.HTTP_500_INTERNAL_SERVER_ERROR,
+            "The checklist update failed and was not saved",
+        ) from None
     _audit(
         db,
         user,

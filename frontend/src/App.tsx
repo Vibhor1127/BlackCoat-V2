@@ -1,12 +1,13 @@
 import { type FormEvent, useEffect, useState } from 'react'
-import { BookOpen, BriefcaseBusiness, CircleUserRound, FileCheck2, LogOut, Moon, Scale, Search, ShieldCheck, Sparkles, Sun } from 'lucide-react'
+import { BookOpen, BriefcaseBusiness, CircleUserRound, ClipboardList, FileCheck2, LogOut, Moon, Scale, Search, ShieldCheck, Sparkles, Sun } from 'lucide-react'
 
 import { currentUser, listMatters, login, logout, type MatterView, type ResearchResult, type UserView, runResearch } from './api'
 import { DocumentPanel } from './DocumentPanel'
 import { CitationVerifier, LegalResearch } from './LegalResearch'
+import { WorkflowPanel } from './WorkflowPanel'
 
 type Theme = 'light' | 'dark'
-type MatterViewName = 'research' | 'documents' | 'legal'
+type MatterViewName = 'research' | 'documents' | 'legal' | 'workflow'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('blackcoat-theme') as Theme) || 'dark')
@@ -72,18 +73,18 @@ export function App() {
   if (checking) return <div className="splash" role="status">Securing workspace…</div>
   if (!user) return <LoginScreen onSubmit={signIn} error={authError} theme={theme} setTheme={setTheme} />
 
-  const crumb = matter ? `${matter.reference} / ${view === 'documents' ? 'Documents' : view === 'legal' ? 'Legal research' : 'Research'}` : view === 'legal' ? 'Legal research' : 'Matter dashboard'
+  const crumb = matter ? `${matter.reference} / ${view === 'documents' ? 'Documents' : view === 'workflow' ? 'Workflow' : view === 'legal' ? 'Legal research' : 'Research'}` : view === 'legal' ? 'Legal research' : 'Matter dashboard'
 
   return <div className="app-shell">
     <a className="skip-link" href="#main">Skip to workspace</a>
     <aside className="sidebar" aria-label="Primary navigation">
       <div className="brand"><div className="brand-mark"><Scale size={20}/></div><div><strong>BlackCoat</strong><span>Legal intelligence</span></div></div>
-      <nav><p className="nav-label">Workspace</p><button className={`nav-item ${!matter ? 'active' : ''}`} onClick={() => setMatter(null)}><BriefcaseBusiness size={18}/>Matters</button><button className={`nav-item ${matter && view === 'research' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('research')}><Search size={18}/>Research</button><button className={`nav-item ${matter && view === 'documents' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('documents')}><FileCheck2 size={18}/>Documents</button><p className="nav-label">Knowledge</p><button className={`nav-item ${view === 'legal' ? 'active' : ''}`} onClick={() => setView('legal')}><BookOpen size={18}/>Legal research</button></nav>
+      <nav><p className="nav-label">Workspace</p><button className={`nav-item ${!matter ? 'active' : ''}`} onClick={() => setMatter(null)}><BriefcaseBusiness size={18}/>Matters</button><button className={`nav-item ${matter && view === 'research' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('research')}><Search size={18}/>Research</button><button className={`nav-item ${matter && view === 'documents' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('documents')}><FileCheck2 size={18}/>Documents</button><button className={`nav-item ${matter && view === 'workflow' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('workflow')}><ClipboardList size={18}/>Workflow</button><p className="nav-label">Knowledge</p><button className={`nav-item ${view === 'legal' ? 'active' : ''}`} onClick={() => setView('legal')}><BookOpen size={18}/>Legal research</button></nav>
       <div className="guard-card"><ShieldCheck size={19}/><div><strong>BlackCoat Guard</strong><span>Human authority enforced</span></div><i>Active</i></div>
       <div className="sidebar-foot"><div className="profile"><CircleUserRound/><span><strong>{user.display_name}</strong><small>{user.role} · {user.email}</small></span></div><button className="signout" onClick={signOut}><LogOut size={15}/>Sign out</button></div>
     </aside>
     <main id="main"><header><div className="crumb"><span>{crumb}</span></div><div className="header-actions"><span className="environment">Development</span><button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">{theme === 'dark' ? <Sun/> : <Moon/>}</button></div></header>
-      {view === 'legal' ? <LegalResearch user={user}/> : !matter ? <MatterDashboard matters={matters} select={openMatter}/> : view === 'documents' ? <DocumentPanel key={matter.id} matter={matter} currentUserId={user.id}/> : <ResearchWorkspace matter={matter} query={query} setQuery={setQuery} submit={submit} loading={loading} error={error} result={result}/>}
+      {view === 'legal' ? <LegalResearch user={user}/> : !matter ? <MatterDashboard matters={matters} select={openMatter}/> : view === 'documents' ? <DocumentPanel key={matter.id} matter={matter} currentUserId={user.id}/> : view === 'workflow' ? <WorkflowPanel key={matter.id} matter={matter} user={user}/> : <ResearchWorkspace matter={matter} query={query} setQuery={setQuery} submit={submit} loading={loading} error={error} result={result}/>}
     </main>
   </div>
 }

@@ -10,6 +10,7 @@ export interface MatterView {
   reference: string
   title: string
   jurisdiction: string
+  stage?: string
   matter_role?: string | null
 }
 
@@ -439,4 +440,102 @@ export function recordApproval(
       body: JSON.stringify({ decision, note }),
     },
   )
+}
+
+export interface ChecklistItemView {
+  item_id: string
+  step: number
+  title: string
+  stage: string
+  status: 'open' | 'in_progress' | 'done' | 'not_applicable'
+  evidence: string
+  reviewer_comment: string | null
+  updated_by_id: string | null
+  version: number
+  updated_at: string | null
+}
+
+export interface TransitionOptionView {
+  stage: string
+  title: string
+  kind: 'advance' | 'return' | 'exception'
+  allowed: boolean
+  missing: string[]
+}
+
+export interface WorkflowApprovalView {
+  id: string
+  stage: string
+  decision: string
+  checklist_sha256: string
+  note: string | null
+  approver_user_id: string
+  created_at: string
+  stale: boolean
+}
+
+export interface StageEventView {
+  id: string
+  from_stage: string
+  to_stage: string
+  kind: string
+  reason: string | null
+  actor_user_id: string
+  created_at: string
+}
+
+export interface WorkflowView {
+  matter_id: string
+  stage: string
+  stage_title: string
+  stage_index: number
+  checklist: ChecklistItemView[]
+  transitions: TransitionOptionView[]
+  approvals: WorkflowApprovalView[]
+  history: StageEventView[]
+}
+
+export function getWorkflow(matterId: string): Promise<WorkflowView> {
+  return api(`/api/v1/matters/${matterId}/workflow`)
+}
+
+export function changeStage(
+  matterId: string,
+  toStage: string,
+  reason: string | null,
+): Promise<WorkflowView> {
+  return api(`/api/v1/matters/${matterId}/workflow/transition`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify({ to_stage: toStage, reason }),
+  })
+}
+
+export function updateChecklistItem(
+  matterId: string,
+  itemId: string,
+  payload: {
+    status?: ChecklistItemView['status']
+    evidence?: string
+    reviewer_comment?: string
+    expected_version?: number
+  },
+): Promise<ChecklistItemView> {
+  return api(`/api/v1/matters/${matterId}/workflow/checklist/${itemId}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function recordWorkflowApproval(
+  matterId: string,
+  decision: 'approved' | 'rejected',
+  note: string | null,
+): Promise<WorkflowApprovalView> {
+  return api(`/api/v1/matters/${matterId}/workflow/approvals`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify({ decision, note }),
+  })
 }

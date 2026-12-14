@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 
 ALLOWED_VERIFICATION_STATUS = {"unverified", "partially_verified", "verified", "contradicted"}
@@ -59,6 +60,7 @@ class InvestigationStep:
     step: int
     id: str
     title: str
+    stage: str
     produces: str
     requires: tuple[str, ...]
 
@@ -103,12 +105,22 @@ class Methodology:
     investigation_sequence: tuple[InvestigationStep, ...]
     fact_classes: tuple[str, ...]
     matter_stages: tuple[str, ...]
+    stage_titles: tuple[tuple[str, str], ...]
     review_dimensions: tuple[str, ...]
     authorization_boundaries: tuple[AuthorizationBoundary, ...]
     verification_items: tuple[VerificationItem, ...]
 
     def step(self, step_id: str) -> InvestigationStep | None:
         return next((item for item in self.investigation_sequence if item.id == step_id), None)
+
+    def stage_for(self, step_id: str) -> str:
+        step = self.step(step_id)
+        if step is None:
+            raise MethodologyError(f"unknown investigation step {step_id!r}")
+        return step.stage
+
+    def title_for(self, stage: str) -> str:
+        return dict(self.stage_titles).get(stage, stage)
 
     def stage_index(self, stage: str) -> int | None:
         try:
@@ -130,7 +142,20 @@ def _require(condition: bool, message: str) -> None:
 
 
 def load_methodology(path: str | Path | None = None) -> Methodology:
-    payload = json.loads(Path(path or DEFAULT_METHODOLOGY).read_text(encoding="utf-8"))
+    """Load and validate the baseline, cached in process until the file changes.
+
+    The baseline is static configuration. Redis is not used for it. The cache key
+    includes the file modification time and size, so an edited baseline is read
+    again without a restart, and a bad edit still fails closed.
+    """
+    resolved = Path(path or DEFAULT_METHODOLOGY)
+    stat = resolved.stat()
+    return _load_cached(str(resolved), stat.st_mtime_ns, stat.st_size)
+
+
+@lru_cache(maxsize=4)
+def _load_cached(_path: str, _mtime_ns: int, _size: int) -> Methodology:
+    payload = json.loads(Path(_path).read_text(encoding="utf-8"))
     _require(
         payload.get("authority") == "professional_experience",
         "methodology must declare professional_experience authority",
@@ -159,6 +184,7 @@ def load_methodology(path: str | Path | None = None) -> Methodology:
                 step=index,
                 id=step_id,
                 title=raw["title"],
+                stage=raw.get("stage", ""),
                 produces=raw.get("produces", ""),
                 requires=tuple(raw.get("requires", ())),
             )
@@ -176,6 +202,17 @@ def load_methodology(path: str | Path | None = None) -> Methodology:
     _require(len(set(stages)) == len(stages), "matter stages contain a duplicate")
     for required in REQUIRED_STAGES:
         _require(required in stages, f"matter stage {required!r} is missing")
+    for step in steps:
+        _require(bool(step.stage), f"investigation step {step.id!r} has no stage")
+        _require(
+            step.stage in stages,
+            f"investigation step {step.id!r} names unknown stage {step.stage!r}",
+        )
+
+    raw_titles = payload.get("stage_titles") or {}
+    titles = tuple((str(stage), str(raw_titles.get(stage, ""))) for stage in stages)
+    for stage, title in titles:
+        _require(bool(title), f"matter stage {stage!r} has no title")
 
     dimensions = tuple(payload.get("review_dimensions") or [])
     for required in REQUIRED_REVIEW_DIMENSIONS:
@@ -228,6 +265,7 @@ def load_methodology(path: str | Path | None = None) -> Methodology:
         investigation_sequence=tuple(steps),
         fact_classes=fact_ids,
         matter_stages=stages,
+        stage_titles=titles,
         review_dimensions=dimensions,
         authorization_boundaries=tuple(boundaries),
         verification_items=tuple(items),

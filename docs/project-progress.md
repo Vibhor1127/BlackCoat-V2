@@ -293,10 +293,47 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
   downgrade to base, second upgrade, no drift, 18 tables). The legal API verifier passed on the
   same instance.
 
+## Checkpoint — M2a hardening and workflow workspace
+
+- **One source of truth.** Stage titles and the step-to-stage mapping moved into
+  `advocate_methodology_v1.json`. `workflow.py` no longer copies either. Titles and stages were
+  removed from the module; the loader validates that every step names a real stage and that
+  every stage has a title.
+- **In-process cache.** `load_methodology()` caches the validated baseline by path, modification
+  time and size (`lru_cache`, four entries). An edited file is read again without a restart; a
+  broken edit still fails closed. Redis is not used for static configuration.
+- **Narrow exception handling.** A checklist insert conflict catches only `IntegrityError` and
+  returns 409. Any other `SQLAlchemyError` is logged with `logger.exception` and returns 500
+  “The checklist update failed and was not saved”, so a real fault is never shown as a
+  conflict.
+- **Concurrency.** A stage change locks the matter row with `SELECT … FOR UPDATE` on
+  PostgreSQL; SQLite serialises writes. A repeat move from a stale view returns 409, not a
+  second transition. Checklist edits keep the `expected_version` check. An approval stores the
+  checklist hash, so a concurrent edit makes it stale rather than silently valid.
+- **Approval gates cannot be skipped.** A reasoned exception may bypass checklist prerequisites
+  but never an `approval:*` gate; the attempt returns 409. Returns remain allowed with a reason.
+- **Workflow workspace (React).** `WorkflowPanel.tsx` with `workflow.css`: current stage and
+  1-of-19 position, progress bar, 20-step checklist grouped in collapsible rows, status and
+  evidence editing, reviewer comments, missing-prerequisite list, reasoned returns and
+  exceptions, approval history with stale warnings, and the audited stage timeline. Controls
+  are hidden for roles that cannot use them; the server still enforces every action.
+- **Browser review.** Checked against a local SQLite database with a synthetic matter at
+  1440 px and 390 px. Login, matter selection, stage header, checklist, progress, transition
+  options with missing prerequisites, and approval panel rendered. No console errors after
+  login; no horizontal overflow at 375 px. The stage-label capitalisation defect found in the
+  first pass was fixed.
+- Not built in this slice: M2b client interviews, evidence and legal-issue mapping, and
+  point-wise advocate review of findings. Those remain the next slices.
+- Backend: 159 tests pass, coverage 91%, ruff clean. Frontend: lint, typecheck, 11 Vitest tests
+  and production build pass.
+
 ## Exact next engineering tasks
 
-1. **M2b** — client interview: questionnaire, versioned statements, clear separation of a
-   client's oral explanation from documentary proof, and allegation-to-evidence mapping.
+1. **M2b** — client interview: sessions, notice-specific questions, immutable statement
+   versions with correction history, and clear separation of a client's explanation from
+   documentary proof.
+2. **M2c** — allegation → explanation → evidence (document version and page) → candidate fact →
+   reviewed fact → legal issue, with reviewer decisions and approval invalidation.
 3. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
    and a temporal test suite against pinned versions.
 4. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review

@@ -114,11 +114,11 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 37 | Staff investigation checklist | Partial | Checklist API with evidence, status and comments exists; no staff workspace screen or preliminary conclusion yet | M2 |
+| 37 | Staff investigation checklist | Partial | Checklist API and a staff/advocate workflow screen exist; no preliminary-conclusion capture yet | M2 |
 | 38 | Client interview system | Missing | No questionnaire, statement capture or versioned corrections | M2 |
 | 39 | AI investigation after staff preparation | Partial | Retrieval and extractive answers; no consistency or reconciliation pass | M4 |
 | 40 | Advocate discussion workspace | Partial | Document panel, research UI and approvals; no issue-by-issue decisions | M7 |
-| 41 | Configurable 19-stage lifecycle with returns to earlier stages | Partial | `matters.stage`, audited transitions, prerequisite gates, reasoned returns and exceptions work with tests; stages are fixed to the baseline order, no per-matter configuration | M2 |
+| 41 | Configurable 19-stage lifecycle with returns to earlier stages | Partial | Stage, audited transitions, prerequisite gates, reasoned returns and exceptions, plus a workflow screen; stages fixed to the baseline order | M2 |
 | 42 | Role-based access, least privilege | Partial | Server-side deny-by-default matrix, workflow actions and stage limits for staff; no MFA-gated admin | M2 |
 
 ## Part VIII — AI architecture and learning
@@ -143,7 +143,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Login, dashboard, matters, documents, legal research, light/dark; no matter workspace | M2/M7 |
+| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Login, dashboard, matters, documents, legal research, workflow screen, light/dark; no interview or evidence-mapping screens | M2/M7 |
 | 52 | Matter workspace with source-level traceability | Missing | No workspace aggregation | M2 |
 
 ## Part XI — delivery and quality

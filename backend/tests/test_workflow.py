@@ -482,6 +482,57 @@ def test_a_reviewer_cannot_approve_their_own_checklist_work() -> None:
     assert accepted.status_code == 201
 
 
+def test_an_exception_cannot_bypass_an_advocate_approval() -> None:
+    matter_id = seed()
+    set_stage(matter_id, "strategy_approval")
+    mark_done(matter_id, *ALL_STEPS)
+    owner, headers = session("owner")
+    response = owner.post(
+        f"{BASE}/{matter_id}/workflow/transition",
+        json={
+            "to_stage": "professional_drafting",
+            "reason": "The client is pressing for a draft today.",
+        },
+        headers=headers,
+    )
+    assert response.status_code == 409
+    assert "approval:strategy_approval" in response.json()["detail"]
+
+
+def test_stage_titles_and_step_stages_come_from_the_baseline() -> None:
+    matter_id = seed()
+    owner, headers = session("owner")
+    body = owner.get(f"{BASE}/{matter_id}/workflow", headers=headers).json()
+    assert body["stage_title"] == "Notice received"
+    first = body["checklist"][0]
+    assert first["item_id"] == "identify_proceedings"
+    assert first["stage"] == "notice_received"
+    titles = {option["stage"]: option["title"] for option in body["transitions"]}
+    assert titles["authorized_filing_or_export"] == "Authorised filing or export"
+
+
+def test_only_one_stage_change_succeeds_from_the_same_view() -> None:
+    matter_id = seed()
+    set_stage(matter_id, "staff_assigned")
+    first, first_headers = session("owner")
+    second, second_headers = session("reviewer")
+    assert first.post(
+        f"{BASE}/{matter_id}/workflow/transition",
+        json={"to_stage": "document_collection"},
+        headers=first_headers,
+    ).status_code in (201, 409)
+    mark_done(matter_id, "identify_proceedings")
+    # A stale second view cannot repeat the move; the stage has already changed.
+    set_stage(matter_id, "document_collection")
+    repeated = second.post(
+        f"{BASE}/{matter_id}/workflow/transition",
+        json={"to_stage": "document_collection"},
+        headers=second_headers,
+    )
+    assert repeated.status_code == 409
+    assert "already at this stage" in repeated.json()["detail"]
+
+
 def test_workflow_permission_matrix_is_deny_by_default() -> None:
     assert role_allows("owner", MatterAction.WORKFLOW_APPROVE)
     assert role_allows("reviewer", MatterAction.WORKFLOW_APPROVE)

@@ -11,135 +11,193 @@
       "step": 1,
       "id": "identify_proceedings",
       "title": "Identify the nature of the proceedings",
-      "produces": "notice_type, regime, issuing_authority"
+      "produces": "notice_type, regime, issuing_authority",
+      "stage": "notice_received"
     },
     {
       "step": 2,
       "id": "verify_authenticity",
       "title": "Verify the authenticity of the notice or order",
-      "produces": "authenticity_status, reference, issue_date, service_date"
+      "produces": "authenticity_status, reference, issue_date, service_date",
+      "stage": "notice_received"
     },
     {
       "step": 3,
       "id": "legal_validity",
       "title": "Examine the legal validity of the proceedings",
-      "produces": "procedural_objections"
+      "produces": "procedural_objections",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 4,
       "id": "jurisdiction_and_authority",
       "title": "Identify jurisdiction and statutory authority",
-      "produces": "jurisdiction_finding"
+      "produces": "jurisdiction_finding",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 5,
       "id": "limitation",
       "title": "Verify limitation",
-      "produces": "limitation_finding with dates and provision"
+      "produces": "limitation_finding with dates and provision",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 6,
       "id": "departmental_allegations",
       "title": "Identify the departmental allegations",
-      "produces": "allegation_list, each with amount and provision"
+      "produces": "allegation_list, each with amount and provision",
+      "stage": "document_collection"
     },
     {
       "step": 7,
       "id": "client_interview",
       "title": "Interview the client",
-      "produces": "client_statements, follow_up_questions"
+      "produces": "client_statements, follow_up_questions",
+      "stage": "client_interview"
     },
     {
       "step": 8,
       "id": "document_collection",
       "title": "Collect the relevant documents",
-      "produces": "document_index, missing_document_list"
+      "produces": "document_index, missing_document_list",
+      "stage": "document_collection"
     },
     {
       "step": 9,
       "id": "reconstruct_facts",
       "title": "Reconstruct the actual facts",
-      "produces": "fact_timeline with fact classes"
+      "produces": "fact_timeline with fact classes",
+      "stage": "preliminary_facts_and_grounds"
     },
     {
       "step": 10,
       "id": "financial_reconciliation",
       "title": "Reconcile the financial and documentary records",
-      "requires": ["reconstruct_facts", "document_collection"],
-      "produces": "reconciliation_statement"
+      "requires": [
+        "reconstruct_facts",
+        "document_collection"
+      ],
+      "produces": "reconciliation_statement",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 11,
       "id": "disputed_and_undisputed",
       "title": "Separate disputed from undisputed issues",
-      "produces": "issue_list with a dispute status per issue"
+      "produces": "issue_list with a dispute status per issue",
+      "stage": "preliminary_facts_and_grounds"
     },
     {
       "step": 12,
       "id": "statutory_research",
       "title": "Research the applicable statutory provisions",
-      "requires": ["limitation"],
-      "produces": "governed_citations with effective dates"
+      "requires": [
+        "limitation"
+      ],
+      "produces": "governed_citations with effective dates",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 13,
       "id": "precedent_research",
       "title": "Research the relevant judicial precedents",
-      "produces": "favourable_and_adverse_authorities"
+      "produces": "favourable_and_adverse_authorities",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 14,
       "id": "departmental_counterarguments",
       "title": "Examine the departmental counterarguments",
-      "produces": "counterargument_list"
+      "produces": "counterargument_list",
+      "stage": "legal_and_financial_analysis"
     },
     {
       "step": 15,
       "id": "available_remedies",
       "title": "Identify the available legal remedies",
-      "produces": "remedy_options with limitation per remedy"
+      "produces": "remedy_options with limitation per remedy",
+      "stage": "advocate_discussion"
     },
     {
       "step": 16,
       "id": "preliminary_facts_and_grounds",
       "title": "Prepare the preliminary facts and grounds",
-      "requires": ["financial_reconciliation", "statutory_research"],
-      "produces": "preliminary_case_note"
+      "requires": [
+        "financial_reconciliation",
+        "statutory_research"
+      ],
+      "produces": "preliminary_case_note",
+      "stage": "preliminary_facts_and_grounds"
     },
     {
       "step": 17,
       "id": "advocate_discussion",
       "title": "Discuss the findings with the advocate",
-      "produces": "advocate_decisions"
+      "produces": "advocate_decisions",
+      "stage": "advocate_discussion"
     },
     {
       "step": 18,
       "id": "professional_drafting",
       "title": "Produce the professional legal draft",
-      "requires": ["advocate_discussion"],
-      "produces": "draft_version"
+      "requires": [
+        "advocate_discussion"
+      ],
+      "produces": "draft_version",
+      "stage": "professional_drafting"
     },
     {
       "step": 19,
       "id": "independent_review",
       "title": "Conduct an independent legal review",
-      "produces": "review_findings"
+      "produces": "review_findings",
+      "stage": "independent_review"
     },
     {
       "step": 20,
       "id": "advocate_final_approval",
       "title": "Obtain final advocate approval",
-      "produces": "approval_record"
+      "produces": "approval_record",
+      "stage": "final_approval"
     }
   ],
   "fact_classes": [
-    { "id": "verified_fact", "label": "Verified fact", "evidence_rule": "Traceable to a document or record in the matter." },
-    { "id": "client_reported_fact", "label": "Client-reported fact", "evidence_rule": "Recorded from the client. Not proof." },
-    { "id": "staff_observation", "label": "Staff observation", "evidence_rule": "Recorded by staff during preparation." },
-    { "id": "departmental_allegation", "label": "Departmental allegation", "evidence_rule": "Stated by the department. Not an established fact." },
-    { "id": "ai_hypothesis", "label": "AI-generated hypothesis", "evidence_rule": "An option to test. Never a finding." },
-    { "id": "advocate_approved_conclusion", "label": "Advocate-approved conclusion", "evidence_rule": "Approved by the advocate with a recorded basis." },
-    { "id": "unresolved_question", "label": "Unresolved question", "evidence_rule": "Open point that blocks a conclusion." }
+    {
+      "id": "verified_fact",
+      "label": "Verified fact",
+      "evidence_rule": "Traceable to a document or record in the matter."
+    },
+    {
+      "id": "client_reported_fact",
+      "label": "Client-reported fact",
+      "evidence_rule": "Recorded from the client. Not proof."
+    },
+    {
+      "id": "staff_observation",
+      "label": "Staff observation",
+      "evidence_rule": "Recorded by staff during preparation."
+    },
+    {
+      "id": "departmental_allegation",
+      "label": "Departmental allegation",
+      "evidence_rule": "Stated by the department. Not an established fact."
+    },
+    {
+      "id": "ai_hypothesis",
+      "label": "AI-generated hypothesis",
+      "evidence_rule": "An option to test. Never a finding."
+    },
+    {
+      "id": "advocate_approved_conclusion",
+      "label": "Advocate-approved conclusion",
+      "evidence_rule": "Approved by the advocate with a recorded basis."
+    },
+    {
+      "id": "unresolved_question",
+      "label": "Unresolved question",
+      "evidence_rule": "Open point that blocks a conclusion."
+    }
   ],
   "matter_stages": [
     "notice_received",
@@ -180,15 +238,51 @@
     "relief_consistency"
   ],
   "authorization_boundaries": [
-    { "id": "finalize_submission", "label": "Finalise a legal submission", "requires": "advocate_approval" },
-    { "id": "file_or_export", "label": "File or export any document to an external party", "requires": "advocate_approval" },
-    { "id": "make_admission", "label": "Admit a liability or a fact", "requires": "advocate_approval" },
-    { "id": "communicate_final_strategy", "label": "Communicate a final strategy to the client", "requires": "advocate_approval" },
-    { "id": "send_confidential_information", "label": "Send confidential information externally", "requires": "advocate_approval" },
-    { "id": "initiate_payment", "label": "Initiate a payment", "requires": "advocate_approval" },
-    { "id": "accept_settlement", "label": "Accept a settlement", "requires": "advocate_approval" },
-    { "id": "withdraw_proceedings", "label": "Withdraw any proceeding", "requires": "advocate_approval" },
-    { "id": "irreversible_action", "label": "Take any other irreversible legal action", "requires": "advocate_approval" }
+    {
+      "id": "finalize_submission",
+      "label": "Finalise a legal submission",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "file_or_export",
+      "label": "File or export any document to an external party",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "make_admission",
+      "label": "Admit a liability or a fact",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "communicate_final_strategy",
+      "label": "Communicate a final strategy to the client",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "send_confidential_information",
+      "label": "Send confidential information externally",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "initiate_payment",
+      "label": "Initiate a payment",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "accept_settlement",
+      "label": "Accept a settlement",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "withdraw_proceedings",
+      "label": "Withdraw any proceeding",
+      "requires": "advocate_approval"
+    },
+    {
+      "id": "irreversible_action",
+      "label": "Take any other irreversible legal action",
+      "requires": "advocate_approval"
+    }
   ],
   "verification_items": [
     {
@@ -269,5 +363,26 @@
       "status": "unverified",
       "pointer": "The amendment's commencement clause and the governed version record"
     }
-  ]
+  ],
+  "stage_titles": {
+    "notice_received": "Notice received",
+    "staff_assigned": "Staff assigned",
+    "document_collection": "Document collection",
+    "client_interview": "Client interview",
+    "preliminary_facts_and_grounds": "Preliminary facts and grounds",
+    "ai_investigation": "AI investigation",
+    "legal_and_financial_analysis": "Legal and financial analysis",
+    "advocate_discussion": "Advocate discussion",
+    "strategy_approval": "Strategy approval",
+    "professional_drafting": "Professional drafting",
+    "independent_review": "Independent review",
+    "advocate_corrections": "Advocate corrections",
+    "final_approval": "Final approval",
+    "authorized_filing_or_export": "Authorised filing or export",
+    "hearing_tracking": "Hearing tracking",
+    "case_law_monitoring": "Case-law monitoring",
+    "order_analysis": "Order analysis",
+    "further_remedy_assessment": "Further remedy assessment",
+    "case_closure_and_approved_learning": "Case closure and approved learning"
+  }
 }

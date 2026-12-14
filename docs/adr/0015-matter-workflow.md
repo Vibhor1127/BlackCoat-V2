@@ -34,5 +34,9 @@ to drafting before the facts are checked, and an approval can outlive the facts 
 - The lifecycle is visible and auditable, and the drafting gate depends on current facts.
 - The stage order is fixed to the baseline. A per-matter variation is a reasoned exception, not
   a separate workflow engine; a future baseline version can change the order with a new file.
-- There is no UI yet. The endpoints are covered by tests, including authorization, invalid
-  transitions, cross-matter isolation, stale approvals and a concurrent update conflict.
+- Stage titles and step-to-stage mapping live in the methodology baseline only; the workflow
+  module reads them from the cached, validated loader.
+- A reasoned exception may bypass checklist prerequisites, never an approval gate.
+- A stage change takes a row lock on PostgreSQL, so two changes cannot interleave.
+- The workflow screen was reviewed at desktop and mobile widths. Controls are hidden by role,
+  but the server remains the only security boundary.
