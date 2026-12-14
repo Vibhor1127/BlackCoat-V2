@@ -13,7 +13,7 @@ A superseded version stays readable and is marked as superseded in the view.
 from __future__ import annotations
 
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 from uuid import uuid4
@@ -24,7 +24,12 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
-from .matters import require_matter_access
+from .interview_intelligence import (
+    InterviewContext,
+    external_provider_status,
+    suggest_questions,
+)
+from .matters import has_professional_authority, require_matter_access
 from .models import (
     AuditEvent,
     Document,
@@ -32,6 +37,8 @@ from .models import (
     InterviewQuestion,
     InterviewSession,
     InterviewStatement,
+    MatterAllegation,
+    MatterChecklistItem,
     StatementEvidence,
 )
 from .permissions import MatterAction
@@ -55,6 +62,8 @@ KINDS = {
     "staff_observation",
     "staff_preliminary_conclusion",
     "contradiction",
+    "departmental_allegation",
+    "ai_hypothesis",
 }
 # A statement can never self-certify. Verification and approval are separate acts.
 FORBIDDEN_AUTHORITY = {"verified_fact", "advocate_approved_conclusion"}
@@ -69,8 +78,19 @@ AUTHORITY_BY_KIND = {
     "client_follow_up": "unresolved_question",
     "missing_document": "unresolved_question",
     "staff_observation": "staff_observation",
-    "staff_preliminary_conclusion": "staff_observation",
+    # A staff view formed during preparation is its own class, not an observation.
+    "staff_preliminary_conclusion": "staff_preliminary_conclusion",
     "contradiction": "unresolved_question",
+    "departmental_allegation": "departmental_allegation",
+    "ai_hypothesis": "ai_hypothesis",
+}
+REVIEW_STATES = {
+    "unreviewed",
+    "supported",
+    "contradicted",
+    "needs_clarification",
+    "accepted",
+    "rejected",
 }
 
 
@@ -97,6 +117,8 @@ class QuestionView(BaseModel):
     category: str
     prompt: str
     position: int
+    origin: str
+    rationale: str | None
 
 
 class EvidenceView(BaseModel):
@@ -121,6 +143,10 @@ class StatementView(BaseModel):
     question_code: str | None
     contradicts_thread_id: str | None
     correction_reason: str | None
+    review_status: str
+    reviewed_by_id: str | None
+    reviewed_at: datetime | None
+    review_note: str | None
     created_at: datetime
     version_count: int
     evidence: list[EvidenceView]
@@ -146,6 +172,8 @@ class StatementCreate(BaseModel):
         "staff_observation",
         "staff_preliminary_conclusion",
         "contradiction",
+        "departmental_allegation",
+        "ai_hypothesis",
     ]
     text: str = Field(min_length=3, max_length=20000)
     supplied_by: Literal["client", "staff"] = "client"
@@ -357,6 +385,8 @@ def get_session(
                 category=item.category,
                 prompt=item.prompt,
                 position=item.position,
+                origin=item.origin,
+                rationale=item.rationale,
             )
             for item in questions
         ],
@@ -373,6 +403,10 @@ def get_session(
                 question_code=row.question_code,
                 contradicts_thread_id=row.contradicts_thread_id,
                 correction_reason=row.correction_reason,
+                review_status=row.review_status,
+                reviewed_by_id=row.reviewed_by_id,
+                reviewed_at=row.reviewed_at,
+                review_note=row.review_note,
                 created_at=row.created_at,
                 version_count=counts.get(row.thread_id, 1),
                 evidence=evidence.get(row.id, []),
@@ -464,6 +498,10 @@ def _statement_view(db: DbDependency, statement: InterviewStatement) -> Statemen
         question_code=statement.question_code,
         contradicts_thread_id=statement.contradicts_thread_id,
         correction_reason=statement.correction_reason,
+        review_status=statement.review_status,
+        reviewed_by_id=statement.reviewed_by_id,
+        reviewed_at=statement.reviewed_at,
+        review_note=statement.review_note,
         created_at=statement.created_at,
         version_count=counts.get(statement.thread_id, 1),
         evidence=_evidence(db, [statement.id]).get(statement.id, []),
@@ -511,6 +549,7 @@ def correct_statement(
         correction_reason=payload.reason.strip(),
         question_code=latest.question_code,
         contradicts_thread_id=latest.contradicts_thread_id,
+        review_status="unreviewed",
     )
     db.add(correction)
     try:
@@ -659,3 +698,221 @@ def set_session_status(
     )
     db.commit()
     return _session_view(db, session)
+
+
+class StatementReview(BaseModel):
+    status: Literal[
+        "unreviewed",
+        "supported",
+        "contradicted",
+        "needs_clarification",
+        "accepted",
+        "rejected",
+    ]
+    note: str | None = Field(default=None, max_length=4000)
+
+
+@router.post("/{session_id}/statements/{thread_id}/review", response_model=StatementView)
+def review_statement(
+    matter_id: str,
+    session_id: str,
+    thread_id: str,
+    payload: StatementReview,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> StatementView:
+    """A review note never rewrites the client's words. It sits beside them."""
+    require_matter_access(db, user, matter_id, MatterAction.INTERVIEW_REVIEW)
+    if not has_professional_authority(db, user, matter_id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Professional authority is required to review a statement. "
+            "Matter ownership alone is not enough.",
+        )
+    session = _session(db, matter_id, session_id)
+    statement = db.scalar(
+        select(InterviewStatement)
+        .where(
+            InterviewStatement.session_id == session.id,
+            InterviewStatement.thread_id == thread_id,
+        )
+        .order_by(InterviewStatement.version.desc())
+        .limit(1)
+    )
+    if statement is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Statement not found")
+    if payload.status == "needs_clarification" and not (payload.note or "").strip():
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Say what needs clarification")
+    statement.review_status = payload.status
+    statement.reviewed_by_id = user.id
+    statement.reviewed_at = datetime.now(UTC)
+    statement.review_note = payload.note
+    _audit(
+        db,
+        user,
+        matter_id,
+        "interview.statement_reviewed",
+        "interview_statement",
+        statement.id,
+        {"session": session.id, "thread": thread_id, "status": payload.status},
+    )
+    db.commit()
+    return _statement_view(db, statement)
+
+
+class SuggestionView(BaseModel):
+    rule_id: str
+    code: str
+    category: str
+    prompt: str
+    rationale: str
+    origin: str
+    statutory_pointer: str | None
+
+
+class SuggestionResult(BaseModel):
+    rules_version: str
+    provider: str
+    suggestions: list[SuggestionView]
+
+
+def _suggestion_context(db: DbDependency, session: InterviewSession) -> InterviewContext:
+    allegations = db.scalars(
+        select(MatterAllegation).where(MatterAllegation.matter_id == session.matter_id)
+    ).all()
+    statements = db.scalars(
+        select(InterviewStatement).where(InterviewStatement.session_id == session.id)
+    ).all()
+    questions = db.scalars(
+        select(InterviewQuestion.code).where(InterviewQuestion.session_id == session.id)
+    ).all()
+    done = db.scalars(
+        select(MatterChecklistItem.item_id).where(
+            MatterChecklistItem.matter_id == session.matter_id,
+            MatterChecklistItem.status.in_({"done", "not_applicable"}),
+        )
+    ).all()
+    documents = db.scalars(select(Document.id).where(Document.matter_id == session.matter_id)).all()
+    missing = sum(1 for row in statements if row.kind == "missing_document")
+    contradictions = sum(1 for row in statements if row.contradicts_thread_id)
+    return InterviewContext(
+        regime=session.regime,
+        allegation_count=len(allegations),
+        provisions=tuple(row.provision for row in allegations if row.provision),
+        max_amount=max((row.amount or 0.0 for row in allegations), default=0.0),
+        missing_documents=missing,
+        contradictions=contradictions,
+        statement_kinds=frozenset(row.kind for row in statements),
+        document_count=len(documents),
+        checklist_done=frozenset(done),
+        asked_codes=frozenset(questions),
+    )
+
+
+@router.get("/{session_id}/suggestions", response_model=SuggestionResult)
+def get_suggestions(
+    matter_id: str,
+    session_id: str,
+    db: DbDependency,
+    user: CurrentUser,
+    provider: str = "deterministic",
+) -> SuggestionResult:
+    """Additional investigation questions, each with the signal that caused it.
+
+    The deterministic provider is the only active one. A future NVIDIA NIM
+    provider is exposed for inspection and stays closed, so no matter text
+    leaves this machine.
+    """
+    require_matter_access(db, user, matter_id, MatterAction.MATTER_READ)
+    session = _session(db, matter_id, session_id)
+    if provider != "deterministic":
+        raise HTTPException(
+            status.HTTP_501_NOT_IMPLEMENTED,
+            f"Provider {provider!r} is not enabled. " + str(external_provider_status()["reason"]),
+        )
+    context = _suggestion_context(db, session)
+    suggestions = suggest_questions(context)
+    return SuggestionResult(
+        rules_version="1.0",
+        provider="deterministic",
+        suggestions=[
+            SuggestionView(
+                rule_id=item.rule_id,
+                code=item.code,
+                category=item.category,
+                prompt=item.prompt,
+                rationale=item.rationale,
+                origin=item.origin,
+                statutory_pointer=item.statutory_pointer,
+            )
+            for item in suggestions
+        ],
+    )
+
+
+class QuestionCreate(BaseModel):
+    code: str = Field(min_length=3, max_length=80)
+    category: str = Field(min_length=2, max_length=40)
+    prompt: str = Field(min_length=5, max_length=4000)
+    rationale: str | None = Field(default=None, max_length=2000)
+    origin: Literal["adaptive_rule", "advocate"] = "adaptive_rule"
+
+
+@router.post(
+    "/{session_id}/questions", response_model=QuestionView, status_code=status.HTTP_201_CREATED
+)
+def add_question(
+    matter_id: str,
+    session_id: str,
+    payload: QuestionCreate,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> QuestionView:
+    require_matter_access(db, user, matter_id, MatterAction.INTERVIEW_WRITE)
+    session = _session(db, matter_id, session_id)
+    exists = db.scalar(
+        select(InterviewQuestion.id).where(
+            InterviewQuestion.session_id == session.id,
+            InterviewQuestion.code == payload.code,
+        )
+    )
+    if exists is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This question is already in the session")
+    last = db.scalar(
+        select(InterviewQuestion.position)
+        .where(InterviewQuestion.session_id == session.id)
+        .order_by(InterviewQuestion.position.desc())
+        .limit(1)
+    )
+    question = InterviewQuestion(
+        session_id=session.id,
+        code=payload.code,
+        category=payload.category,
+        prompt=payload.prompt,
+        position=(last or 0) + 1,
+        origin=payload.origin,
+        rationale=payload.rationale,
+    )
+    db.add(question)
+    db.flush()
+    _audit(
+        db,
+        user,
+        matter_id,
+        "interview.question_added",
+        "interview_question",
+        question.id,
+        {"session": session.id, "code": payload.code, "origin": payload.origin},
+    )
+    db.commit()
+    return QuestionView(
+        id=question.id,
+        code=question.code,
+        category=question.category,
+        prompt=question.prompt,
+        position=question.position,
+        origin=question.origin,
+        rationale=question.rationale,
+    )

@@ -60,12 +60,19 @@ def main() -> int:
                     MatterMembership.user_id == user.id,
                 )
             )
+            # Only the advocate and the reviewer hold professional authority.
+            authority = role in {"owner", "reviewer"}
             if membership is None:
                 db.add(
                     MatterMembership(
-                        matter_id=matter.id, user_id=user.id, matter_role=role
+                        matter_id=matter.id,
+                        user_id=user.id,
+                        matter_role=role,
+                        professional_authority=authority,
                     )
                 )
+            elif membership.professional_authority != authority:
+                membership.professional_authority = authority
         db.commit()
         print(f"matter id: {matter.id}")
     print("Synthetic development data is ready. Documents still need to be uploaded.")

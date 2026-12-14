@@ -62,7 +62,14 @@ def seed() -> tuple[str, str]:
         db.add_all([*people.values(), matter, other])
         db.flush()
         for role in ("owner", "contributor", "viewer"):
-            db.add(MatterMembership(matter_id=matter.id, user_id=people[role].id, matter_role=role))
+            db.add(
+                MatterMembership(
+                    matter_id=matter.id,
+                    user_id=people[role].id,
+                    matter_role=role,
+                    professional_authority=role == "owner",
+                )
+            )
         document = Document(
             matter_id=matter.id, title="Purchase invoice", created_by_id=people["owner"].id
         )
@@ -164,6 +171,29 @@ def test_a_client_statement_is_reported_fact_not_verified_fact() -> None:
         text="The ledger shows the payment in a later month.",
     )
     assert note.json()["authority"] == "staff_observation"
+
+    # A staff view formed from the ledger is a preliminary conclusion, not an observation.
+    conclusion = add_statement(
+        owner,
+        headers,
+        matter_id,
+        session_id,
+        kind="staff_preliminary_conclusion",
+        text="On this ledger the claim appears to be time barred.",
+    )
+    assert conclusion.json()["authority"] == "staff_preliminary_conclusion"
+    assert conclusion.json()["review_status"] == "unreviewed"
+    assert conclusion.json()["reviewed_by_id"] is None
+
+    allegation = add_statement(
+        owner,
+        headers,
+        matter_id,
+        session_id,
+        kind="departmental_allegation",
+        text="The notice denies input credit for the disputed invoice.",
+    )
+    assert allegation.json()["authority"] == "departmental_allegation"
 
     missing = add_statement(
         owner, headers, matter_id, session_id, kind="missing_document", text="E-way bill missing."
@@ -328,6 +358,51 @@ def test_statement_audit_trail_records_each_assertion() -> None:
     assert events.count("interview.statement_corrected") == 1
     assert len(rows) == 2
     assert rows[0].id != rows[1].id
+
+
+def test_a_review_note_sits_beside_the_statement_and_needs_professional_authority() -> None:
+    matter_id, _ = seed()
+    owner, headers = session("owner")
+    contributor, contributor_headers = session("contributor")
+    session_id = create_session(owner, headers, matter_id).json()["session"]["id"]
+    statement = add_statement(owner, headers, matter_id, session_id).json()
+    endpoint = (
+        f"{BASE}/{matter_id}/interviews/{session_id}/statements/{statement['thread_id']}/review"
+    )
+
+    assert (
+        contributor.post(
+            endpoint,
+            json={"status": "supported", "note": "The invoice agrees."},
+            headers=contributor_headers,
+        ).status_code
+        == 403
+    )
+    assert (
+        owner.post(endpoint, json={"status": "needs_clarification"}, headers=headers).status_code
+        == 422
+    )
+    reviewed = owner.post(
+        endpoint,
+        json={
+            "status": "supported",
+            "note": "The invoice and the bank statement agree with the account.",
+        },
+        headers=headers,
+    )
+    assert reviewed.status_code == 200
+    body = reviewed.json()
+    assert body["review_status"] == "supported"
+    assert body["reviewed_by_id"] is not None
+    # The client's words are unchanged. A review is a separate act.
+    assert body["text"] == statement["text"]
+    assert body["authority"] == "client_reported_fact"
+
+    history = owner.get(
+        f"{BASE}/{matter_id}/interviews/{session_id}/statements/{statement['thread_id']}/history",
+        headers=headers,
+    ).json()
+    assert len(history) == 1
 
 
 def test_session_status_is_validated_and_audited() -> None:

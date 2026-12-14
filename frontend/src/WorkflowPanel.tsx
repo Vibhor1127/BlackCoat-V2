@@ -60,6 +60,9 @@ export function WorkflowPanel({ matter, user }: { matter: MatterView; user: User
   const role = user.role === 'admin' ? 'owner' : matter.matter_role ?? 'viewer'
   const canWrite = role === 'owner' || role === 'contributor' || role === 'reviewer'
   const canReview = role === 'owner' || role === 'reviewer'
+  // Owning a matter is administrative. Professional authority is set separately.
+  const canApprove =
+    canReview && (user.role === 'admin' || Boolean(matter.professional_authority))
   const canMove = role === 'owner' || role === 'reviewer' || role === 'contributor'
 
   useEffect(() => {
@@ -437,7 +440,7 @@ export function WorkflowPanel({ matter, user }: { matter: MatterView; user: User
             <h2>
               <ShieldCheck size={16} /> Advocate review
             </h2>
-            {canReview ? (
+            {canApprove ? (
               <>
                 <label>
                   Review note
@@ -462,7 +465,12 @@ export function WorkflowPanel({ matter, user }: { matter: MatterView; user: User
                 </p>
               </>
             ) : (
-              <p className="hint">Only an advocate or reviewer can approve the investigation.</p>
+              <p className="hint">
+                <Lock size={13} />
+                {canReview
+                  ? 'Matter ownership alone does not permit approval. Ask an admin to grant professional authority.'
+                  : 'Only an authorised advocate can approve the investigation.'}
+              </p>
             )}
             <ul className="approval-list">
               {workflow.approvals.length === 0 && <li className="hint">No decisions yet.</li>}

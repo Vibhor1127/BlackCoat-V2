@@ -61,7 +61,16 @@ def seed() -> str:
         db.add_all([*people.values(), matter])
         db.flush()
         for role in ("owner", "contributor", "reviewer", "viewer"):
-            db.add(MatterMembership(matter_id=matter.id, user_id=people[role].id, matter_role=role))
+            # Ownership is administrative. Only the professional-authority flag may
+            # approve legal findings, so the fixtures state it explicitly.
+            db.add(
+                MatterMembership(
+                    matter_id=matter.id,
+                    user_id=people[role].id,
+                    matter_role=role,
+                    professional_authority=role in {"owner", "reviewer"},
+                )
+            )
         db.commit()
         return matter.id
 
@@ -550,6 +559,44 @@ def test_only_one_stage_change_succeeds_from_the_same_view() -> None:
     )
     assert repeated.status_code == 409
     assert "already at this stage" in repeated.json()["detail"]
+
+
+def test_matter_ownership_alone_does_not_approve_legal_findings() -> None:
+    matter_id = seed()
+    set_stage(matter_id, "strategy_approval")
+    mark_done(matter_id, *ALL_STEPS)
+    owner, headers = session("owner")
+
+    with TestingSession() as db:
+        membership = db.scalar(
+            select(MatterMembership).where(
+                MatterMembership.matter_id == matter_id,
+                MatterMembership.matter_role == "owner",
+            )
+        )
+        assert membership is not None
+        membership.professional_authority = False
+        db.commit()
+
+    refused = owner.post(
+        f"{BASE}/{matter_id}/workflow/approvals",
+        json={"decision": "approved", "note": "The owner signs off."},
+        headers=headers,
+    )
+    assert refused.status_code == 403
+    assert "Professional authority" in refused.json()["detail"]
+
+    reviewer, reviewer_headers = session("reviewer")
+    accepted = reviewer.post(
+        f"{BASE}/{matter_id}/workflow/approvals",
+        json={"decision": "approved", "note": "Reviewed as the authorised advocate."},
+        headers=reviewer_headers,
+    )
+    assert accepted.status_code == 201
+
+    me = owner.get(f"{BASE}/{matter_id}", headers=headers).json()
+    assert me["matter_role"] == "owner"
+    assert me["professional_authority"] is False
 
 
 def test_workflow_permission_matrix_is_deny_by_default() -> None:

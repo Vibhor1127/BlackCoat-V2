@@ -137,21 +137,21 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | --- | --- | --- | --- | --- |
 | 48 | Authentication, MFA, encryption, audit, retention, tenant isolation | Partial | Sessions, CSRF, lockout, audit ledger, quarantine, least privilege; no MFA, no encryption at rest, no retention policy | M9 |
 | 49 | AI guardrails against injection and cross-matter leakage | Partial | `guard.py` policy and tests; documents are untrusted; no live model to attack yet | M9 |
-| 50 | Mandatory human authorization for consequential acts | Partial | Nine boundaries stored and non-executable; document approval and checklist-bound workflow approvals exist | M7 |
+| 50 | Mandatory human authorization for consequential acts | Partial | Nine boundaries stored and non-executable; document approval and checklist-bound workflow approvals exist; approval now needs explicit professional authority, not matter ownership | M7 |
 
 ## Part X — interface
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Login, dashboard, matters, documents, legal research, workflow screen, light/dark; no interview or evidence-mapping screens | M2/M7 |
-| 52 | Matter workspace with source-level traceability | Missing | No workspace aggregation | M2 |
+| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Login, dashboard, matters, documents, legal research, workflow, interview and investigation screens; light/dark; browser-checked at 1440 px and 390 px; no drafting or learning screens | M2/M7 |
+| 52 | Matter workspace with source-level traceability | Partial | Interview evidence and the finding chain cite an exact document version and page; the report aggregates the record but is not a drafting workspace | M2 |
 
 ## Part XI — delivery and quality
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 53 | Milestone-based delivery with documented deviations | Implemented | This matrix and `project-progress.md` | continuous |
-| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | 133 tests and 5 verifiers; missing financial, temporal and cross-matter isolation suites | M4 |
+| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | 179 tests and 5 verifiers, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, concurrent update and approval invalidation; missing financial reconciliation and temporal suites | M4 |
 | 55 | 18 legal scenario evaluations with ten metrics | Partial | Only retrieval is measured (49 cases, 8 metrics); no scenario evaluation set | M5 |
 | 56 | Architecture, schema, API, security, limitations, requirements record | Partial | ADRs, progress log, baseline; no schema or API reference | M9 |
 
@@ -164,17 +164,16 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 ## Next bounded slices, in dependency order
 
-1. **M2a** — matter stage field, stage transitions with an audit event, stage-gated actions, and
-   a staff checklist derived from the baseline investigation sequence. Tests: transition rules,
-   role gating, audit.
-2. **M2b** — client interview: notice-specific questionnaire, versioned statements, separation of
-   client statement from documentary proof.
+1. **M2d** — link a legal issue to a governed statutory passage and a precedent, so a ground
+   carries a checked citation rather than free text.
+2. **M2e** — professional draft workspace: approved facts and grounds only, with an
+   adverse-authority slot that must be answered before a draft can be marked complete.
 3. **M3a** — temporal rules: version interval table, `as_on` enforcement in answer and draft
    paths, and a temporal test suite against pinned versions.
 4. **M4a** — reconciliation core: CSV bank and ledger import, deterministic categorisation,
    own-account and reversal matching, traceability to source rows, no narrations invented.
-5. **M5a** — argument graph: node and edge schema, ground completeness check (fact → evidence →
-   issue → provision → authority → relief), adverse-authority slot required.
+5. **M6a** — annexure generation from a transaction bundle, with page numbering checked against
+   the exact versions.
 
 Rules that hold for every slice: PostgreSQL authoritative, no paid service, no external
 transmission, no model training, advocate approval before any external act.

@@ -362,12 +362,66 @@ Redis 5.0.14.1, PostgreSQL 17.6 (portable, port 55432).
 - PostgreSQL 17.12: migration verification passed through `0014` (22 tables, downgrade to base,
   no drift).
 
+## M2b — statement authority, interview workspace and investigation chain
+
+Migrations `0015` and `0016` add professional authority, review state, adaptive question origin,
+approval invalidation, allegations, the finding chain, finding evidence, point-wise reviews and
+evidence bundles. ADR 0017 records the reasoning.
+
+- **A preliminary conclusion is its own class.** `staff_preliminary_conclusion` no longer maps to
+  `staff_observation`. `departmental_allegation`, `documentary_evidence`, `candidate_fact` and
+  `ai_hypothesis` are separate classes, and the baseline lists ten fact classes while the loader
+  still requires the original seven.
+- **Professional authority is granted.** `matter_memberships.professional_authority` is set
+  explicitly. Workflow approvals, statement reviews and finding reviews require it. An owner
+  without the flag gets 403 with a clear message; an admin keeps authority. `MatterView` exposes
+  the flag so the interface explains the refusal.
+- **Statements are reviewed, not rewritten.** A review status sits beside the immutable
+  statement text, with reviewer, time and note. `needs_clarification` needs a written note.
+- **Scanning the notice first.** Versioned rules in
+  `data/professional/interview_adaptive_rules.json` select additional questions from the regime,
+  allegation count, provision text, amount, missing documents, contradictions, recorded kinds,
+  document count and completed investigation steps. Each suggestion returns the rule id and the
+  signal that fired. The `nim_assisted` provider is exposed and returns 501, so no matter text
+  leaves the machine.
+- **The chain is explicit.** Allegation → client explanation (copied from a recorded statement
+  version) → documentary evidence (exact version) → candidate fact → reviewed fact → legal issue
+  → potential ground → remedy. A legal step must follow a recorded fact; a factual node cannot
+  hang below a legal conclusion. A reviewed fact appears only when an authorised professional
+  accepts a candidate fact that has evidence.
+- **Review is bound and append-only.** Each decision stores the finding version and a SHA-256 of
+  the finding text and its sorted evidence. A later change marks the decision stale. A correction
+  appends a new version and marks the old one superseded.
+- **Material change withdraws approvals.** A new allegation, new finding evidence or a review
+  decision stamps `invalidated_at` on live workflow approvals. The record stays; the approval is
+  no longer current and grants no gate bypass.
+- **Transaction bundles.** Evidence bundles place each document at the date staff recorded. The
+  list is ordered by that date only. A similar amount or date never creates a link, and a
+  document from another matter is refused.
+- **Preliminary report.** Twelve sections from the record: allegations, procedural points, client
+  position, supporting and contradictory evidence, missing information, discrepancies, legal
+  issues, candidate grounds, remedies, staff conclusions and questions for the advocate. It marks
+  unverified findings, stale reviews and contradictions, and states that it is not a reply.
+- **Interface.** `InterviewPanel` covers sessions, the GST and Income Tax questionnaires,
+  statement capture, corrections with reasons, evidence picker with exact version and page,
+  superseded markers, contradiction flags, review status and suggested questions.
+  `InvestigationPanel` covers allegations, the chain with per-finding review, evidence linking,
+  bundles and the report. Browser-checked at 1440 px and 390 px; no horizontal overflow.
+- **Checked.** Backend 179 tests, coverage 92%, ruff clean. Frontend lint, typecheck, 14 tests and
+  production build pass. PostgreSQL 17.12 migration verification passed through `0016`
+  (28 tables, downgrade to base, no drift).
+- **Not built.** Statutory and precedent citation on a legal issue, drafting, annexure generation
+  and learning capture.
+- **Bug found and fixed during the browser check.** A form reset ran after an `await` on a React
+  synthetic event, so the reset read a null target. The reference is now captured before the
+  await.
+
 ## Exact next engineering tasks
 
-1. **M2b UI** — interview workspace: session list, questionnaire, statement capture, corrected
-   versions, evidence picker with page numbers and superseded markers.
-2. **M2c** — allegation → explanation → evidence (document version and page) → candidate fact →
-   reviewed fact → legal issue, with reviewer decisions and approval invalidation.
+1. **M2d** — link a legal issue to a governed statutory passage and a precedent, so a ground
+   carries a checked citation rather than free text.
+2. **M2e** — professional draft workspace: approved facts and grounds only, with an
+   adverse-authority slot that must be answered before a draft is marked complete.
 3. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
    and a temporal test suite against pinned versions.
 4. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review

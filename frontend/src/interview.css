@@ -1,0 +1,71 @@
+.interview-columns{display:grid;grid-template-columns:minmax(230px,.6fr) minmax(0,2fr);gap:1.4rem;align-items:start}
+@media (max-width:1080px){.interview-columns{grid-template-columns:1fr}}
+.interview-main{display:flex;flex-direction:column;gap:1rem;min-width:0}
+.session-head{display:flex;justify-content:space-between;gap:1rem;align-items:flex-start;flex-wrap:wrap;margin-bottom:.4rem}
+.session-head h2{font-size:1.2rem;margin:.3rem 0}
+.session-list{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-direction:column;gap:.45rem}
+.session{background:transparent;border:1px solid var(--line);border-radius:9px;padding:.55rem .65rem;display:flex;flex-direction:column;align-items:flex-start;gap:.15rem;width:100%;color:var(--text);text-align:left}
+.session.active{border-color:var(--green);background:color-mix(in srgb,var(--green) 10%,transparent)}
+.session strong{font-size:.86rem}
+.session small{color:var(--muted);font-size:.7rem}
+.panel{border:1px solid var(--line);border-radius:12px;background:var(--panel);padding:1rem 1.1rem;margin-bottom:0}
+.panel>h2,.panel>summary{font-size:.98rem;display:flex;gap:.45rem;align-items:center;margin:0 0 .5rem;cursor:default}
+.panel>summary{cursor:pointer;list-style:none}
+.panel>summary::-webkit-details-marker{display:none}
+.stack-form{display:flex;flex-direction:column;gap:.6rem;margin-top:.8rem}
+.stack-form label,.inline-form label{display:flex;flex-direction:column;gap:.25rem;font-size:.74rem;color:var(--muted)}
+.stack-form input,.stack-form select,.stack-form textarea,.inline-form input,.inline-form select,.inline-form textarea{width:100%;padding:.5rem .6rem;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text);font-size:.84rem}
+.form-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.55rem}
+.inline-form{display:flex;flex-direction:column;gap:.5rem;margin-top:.6rem;padding:.7rem;border:1px dashed var(--line);border-radius:9px;background:var(--soft)}
+.inline-form button{align-self:flex-start}
+.question-list{list-style:none;padding:0;margin:.6rem 0 0;display:flex;flex-direction:column;gap:.55rem;counter-reset:none}
+.question-list li{display:flex;gap:.7rem;align-items:flex-start;border-bottom:1px solid var(--line);padding-bottom:.5rem}
+.question-list li:last-child{border-bottom:0;padding-bottom:0}
+.question-list p{margin:0;font-size:.85rem}
+.question-list small{color:var(--muted);font-size:.7rem;display:block;margin-top:.15rem}
+.question-list small.rationale{color:var(--accent)}
+.question-list button{margin-left:auto;flex:none}
+.statement-list,.allegation-list,.finding-list,.bundle-list,.suggestion-list,.review-history{list-style:none;padding:0;margin:.8rem 0 0;display:flex;flex-direction:column;gap:.75rem}
+.statement-list>li,.allegation-list>li,.finding-list>li,.bundle-list>li{border:1px solid var(--line);border-radius:10px;padding:.75rem .85rem;background:var(--bg)}
+.finding-list>li.stale,.statement-list>li.contradicted{border-left:3px solid var(--danger)}
+.statement-head{display:flex;gap:.55rem;align-items:center;flex-wrap:wrap}
+.statement-head strong{font-size:.88rem}
+.statement-head small{color:var(--muted);font-size:.7rem;margin-left:auto}
+.statement-text{margin:.5rem 0;font-size:.88rem;line-height:1.55;white-space:pre-wrap}
+.authority{font-size:.64rem;text-transform:uppercase;letter-spacing:.05em;padding:.16rem .45rem;border-radius:99px;border:1px solid var(--line);color:var(--muted);background:var(--soft)}
+.authority.client{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,transparent)}
+.authority.preliminary{color:var(--accent);border-color:var(--accent);border-style:dashed}
+.authority.allegation{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 45%,transparent)}
+.authority.open{color:var(--muted)}
+.authority.staff{color:var(--text)}
+.authority.verified{color:var(--green);border-color:var(--green)}
+.evidence-list{display:flex;gap:.35rem;flex-wrap:wrap;margin:.4rem 0}
+.evidence-tag{font-size:.68rem;display:inline-flex;gap:.25rem;align-items:center;padding:.2rem .45rem;border-radius:6px;background:var(--soft);color:var(--muted)}
+.evidence-tag.stale{color:var(--danger);text-decoration:line-through}
+.contradiction-tag{display:flex;gap:.35rem;align-items:center;color:var(--danger);font-size:.76rem;margin:.3rem 0}
+.statement-foot{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;margin-top:.35rem}
+.review{font-size:.7rem;color:var(--green);border:1px solid color-mix(in srgb,var(--green) 40%,transparent);border-radius:99px;padding:.15rem .45rem}
+.review.muted{color:var(--muted);border-color:var(--line)}
+.review-box summary{font-size:.74rem;color:var(--accent);cursor:pointer;margin-top:.4rem}
+.review-box form{display:flex;flex-direction:column;gap:.5rem;margin-top:.5rem}
+.review-box label{display:flex;flex-direction:column;gap:.25rem;font-size:.74rem;color:var(--muted)}
+.suggestion-list>li{border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:9px;padding:.65rem .8rem}
+.suggestion-list p{margin:0;font-size:.86rem}
+.suggestion-list small{display:block;color:var(--muted);font-size:.72rem;margin-top:.3rem}
+.suggestion-list small.pointer{color:var(--accent);display:flex;gap:.3rem;align-items:center}
+.suggestion-list button{margin-top:.5rem}
+.review-history li{border-left:2px solid var(--line);padding-left:.6rem;display:flex;flex-direction:column;gap:.1rem}
+.review-history li.stale{border-left-color:var(--danger)}
+.review-history strong{font-size:.78rem;text-transform:capitalize}
+.review-history small{color:var(--muted);font-size:.7rem}
+.review-history p{margin:.15rem 0;font-size:.8rem}
+.review-history em{color:var(--danger);font-size:.72rem;font-style:normal}
+.bundle-timeline{list-style:none;padding:0;margin:.6rem 0;display:flex;flex-direction:column;gap:.35rem}
+.bundle-timeline li{display:grid;grid-template-columns:110px 1fr auto;gap:.6rem;align-items:baseline;font-size:.8rem;border-left:2px solid var(--line);padding-left:.6rem}
+.bundle-timeline span{color:var(--muted);font-size:.72rem}
+.bundle-timeline strong{text-transform:capitalize;font-weight:600}
+.bundle-timeline small{color:var(--muted);font-size:.7rem}
+.report{margin-top:1rem;display:flex;flex-direction:column;gap:.35rem}
+.report h3{font-size:.85rem;margin:.8rem 0 .2rem}
+.report ul{margin:0;padding-left:1.1rem;font-size:.82rem;display:flex;flex-direction:column;gap:.25rem}
+.report li{line-height:1.5}

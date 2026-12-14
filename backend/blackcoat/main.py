@@ -9,6 +9,7 @@ from .auth import router as auth_router
 from .config import get_settings
 from .documents import router as documents_router
 from .interviews import router as interviews_router
+from .investigation import router as investigation_router
 from .legal_sources import router as legal_sources_router
 from .matters import router as matters_router
 from .practice import router as practice_router
@@ -41,6 +42,7 @@ def create_app() -> FastAPI:
     app.include_router(practice_router, prefix=settings.api_prefix)
     app.include_router(workflow_router, prefix=settings.api_prefix)
     app.include_router(interviews_router, prefix=settings.api_prefix)
+    app.include_router(investigation_router, prefix=settings.api_prefix)
     return app
 
 

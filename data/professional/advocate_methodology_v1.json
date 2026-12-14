@@ -179,6 +179,21 @@
       "evidence_rule": "Recorded by staff during preparation."
     },
     {
+      "id": "staff_preliminary_conclusion",
+      "label": "Staff preliminary conclusion",
+      "evidence_rule": "A staff view formed during preparation. Not an observation and not an established fact."
+    },
+    {
+      "id": "documentary_evidence",
+      "label": "Documentary evidence",
+      "evidence_rule": "A document exists in the record. Its existence is not proof of a legal proposition."
+    },
+    {
+      "id": "candidate_fact",
+      "label": "Candidate fact",
+      "evidence_rule": "A proposed fact that rests on linked evidence and awaits professional review."
+    },
+    {
       "id": "departmental_allegation",
       "label": "Departmental allegation",
       "evidence_rule": "Stated by the department. Not an established fact."

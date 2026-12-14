@@ -19,6 +19,7 @@ class MatterView(BaseModel):
     active: bool
     stage: str
     matter_role: str | None = None
+    professional_authority: bool = False
 
 
 def require_matter_access(
@@ -44,7 +45,28 @@ def require_matter_access(
     return matter
 
 
-def _view(matter: Matter, matter_role: str | None) -> MatterView:
+def has_professional_authority(db: DbDependency, user: CurrentUser, matter_id: str) -> bool:
+    """Professional authority is granted, never inferred from ownership.
+
+    An owner administers the matter. Only a membership that was explicitly marked
+    as professionally authorised may approve a legal finding or a strategy.
+    """
+    if user.role == UserRole.ADMIN:
+        return True
+    membership = db.scalar(
+        select(MatterMembership).where(
+            MatterMembership.matter_id == matter_id,
+            MatterMembership.user_id == user.id,
+        )
+    )
+    if membership is None or not membership.professional_authority:
+        return False
+    return role_allows(membership.matter_role, MatterAction.FINDING_REVIEW)
+
+
+def _view(
+    matter: Matter, matter_role: str | None, professional_authority: bool = False
+) -> MatterView:
     return MatterView(
         id=matter.id,
         reference=matter.reference,
@@ -53,6 +75,7 @@ def _view(matter: Matter, matter_role: str | None) -> MatterView:
         active=matter.active,
         stage=matter.stage or "notice_received",
         matter_role=matter_role,
+        professional_authority=professional_authority,
     )
 
 
@@ -63,24 +86,38 @@ def list_matters(db: DbDependency, user: CurrentUser) -> list[MatterView]:
     if not is_admin:
         query = query.join(MatterMembership).where(MatterMembership.user_id == user.id)
     matters = db.scalars(query).all()
-    roles: dict[str, str] = {}
+    memberships: dict[str, MatterMembership] = {}
     if not is_admin:
         membership_rows = db.scalars(
             select(MatterMembership).where(MatterMembership.user_id == user.id)
         ).all()
-        roles = {row.matter_id: row.matter_role for row in membership_rows}
-    return [_view(matter, "admin" if is_admin else roles.get(matter.id)) for matter in matters]
+        memberships = {row.matter_id: row for row in membership_rows}
+    views: list[MatterView] = []
+    for matter in matters:
+        membership = memberships.get(matter.id)
+        views.append(
+            _view(
+                matter,
+                "admin" if is_admin else (membership.matter_role if membership else None),
+                is_admin or bool(membership and membership.professional_authority),
+            )
+        )
+    return views
 
 
 @router.get("/{matter_id}", response_model=MatterView)
 def get_matter(matter_id: str, db: DbDependency, user: CurrentUser) -> MatterView:
     matter = require_matter_access(db, user, matter_id)
     if user.role == UserRole.ADMIN:
-        return _view(matter, "admin")
+        return _view(matter, "admin", True)
     membership = db.scalar(
         select(MatterMembership).where(
             MatterMembership.matter_id == matter_id,
             MatterMembership.user_id == user.id,
         )
     )
-    return _view(matter, membership.matter_role if membership else None)
+    return _view(
+        matter,
+        membership.matter_role if membership else None,
+        bool(membership and membership.professional_authority),
+    )

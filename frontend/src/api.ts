@@ -12,6 +12,7 @@ export interface MatterView {
   jurisdiction: string
   stage?: string
   matter_role?: string | null
+  professional_authority?: boolean
 }
 
 export interface GuardDecision {
@@ -540,4 +541,442 @@ export function recordWorkflowApproval(
     headers: { 'Content-Type': 'application/json', ...csrfHeader() },
     body: JSON.stringify({ decision, note }),
   })
+}
+
+export interface InterviewSessionView {
+  id: string
+  matter_id: string
+  regime: string
+  title: string
+  status: string
+  created_by_id: string
+  created_at: string
+  question_count: number
+  statement_count: number
+}
+
+export interface InterviewQuestionView {
+  id: string
+  code: string
+  category: string
+  prompt: string
+  position: number
+  origin: string
+  rationale: string | null
+}
+
+export interface StatementEvidenceView {
+  id: string
+  document_id: string
+  document_version_id: string
+  page_number: number | null
+  relevance: string
+  note: string | null
+  superseded: boolean
+}
+
+export interface InterviewStatementView {
+  id: string
+  thread_id: string
+  version: number
+  kind: string
+  authority: string
+  text: string
+  supplied_by: string
+  recorded_by_id: string
+  question_code: string | null
+  contradicts_thread_id: string | null
+  correction_reason: string | null
+  review_status: string
+  reviewed_by_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  created_at: string
+  version_count: number
+  evidence: StatementEvidenceView[]
+}
+
+export interface InterviewSessionDetail {
+  session: InterviewSessionView
+  questions: InterviewQuestionView[]
+  statements: InterviewStatementView[]
+}
+
+export interface InterviewSuggestion {
+  rule_id: string
+  code: string
+  category: string
+  prompt: string
+  rationale: string
+  origin: string
+  statutory_pointer: string | null
+}
+
+export function listInterviewSessions(matterId: string): Promise<InterviewSessionView[]> {
+  return api(`/api/v1/matters/${matterId}/interviews`)
+}
+
+export function createInterviewSession(
+  matterId: string,
+  title: string,
+  regime: 'gst' | 'income_tax',
+): Promise<InterviewSessionDetail> {
+  return api(`/api/v1/matters/${matterId}/interviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify({ title, regime }),
+  })
+}
+
+export function getInterviewSession(
+  matterId: string,
+  sessionId: string,
+): Promise<InterviewSessionDetail> {
+  return api(`/api/v1/matters/${matterId}/interviews/${sessionId}`)
+}
+
+export function setInterviewStatus(
+  matterId: string,
+  sessionId: string,
+  status: 'planned' | 'in_progress' | 'completed',
+): Promise<InterviewSessionView> {
+  return api(`/api/v1/matters/${matterId}/interviews/${sessionId}/status`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify({ status }),
+  })
+}
+
+export function addInterviewStatement(
+  matterId: string,
+  sessionId: string,
+  payload: {
+    kind: string
+    text: string
+    supplied_by: 'client' | 'staff'
+    question_code?: string | null
+    contradicts_thread_id?: string | null
+  },
+): Promise<InterviewStatementView> {
+  return api(`/api/v1/matters/${matterId}/interviews/${sessionId}/statements`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function correctInterviewStatement(
+  matterId: string,
+  sessionId: string,
+  threadId: string,
+  text: string,
+  reason: string,
+): Promise<InterviewStatementView> {
+  return api(
+    `/api/v1/matters/${matterId}/interviews/${sessionId}/statements/${threadId}/corrections`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+      body: JSON.stringify({ text, reason }),
+    },
+  )
+}
+
+export function statementHistory(
+  matterId: string,
+  sessionId: string,
+  threadId: string,
+): Promise<InterviewStatementView[]> {
+  return api(
+    `/api/v1/matters/${matterId}/interviews/${sessionId}/statements/${threadId}/history`,
+  )
+}
+
+export function reviewInterviewStatement(
+  matterId: string,
+  sessionId: string,
+  threadId: string,
+  status: string,
+  note: string | null,
+): Promise<InterviewStatementView> {
+  return api(
+    `/api/v1/matters/${matterId}/interviews/${sessionId}/statements/${threadId}/review`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+      body: JSON.stringify({ status, note }),
+    },
+  )
+}
+
+export function linkStatementEvidence(
+  matterId: string,
+  sessionId: string,
+  threadId: string,
+  payload: {
+    document_id: string
+    document_version_id: string
+    page_number: number | null
+    relevance: 'supports' | 'contradicts' | 'missing'
+    note: string | null
+  },
+): Promise<StatementEvidenceView> {
+  return api(
+    `/api/v1/matters/${matterId}/interviews/${sessionId}/statements/${threadId}/evidence`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+      body: JSON.stringify(payload),
+    },
+  )
+}
+
+export function interviewSuggestions(
+  matterId: string,
+  sessionId: string,
+): Promise<{ rules_version: string; provider: string; suggestions: InterviewSuggestion[] }> {
+  return api(`/api/v1/matters/${matterId}/interviews/${sessionId}/suggestions`)
+}
+
+export function addInterviewQuestion(
+  matterId: string,
+  sessionId: string,
+  payload: {
+    code: string
+    category: string
+    prompt: string
+    rationale?: string | null
+    origin?: 'adaptive_rule' | 'advocate'
+  },
+): Promise<InterviewQuestionView> {
+  return api(`/api/v1/matters/${matterId}/interviews/${sessionId}/questions`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export interface AllegationView {
+  id: string
+  reference: string
+  text: string
+  provision: string
+  amount: number | null
+  tax_period: string | null
+  authority: string
+  document_id: string | null
+  document_version_id: string | null
+  page_number: number | null
+  created_by_id: string
+  created_at: string
+}
+
+export interface FindingEvidenceView {
+  id: string
+  document_id: string
+  document_version_id: string
+  page_number: number | null
+  relevance: string
+  note: string | null
+  superseded: boolean
+}
+
+export interface FindingReviewView {
+  id: string
+  decision: string
+  note: string | null
+  corrected_text: string | null
+  bound_finding_version: number
+  reviewer_user_id: string
+  created_at: string
+  stale: boolean
+}
+
+export interface InvestigationFindingView {
+  id: string
+  allegation_id: string | null
+  parent_id: string | null
+  kind: string
+  text: string
+  authority: string
+  review_state: string
+  version: number
+  statement_id: string | null
+  document_id: string | null
+  document_version_id: string | null
+  page_number: number | null
+  reviewed_by_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  created_by_id: string
+  created_at: string
+  evidence: FindingEvidenceView[]
+  reviews: FindingReviewView[]
+  stale: boolean
+}
+
+export interface EvidenceBundleItemView {
+  id: string
+  document_id: string
+  document_version_id: string
+  page_number: number | null
+  item_type: string
+  occurred_on: string
+  sequence: number
+  note: string | null
+}
+
+export interface EvidenceBundleView {
+  id: string
+  matter_id: string
+  title: string
+  regime: string
+  transaction_reference: string
+  transaction_date: string | null
+  narrative: string
+  created_at: string
+  items: EvidenceBundleItemView[]
+}
+
+export interface PreliminaryReport {
+  matter_id: string
+  stage: string
+  notice: string
+  generated_at: string
+  sections: Record<string, unknown>
+  unverified_findings: Array<{ id: string; kind: string; text: string; authority: string }>
+  contradictions: Array<{ statement_id: string; text: string; contradicts_thread_id: string }>
+  stale_reviews: string[]
+  reviewed_facts: Array<{ id: string; text: string }>
+}
+
+export function listAllegations(matterId: string): Promise<AllegationView[]> {
+  return api(`/api/v1/matters/${matterId}/investigation/allegations`)
+}
+
+export function recordAllegation(
+  matterId: string,
+  payload: {
+    reference: string
+    text: string
+    provision: string
+    amount: number | null
+    tax_period: string | null
+  },
+): Promise<AllegationView> {
+  return api(`/api/v1/matters/${matterId}/investigation/allegations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export interface StatementRefView {
+  id: string
+  session_id: string
+  kind: string
+  authority: string
+  text: string
+  created_at: string
+}
+
+export function investigationStatements(matterId: string): Promise<StatementRefView[]> {
+  return api(`/api/v1/matters/${matterId}/investigation/statements`)
+}
+
+export function listFindings(matterId: string): Promise<InvestigationFindingView[]> {
+  return api(`/api/v1/matters/${matterId}/investigation/findings`)
+}
+
+export function addFinding(
+  matterId: string,
+  payload: {
+    kind: string
+    text?: string
+    allegation_id?: string | null
+    parent_id?: string | null
+    statement_id?: string | null
+    document_id?: string | null
+    document_version_id?: string | null
+    page_number?: number | null
+  },
+): Promise<InvestigationFindingView> {
+  return api(`/api/v1/matters/${matterId}/investigation/findings`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function linkFindingEvidence(
+  matterId: string,
+  findingId: string,
+  payload: {
+    document_id: string
+    document_version_id: string
+    page_number: number | null
+    relevance: 'supports' | 'contradicts' | 'missing'
+    note: string | null
+  },
+): Promise<FindingEvidenceView> {
+  return api(`/api/v1/matters/${matterId}/investigation/findings/${findingId}/evidence`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function reviewFinding(
+  matterId: string,
+  findingId: string,
+  payload: { decision: string; note: string; corrected_text?: string | null },
+): Promise<InvestigationFindingView> {
+  return api(`/api/v1/matters/${matterId}/investigation/findings/${findingId}/reviews`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function listBundles(matterId: string): Promise<EvidenceBundleView[]> {
+  return api(`/api/v1/matters/${matterId}/investigation/bundles`)
+}
+
+export function createBundle(
+  matterId: string,
+  payload: {
+    title: string
+    regime: 'gst' | 'income_tax'
+    transaction_reference: string
+    narrative: string
+  },
+): Promise<EvidenceBundleView> {
+  return api(`/api/v1/matters/${matterId}/investigation/bundles`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function addBundleItem(
+  matterId: string,
+  bundleId: string,
+  payload: {
+    document_id: string
+    document_version_id: string
+    item_type: string
+    occurred_on: string
+    page_number?: number | null
+    note?: string | null
+  },
+): Promise<EvidenceBundleView> {
+  return api(`/api/v1/matters/${matterId}/investigation/bundles/${bundleId}/items`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function preliminaryReport(matterId: string): Promise<PreliminaryReport> {
+  return api(`/api/v1/matters/${matterId}/investigation/report`)
 }

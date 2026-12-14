@@ -120,6 +120,9 @@ class MatterMembership(Base):
     matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
     user_id: Mapped[str] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     matter_role: Mapped[str] = mapped_column(String(20), default=MatterRole.VIEWER)
+    # Being the matter owner is an administrative fact, not professional authority.
+    # Only a membership marked here may approve legal findings or a strategy.
+    professional_authority: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -442,6 +445,9 @@ class MatterWorkflowApproval(Base):
     methodology_version: Mapped[str] = mapped_column(String(20), default="")
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     approver_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    # Material evidence can withdraw an approval without erasing the record of it.
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    invalidated_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -477,6 +483,9 @@ class InterviewQuestion(Base):
     category: Mapped[str] = mapped_column(String(40))
     prompt: Mapped[str] = mapped_column(Text)
     position: Mapped[int] = mapped_column(Integer, default=0)
+    # baseline questionnaire, deterministic rule, advocate addition or future AI proposal
+    origin: Mapped[str] = mapped_column(String(30), default="baseline")
+    rationale: Mapped[str | None] = mapped_column(Text, nullable=True)
 
 
 class InterviewStatement(Base):
@@ -506,6 +515,13 @@ class InterviewStatement(Base):
     correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     question_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
     contradicts_thread_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    # Review is separate from the assertion. It never changes the recorded text.
+    review_status: Mapped[str] = mapped_column(String(30), default="unreviewed")
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -528,6 +544,164 @@ class StatementEvidence(Base):
     )
     page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
     relevance: Mapped[str] = mapped_column(String(20), default="supports")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class MatterAllegation(Base):
+    """One allegation stated by the department. Never an established fact."""
+
+    __tablename__ = "matter_allegations"
+    __table_args__ = (
+        UniqueConstraint("matter_id", "reference", name="uq_matter_allegation_reference"),
+        Index("ix_matter_allegations_matter", "matter_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    reference: Mapped[str] = mapped_column(String(80))
+    text: Mapped[str] = mapped_column(Text)
+    provision: Mapped[str] = mapped_column(String(240), default="")
+    amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    tax_period: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    authority: Mapped[str] = mapped_column(String(40), default="departmental_allegation")
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), nullable=True
+    )
+    document_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class InvestigationFinding(Base):
+    """One explicit node of the allegation-to-remedy chain.
+
+    A node carries the authority of its kind, never more. Only an authorised
+    professional review may turn a candidate fact into a reviewed fact.
+    """
+
+    __tablename__ = "investigation_findings"
+    __table_args__ = (
+        Index("ix_investigation_findings_matter", "matter_id", "created_at"),
+        Index("ix_investigation_findings_allegation", "allegation_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    allegation_id: Mapped[str | None] = mapped_column(
+        ForeignKey("matter_allegations.id", ondelete="CASCADE"), nullable=True
+    )
+    parent_id: Mapped[str | None] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="SET NULL"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(40))
+    text: Mapped[str] = mapped_column(Text)
+    authority: Mapped[str] = mapped_column(String(40), default="staff_observation")
+    review_state: Mapped[str] = mapped_column(String(30), default="unverified")
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    statement_id: Mapped[str | None] = mapped_column(
+        ForeignKey("interview_statements.id", ondelete="SET NULL"), nullable=True
+    )
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), nullable=True
+    )
+    document_version_id: Mapped[str | None] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="SET NULL"), nullable=True
+    )
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class FindingEvidence(Base):
+    """An exact document version and page relied on for one finding."""
+
+    __tablename__ = "finding_evidence"
+    __table_args__ = (
+        Index("ix_finding_evidence_finding", "finding_id", "created_at"),
+        Index("ix_finding_evidence_version", "document_version_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    document_version_id: Mapped[str] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE")
+    )
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    relevance: Mapped[str] = mapped_column(String(20), default="supports")
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class FindingReview(Base):
+    """Append-only point-wise review decision bound to one finding state."""
+
+    __tablename__ = "finding_reviews"
+    __table_args__ = (Index("ix_finding_reviews_finding", "finding_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    finding_id: Mapped[str] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="CASCADE"), index=True
+    )
+    decision: Mapped[str] = mapped_column(String(30))
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    corrected_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    bound_finding_version: Mapped[int] = mapped_column(Integer, default=1)
+    bound_hash: Mapped[str] = mapped_column(String(64))
+    reviewer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class EvidenceBundle(Base):
+    """A transaction-wise annexure prepared by staff, ordered by the transaction."""
+
+    __tablename__ = "evidence_bundles"
+    __table_args__ = (Index("ix_evidence_bundles_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    title: Mapped[str] = mapped_column(String(240))
+    regime: Mapped[str] = mapped_column(String(20), default="gst")
+    transaction_reference: Mapped[str] = mapped_column(String(120), default="")
+    transaction_date: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    narrative: Mapped[str] = mapped_column(Text, default="")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class EvidenceBundleItem(Base):
+    """One document in a bundle. Occurrence is recorded by staff, never inferred."""
+
+    __tablename__ = "evidence_bundle_items"
+    __table_args__ = (Index("ix_evidence_bundle_items_bundle", "bundle_id", "occurred_on"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    bundle_id: Mapped[str] = mapped_column(
+        ForeignKey("evidence_bundles.id", ondelete="CASCADE"), index=True
+    )
+    document_id: Mapped[str] = mapped_column(ForeignKey("documents.id", ondelete="CASCADE"))
+    document_version_id: Mapped[str] = mapped_column(
+        ForeignKey("document_versions.id", ondelete="CASCADE")
+    )
+    page_number: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    item_type: Mapped[str] = mapped_column(String(60))
+    occurred_on: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sequence: Mapped[int] = mapped_column(Integer, default=0)
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

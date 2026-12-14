@@ -25,7 +25,7 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
-from .matters import require_matter_access
+from .matters import has_professional_authority, require_matter_access
 from .methodology import load_methodology
 from .models import (
     AuditEvent,
@@ -123,6 +123,8 @@ class WorkflowApprovalView(BaseModel):
     note: str | None
     approver_user_id: str
     created_at: datetime
+    invalidated_at: datetime | None
+    invalidated_reason: str | None
     stale: bool
 
 
@@ -205,6 +207,7 @@ def _current_approval(
             MatterWorkflowApproval.matter_id == matter_id,
             MatterWorkflowApproval.stage == stage,
             MatterWorkflowApproval.decision == "approved",
+            MatterWorkflowApproval.invalidated_at.is_(None),
         )
         .order_by(MatterWorkflowApproval.created_at.desc(), MatterWorkflowApproval.id.desc())
     )
@@ -290,13 +293,47 @@ def _approvals(db: DbDependency, matter_id: str, checklist_hash: str) -> list[Wo
             note=row.note,
             approver_user_id=row.approver_user_id,
             created_at=row.created_at,
+            invalidated_at=row.invalidated_at,
+            invalidated_reason=row.invalidated_reason,
             stale=(
-                row.checklist_sha256 != checklist_hash
+                row.invalidated_at is not None
+                or row.checklist_sha256 != checklist_hash
                 or row.methodology_version != _methodology().version
             ),
         )
         for row in rows
     ]
+
+
+def invalidate_approvals(
+    db: DbDependency, matter_id: str, reason: str, actor_user_id: str | None
+) -> int:
+    """Withdraw live approvals after material evidence changed. Nothing is deleted."""
+    rows = db.scalars(
+        select(MatterWorkflowApproval).where(
+            MatterWorkflowApproval.matter_id == matter_id,
+            MatterWorkflowApproval.invalidated_at.is_(None),
+        )
+    ).all()
+    if not rows:
+        return 0
+    now = datetime.now(UTC)
+    for row in rows:
+        row.invalidated_at = now
+        row.invalidated_reason = reason
+    db.add(
+        AuditEvent(
+            event_type="matter.approvals_invalidated",
+            actor_user_id=actor_user_id,
+            matter_id=matter_id,
+            subject_type="matter",
+            subject_id=matter_id,
+            detail_json=json.dumps(
+                {"reason": reason, "count": len(rows)}, sort_keys=True, separators=(",", ":")
+            ),
+        )
+    )
+    return len(rows)
 
 
 def _matter(
@@ -576,6 +613,12 @@ def record_workflow_approval(
     _csrf: CsrfProtection,
 ) -> WorkflowApprovalView:
     matter = _matter(db, user, matter_id, MatterAction.WORKFLOW_APPROVE, for_update=True)
+    if not has_professional_authority(db, user, matter_id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Professional authority is required to approve legal findings. "
+            "Matter ownership alone is not enough.",
+        )
     # The checklist is read only after the matter row is locked, so a concurrent
     # checklist edit cannot slip between the prerequisite check and the approval.
     items = _merged_checklist(db, matter_id)

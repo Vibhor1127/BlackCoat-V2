@@ -1,0 +1,114 @@
+{
+  "version": "1.0",
+  "captured_on": "2026-12-14",
+  "authority": "professional_experience",
+  "source": "Advocate Subodh Kumar Srivastava's office procedure: understand the notice, then ask about its allegations.",
+  "notice": "A rule selects a question. It never concludes, never verifies and never drafts. Statutory pointers stay unverified until a governed source and a reviewer settle them.",
+  "rules": [
+    {
+      "id": "notice_not_read",
+      "code": "adaptive.notice_complete",
+      "category": "notice_identity",
+      "when": { "max_allegations": 0 },
+      "prompt": "Please provide the complete notice with every annexure and the computation sheet. Which paragraph states the demand?",
+      "rationale": "No allegation is recorded yet, so the first question is what the notice actually says."
+    },
+    {
+      "id": "service_not_verified",
+      "code": "adaptive.service_details",
+      "category": "procedural",
+      "when": { "checklist_not_done": "verify_authenticity" },
+      "prompt": "On which date and by which mode was the notice served? Do you have the envelope, the speed-post record or the portal acknowledgement?",
+      "rationale": "Service date decides limitation, so it must be established before anything else is argued."
+    },
+    {
+      "id": "gst_itc_denied",
+      "code": "adaptive.gst_supplier_reporting",
+      "category": "supplier",
+      "when": { "regime": "gst", "provision_contains": "16" },
+      "prompt": "Did the supplier report this invoice in GSTR-1, and does it appear in your GSTR-2B for the same period? What did you do when it did not appear?",
+      "rationale": "An input-credit denial usually turns on what the supplier reported and what the recipient checked.",
+      "statutory_pointer": "CGST Act, 2017, s. 16 - unverified pointer, confirm against a governed source"
+    },
+    {
+      "id": "gst_load_denied",
+      "code": "adaptive.gst_goods_movement",
+      "category": "transaction",
+      "when": { "regime": "gst", "provision_contains": "129" },
+      "prompt": "Describe the movement of the goods: who loaded them, which vehicle, which e-way bill, and where were they detained?",
+      "rationale": "A detention allegation requires the physical movement to be reconstructed from documents."
+    },
+    {
+      "id": "gst_bogus_supplier",
+      "code": "adaptive.gst_supplier_identity",
+      "category": "supplier",
+      "when": { "regime": "gst", "provision_contains": "122" },
+      "prompt": "How was the supplier identified and verified? Who met them, where is their premises, and how was payment made?",
+      "rationale": "A bogus-supplier allegation is answered with the steps the recipient actually took."
+    },
+    {
+      "id": "income_cash_credit",
+      "code": "adaptive.it_cash_credit_source",
+      "category": "financial",
+      "when": { "regime": "income_tax", "provision_contains": "68" },
+      "prompt": "For each credit the department questions, who paid, by which mode, and what document proves the identity and capacity of that person?",
+      "rationale": "A cash-credit addition needs a source, an identity and a capacity trail."
+    },
+    {
+      "id": "income_reassessment_reason",
+      "code": "adaptive.it_reasons_recorded",
+      "category": "procedural",
+      "when": { "regime": "income_tax", "provision_contains": "148" },
+      "prompt": "Which information did the department say it received, and were the reasons supplied to you before the notice was issued?",
+      "rationale": "The recorded reasons decide whether the reopening can be tested at all."
+    },
+    {
+      "id": "discrepancy_without_explanation",
+      "code": "adaptive.discrepancy_explanation",
+      "category": "discrepancy",
+      "when": { "min_amount": 1, "kind_absent": "discrepancy_reason" },
+      "prompt": "The department states a demand of an amount in the notice. What is your explanation for that exact figure, period by period?",
+      "rationale": "An amount is alleged but the client has not explained it yet."
+    },
+    {
+      "id": "missing_documents_owner",
+      "code": "adaptive.missing_document_source",
+      "category": "missing_document",
+      "when": { "min_missing_documents": 1 },
+      "prompt": "For each missing document, who holds it, is a duplicate obtainable, and by what date can it be produced?",
+      "rationale": "A missing document is an action item, not a conclusion."
+    },
+    {
+      "id": "contradiction_to_resolve",
+      "code": "adaptive.contradiction_resolution",
+      "category": "contradiction",
+      "when": { "min_contradictions": 1 },
+      "prompt": "You gave two different accounts of the same event. Which account is correct, and what explains the earlier one?",
+      "rationale": "A contradiction must be resolved with the client before it is argued."
+    },
+    {
+      "id": "no_transaction_narration",
+      "code": "adaptive.transaction_timeline",
+      "category": "transaction",
+      "when": { "min_allegations": 1, "kind_absent": "transaction_narration" },
+      "prompt": "Walk me through the disputed transaction in date order: enquiry, quotation, order, invoice, payment, goods receipt and returns.",
+      "rationale": "The office reconstructs the transaction before it reads the law."
+    },
+    {
+      "id": "thin_record",
+      "code": "adaptive.document_collection",
+      "category": "evidence",
+      "when": { "max_documents": 1 },
+      "prompt": "Which records exist for this period outside the notice: ledgers, bank statements, returns, correspondence and transport documents?",
+      "rationale": "With almost no documents on file, the evidence base must be built first."
+    },
+    {
+      "id": "hearing_or_deadline",
+      "code": "adaptive.procedural_deadline",
+      "category": "procedural",
+      "when": { "min_allegations": 1 },
+      "prompt": "Is a hearing fixed, has any date passed, and has the department granted an adjournment or an extension?",
+      "rationale": "Procedural dates decide which remedy is still open."
+    }
+  ]
+}

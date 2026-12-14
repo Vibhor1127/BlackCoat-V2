@@ -41,6 +41,12 @@ EXPECTED_TABLES = {
     "interview_questions",
     "interview_statements",
     "statement_evidence",
+    "matter_allegations",
+    "investigation_findings",
+    "finding_evidence",
+    "finding_reviews",
+    "evidence_bundles",
+    "evidence_bundle_items",
 }
 
 

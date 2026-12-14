@@ -17,6 +17,8 @@ class MatterAction(StrEnum):
     WORKFLOW_APPROVE = "workflow.approve"
     INTERVIEW_WRITE = "interview.write"
     INTERVIEW_REVIEW = "interview.review"
+    FINDING_WRITE = "finding.write"
+    FINDING_REVIEW = "finding.review"
 
 
 _ALL = frozenset(MatterAction)
@@ -31,6 +33,7 @@ _CONTRIBUTOR = frozenset(
         MatterAction.MATTER_STAGE_CHANGE,
         MatterAction.CHECKLIST_WRITE,
         MatterAction.INTERVIEW_WRITE,
+        MatterAction.FINDING_WRITE,
     }
 )
 
@@ -49,6 +52,8 @@ ROLE_ACTIONS: dict[str, frozenset[MatterAction]] = {
             MatterAction.WORKFLOW_APPROVE,
             MatterAction.INTERVIEW_WRITE,
             MatterAction.INTERVIEW_REVIEW,
+            MatterAction.FINDING_WRITE,
+            MatterAction.FINDING_REVIEW,
         }
     ),
     MatterRole.VIEWER: frozenset({MatterAction.MATTER_READ, MatterAction.DOCUMENT_READ}),

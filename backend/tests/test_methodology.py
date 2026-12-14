@@ -50,8 +50,11 @@ def test_baseline_records_the_full_investigation_sequence() -> None:
 
 def test_baseline_covers_facts_lifecycle_and_review() -> None:
     method = load_methodology(BASELINE)
-    assert len(method.fact_classes) == 7
+    assert len(method.fact_classes) == 10
     assert "ai_hypothesis" in method.fact_classes
+    assert "staff_preliminary_conclusion" in method.fact_classes
+    assert "documentary_evidence" in method.fact_classes
+    assert "candidate_fact" in method.fact_classes
     assert len(method.matter_stages) == 19
     assert method.stage_index("notice_received") == 0
     assert method.stage_index("no_such_stage") is None
