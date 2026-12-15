@@ -1,0 +1,167 @@
+{
+  "notice": "Synthetic fixtures derived from the advocate's professional experience. They contain no client data and are not legal authority.",
+  "scenarios": [
+    {
+      "key": "demand_564000_discrepancy_562",
+      "title": "Departmental demand of Rs 5,64,000 against an apparent discrepancy of Rs 562 with GSTR-9 clerical reporting errors",
+      "tax_period": "2022-04",
+      "records": [
+        {
+          "record_id": "sr-1",
+          "source_type": "sales_register",
+          "tax_period": "2022-04",
+          "invoice_no": "INV-1001",
+          "supplier_gstin": "09AAAAA0000A1Z5",
+          "taxable_value": "100000.00",
+          "rate": "18",
+          "cgst": "9000.00",
+          "sgst": "9000.00",
+          "source_reference": "sales register row 1"
+        },
+        {
+          "record_id": "g1-1",
+          "source_type": "gstr1",
+          "tax_period": "2022-04",
+          "invoice_no": "INV-1001",
+          "supplier_gstin": "09AAAAA0000A1Z5",
+          "taxable_value": "100000.00",
+          "rate": "18",
+          "cgst": "9000.00",
+          "sgst": "9000.00",
+          "source_reference": "GSTR-1 April 2022 table 12 row 1"
+        },
+        {
+          "record_id": "sr-2",
+          "source_type": "sales_register",
+          "tax_period": "2022-04",
+          "invoice_no": "INV-1002",
+          "supplier_gstin": "09AAAAA0000A1Z5",
+          "taxable_value": "20000.00",
+          "rate": "18",
+          "cgst": "1800.00",
+          "sgst": "1800.00",
+          "source_reference": "sales register row 2"
+        },
+        {
+          "record_id": "g1-2",
+          "source_type": "gstr1",
+          "tax_period": "2022-04",
+          "invoice_no": "INV-1002",
+          "supplier_gstin": "09AAAAA0000A1Z5",
+          "taxable_value": "16877.78",
+          "rate": "18",
+          "cgst": "1519.00",
+          "sgst": "1519.00",
+          "source_reference": "GSTR-1 April 2022 table 12 row 2"
+        },
+        {
+          "record_id": "g3-1",
+          "source_type": "gstr3b",
+          "tax_period": "2022-04",
+          "invoice_no": "3B-2022-04",
+          "supplier_gstin": "09AAAAA0000A1Z5",
+          "taxable_value": "116877.78",
+          "cgst": "10519.00",
+          "sgst": "10519.00",
+          "source_reference": "GSTR-3B April 2022 table 3.1"
+        },
+        {
+          "record_id": "g9-1",
+          "source_type": "gstr9",
+          "tax_period": "2022-04",
+          "invoice_no": "9-2022-23",
+          "supplier_gstin": "09AAAAA0000A1Z5",
+          "taxable_value": "116877.78",
+          "cgst": "10519.00",
+          "sgst": "0.00",
+          "igst": "10519.00",
+          "source_reference": "GSTR-9 FY 2022-23 table 4"
+        }
+      ],
+      "demand": {
+        "reference": "DRC-07/2026/0142",
+        "amount": "564000.00",
+        "lines": [
+          {
+            "line_id": "d-1",
+            "invoice_no": "INV-1002",
+            "supplier_gstin": "09AAAAA0000A1Z5",
+            "amount": "562.00",
+            "description": "Short reported tax on INV-1002"
+          },
+          {
+            "line_id": "d-2",
+            "invoice_no": "INV-1002",
+            "supplier_gstin": "09AAAAA0000A1Z5",
+            "amount": "562.00",
+            "description": "Repeat of the same invoice allegation"
+          },
+          {
+            "line_id": "d-3",
+            "invoice_no": "INV-1001",
+            "supplier_gstin": "09AAAAA0000A1Z5",
+            "amount": "562876.00",
+            "description": "Amount with no reconciled difference in the supplied records"
+          }
+        ]
+      }
+    },
+    {
+      "key": "supplier_amendment_100_to_2",
+      "title": "Original invoice tax Rs 100, supplier later amends reported tax to Rs 2",
+      "tax_period": "2024-07",
+      "records": [
+        {
+          "record_id": "si-1",
+          "source_type": "supplier_invoice",
+          "tax_period": "2024-07",
+          "invoice_no": "INV-55",
+          "supplier_gstin": "09BBBBB1111B1Z2",
+          "recipient_gstin": "09CCCCC2222C1Z3",
+          "taxable_value": "1000.00",
+          "rate": "10",
+          "igst": "100.00",
+          "source_reference": "original supplier invoice INV-55"
+        },
+        {
+          "record_id": "pr-1",
+          "source_type": "purchase_register",
+          "tax_period": "2024-07",
+          "invoice_no": "INV-55",
+          "supplier_gstin": "09BBBBB1111B1Z2",
+          "recipient_gstin": "09CCCCC2222C1Z3",
+          "taxable_value": "1000.00",
+          "rate": "10",
+          "igst": "100.00",
+          "source_reference": "recipient purchase register"
+        },
+        {
+          "record_id": "g2b-1",
+          "source_type": "gstr2b",
+          "tax_period": "2024-07",
+          "invoice_no": "INV-55",
+          "supplier_gstin": "09BBBBB1111B1Z2",
+          "recipient_gstin": "09CCCCC2222C1Z3",
+          "taxable_value": "1000.00",
+          "rate": "10",
+          "igst": "100.00",
+          "source_reference": "GSTR-2B July 2024"
+        },
+        {
+          "record_id": "sa-1",
+          "source_type": "supplier_amendment",
+          "tax_period": "2024-09",
+          "invoice_no": "INV-55",
+          "supplier_gstin": "09BBBBB1111B1Z2",
+          "recipient_gstin": "09CCCCC2222C1Z3",
+          "taxable_value": "1000.00",
+          "rate": "0.2",
+          "igst": "2.00",
+          "amendment_of": "INV-55",
+          "amendment_kind": "decrease",
+          "source_reference": "GSTR-1 September 2024 amendment table"
+        }
+      ]
+    }
+  ]
+}

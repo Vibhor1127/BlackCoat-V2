@@ -58,6 +58,7 @@ EXPECTED_TABLES = {
     "ground_details",
     "ground_remedy_links",
     "reconciliation_items",
+    "gst_reconciliation_runs",
 }
 
 

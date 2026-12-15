@@ -733,6 +733,73 @@ def test_adaptive_questions_are_bound_to_the_real_rules_version() -> None:
     assert added.json()["origin"] == "adaptive_rule"
 
 
+def test_verified_argument_cannot_be_unsupported_and_authority_is_never_self_granted() -> None:
+    ids = seed()
+    client, headers = owner_session()
+    staff, staff_headers = session("staff-reason@example.test")
+    base = f"{BASE}/{ids['matter']}/investigation"
+
+    argument = created(
+        staff.post(
+            f"{base}/arguments",
+            json={
+                "ground_finding_id": ids["ground"],
+                "text": "The demand ignores the reconciliation of the supplier return.",
+                "basis": "The return and the ledger are on record.",
+            },
+            headers=staff_headers,
+        )
+    )
+    unsupported = client.post(
+        f"{base}/arguments/{argument['id']}/review",
+        json={"status": "verified", "note": "Checked the record but linked no law."},
+        headers=headers,
+    )
+    assert unsupported.status_code == 409
+    assert "supporting authority" in unsupported.json()["detail"]
+
+    # No route exists to grant professional authority, so no request can grant it.
+    schema = app.openapi()["paths"]
+    grant_paths = [
+        (path, method)
+        for path, operations in schema.items()
+        for method in operations
+        if "membership" in path.lower() or "professional_authority" in path.lower()
+    ]
+    assert grant_paths == []
+
+    # An owner without the explicit professional flag is refused every review act.
+    with TestingSession() as db:
+        membership = (
+            db.query(MatterMembership)
+            .filter_by(matter_id=ids["matter"], user_id=ids["owner"])
+            .one()
+        )
+        membership.professional_authority = False
+        db.commit()
+    refused = client.post(
+        f"{base}/arguments/{argument['id']}/review",
+        json={"status": "verified", "note": "Owner tried to verify the argument."},
+        headers=headers,
+    )
+    assert refused.status_code == 403
+
+    # An admin keeps professional authority without a membership flag.
+    admin, admin_headers = session("admin-reason@example.test")
+    created(
+        link_authority(
+            admin, admin_headers, ids, subject_type="argument", subject_id=argument["id"]
+        )
+    )
+    admin_ok = admin.post(
+        f"{base}/arguments/{argument['id']}/review",
+        json={"status": "verified", "note": "Admin verified against the linked passage."},
+        headers=admin_headers,
+    )
+    assert admin_ok.status_code == 200, admin_ok.text
+    assert admin_ok.json()["status"] == "verified"
+
+
 def test_viewer_reads_but_cannot_write_and_outsider_sees_nothing() -> None:
     ids = seed()
     client, headers = owner_session()

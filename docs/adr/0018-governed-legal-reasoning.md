@@ -43,10 +43,11 @@ approval was withdrawn wholesale by any material change, whatever it touched.
 
 4. **Arguments are potential until approved.** A `LegalArgument` attaches to a
    recorded ground or remedy and starts `potential`. Review can mark it
-   `verified`, or `advocate_approved` — the latter needs professional
-   authority and at least one governed supporting authority link, and a
-   counterargument can never be advocate-approved as the office case. No
-   argument level may be derived from professional experience alone.
+   `verified`, or `advocate_approved` — both need professional authority and
+   at least one governed supporting authority link (tightened on 2026-12-15 so
+   no unsupported argument can be labelled verified), and a counterargument
+   can never be advocate-approved as the office case. No argument level may be
+   derived from professional experience alone.
 
 5. **Validity checks never declare invalidity.** The 11-check framework in
    `data/professional/legal_validity_checks.json` declares

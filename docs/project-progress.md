@@ -513,13 +513,77 @@ matter routes; `precedents.py` the `/legal/decisions` registry.
   closed, so the mobile layout of the new panels is not yet verified.
 - **Not built.** A judgment corpus, embeddings, drafting and annexure generation.
 
+## Checkpoint — M2d verification close-out and deterministic GST reconciliation
+
+**P0 verification.** Repository state checked: branch `feat/m1-application-foundation`,
+HEAD `fbe96a3` in sync with origin. The interrupted 390 px browser pass was repeated
+with the advocate account on the development database after starting the API and
+Vite servers fresh: all 11 M2d panel headings render, the document width equals the
+viewport (no horizontal overflow), no input, select, textarea or button extends past
+the viewport, 18 forms are present for the advocate, and no console error appears
+after login. Authorization review: no route in the OpenAPI schema grants or changes
+matter membership or `professional_authority`; only the seed script and tests set
+the flag. Argument review was tightened so `verified`, like `advocate_approved`,
+needs at least one governed supporting authority link, and a new regression test
+covers the refusal, the no-grant schema check, an owner without the flag (403) and
+an admin retaining authority.
+
+**GST reconciliation engine (Priority 4, ADR 0019).** `gst_reconciliation.py` is a
+pure deterministic engine with exact Decimal money (max two places, non-negative).
+It accepts normalized records for GSTR-1/3B/9, GSTR-2A/2B, sales and purchase
+registers, supplier invoices, credit and debit notes, supplier amendments, ledger,
+e-way bill and payment records. It detects duplicate records, matches sales
+register against GSTR-1 and purchase register against GSTR-2B, links supplier
+amendments to the original invoice, compares GSTR-1 against GSTR-3B per period
+and against GSTR-9 per financial year. Same-total tax-head mismatches and period
+shifts are clerical candidates or timing differences with zero revenue impact;
+other amount differences and missing records are unexplained with a potential
+revenue impact. When a demand with lines is supplied it separates duplicated
+allegations, matched differences and unmatched demand amounts; it always reports
+`liability_admitted=false`, `legal_entitlement_determined=false` and
+`demand_correctness_determined=false`. Every discrepancy carries the original
+record ids, source types, periods and source references.
+
+- Migration `0018` adds `gst_reconciliation_runs` (40 tables total). Routes:
+  `POST/GET /api/v1/matters/{id}/reconciliation/runs` and `GET .../runs/{run_id}`;
+  create needs finding write and writes an audit event, read needs matter access,
+  outsiders get 404.
+- `data/evaluation/gst_reconciliation_scenarios.json` holds the two synthetic
+  advocate-derived scenarios: demand Rs 5,64,000 against a Rs 562 difference with
+  GSTR-9 clerical reporting errors and a repeated demand allegation (duplicate
+  Rs 562, matched Rs 562, unmatched Rs 5,62,876); and the Rs 100 to Rs 2 supplier
+  amendment (difference Rs 98, periods 2024-07 and 2024-09 preserved).
+- Not built in this slice: PDF/CSV ingestion, GSTR-9C, ledger and e-way bill
+  parsers, and a reconciliation screen. The engine is backend-only; its API was
+  tested with TestClient, not in a browser.
+
+**Checked.** Backend 194 tests (5 new reconciliation tests plus 1 new authority
+regression test), coverage 92% (85% gate), ruff format and check clean on
+`backend`. Frontend lint, typecheck, 14 Vitest tests and production build pass.
+PostgreSQL 17.12 verification passed through `0018` (40 tables, no drift,
+downgrade to base, re-upgrade, concurrent job claims). Migration `0018` was applied
+to a temp SQLite database (upgrade, downgrade base, re-upgrade) and to the local
+development database. Remote CI status was not accessible in this session.
+
+**Blocked and not done.** The judicial judgment corpus is still empty: official
+Supreme Court and India Code hosts did not respond from this machine in this
+session (only the Allahabad High Court host answered), so no verified judgment
+was fetched or ingested and no case law was invented. NVIDIA NIM embeddings and
+semantic retrieval remain disabled for the same reason (no authorized key) and
+were not changed. The 13 verification-queue claims remain `unverified`.
+
 ## Exact next engineering tasks
 
 1. **M2e** — professional draft workspace: approved facts and grounds only, with an
    adverse-authority slot that must be answered before a draft is marked complete.
 2. **M3a** — temporal rules: version intervals, `as_on` enforcement on answer and draft paths,
    and a temporal test suite against pinned versions.
-4. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review
+3. **M4b** — Income Tax bank statement foundation: CSV import with row traceability,
+   deterministic categorisation, own-account and reversal matching, and the Rs 50 lakh
+   credits against Rs 8 lakh declared income scenario.
+4. Judgment corpus: fetch, hash-pin and register reusable judgments from accessible
+   official sources with professional review pending; no fabrication.
+5. Ingest the IGST Rules and the UP SGST Act and rules with the same hash, structure and review
    controls. When an embedding model revision is pinned and an API key is authorized, embed the
    corpus, store vectors keyed by model fingerprint and compare lexical, semantic and hybrid
    retrieval on the 49-case fixture set before enabling any hybrid default.

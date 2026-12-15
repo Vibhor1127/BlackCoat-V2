@@ -843,19 +843,18 @@ def review_argument(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "A counterargument is answered, not approved as the office case",
         )
-    if payload.status == "advocate_approved":
-        support = db.scalars(
-            select(LegalAuthorityLink).where(
-                LegalAuthorityLink.subject_type == "argument",
-                LegalAuthorityLink.subject_id == row.id,
-                LegalAuthorityLink.link_role == "supports",
-            )
-        ).all()
-        if not support:
-            raise HTTPException(
-                status.HTTP_409_CONFLICT,
-                "An approved argument needs at least one governed supporting authority",
-            )
+    support = db.scalars(
+        select(LegalAuthorityLink).where(
+            LegalAuthorityLink.subject_type == "argument",
+            LegalAuthorityLink.subject_id == row.id,
+            LegalAuthorityLink.link_role == "supports",
+        )
+    ).all()
+    if not support:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "A verified or approved argument needs at least one governed supporting authority",
+        )
     row.status = payload.status
     row.reviewed_by_id = user.id
     row.reviewed_at = datetime.now(UTC)
