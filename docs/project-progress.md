@@ -718,6 +718,9 @@ Frontend: lint, typecheck, 14 Vitest tests and production build pass. PostgreSQL
 migration verification passed twice. No frontend interface changed in this
 checkpoint, so no browser verification was needed.
 
+**Remote CI.** Application CI run 19 was manually dispatched on branch
+`feat/m1-application-foundation` at commit `559bf42` and completed successfully.
+Both the backend and frontend jobs passed with the 85% coverage gate unchanged.
+
 **Still blocked.** No official judgment PDF was downloaded in this session. No
-authorized NIM key or approved model exists. The feature-branch CI dispatch was
-not yet attempted at the time of writing.
+authorized NIM key or approved model exists.
