@@ -39,6 +39,7 @@ from .models import (
     FindingReview,
     InterviewStatement,
     InvestigationFinding,
+    Matter,
     MatterAllegation,
 )
 from .permissions import MatterAction
@@ -691,6 +692,9 @@ def link_finding_evidence(
     _csrf: CsrfProtection,
 ) -> EvidenceLinkView:
     require_matter_access(db, user, matter_id, MatterAction.FINDING_WRITE)
+    # Lock the matter before reading the finding so a concurrent review cannot
+    # bind itself to the evidence state that this change replaces.
+    db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
     finding = _finding(db, matter_id, finding_id)
     document, version = _document_version(
         db, matter_id, payload.document_id, payload.document_version_id
@@ -772,6 +776,8 @@ def review_finding(
             "Professional authority is required to review a finding. "
             "Matter ownership alone is not enough.",
         )
+    # Serialise reviews and evidence changes on the same matter row.
+    db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
     finding = _finding(db, matter_id, finding_id)
     if finding.kind == "reviewed_fact":
         raise HTTPException(status.HTTP_409_CONFLICT, "A reviewed fact cannot be reviewed again")
@@ -793,6 +799,17 @@ def review_finding(
         select(FindingEvidence).where(FindingEvidence.finding_id == finding.id)
     ).all()
     bound = _evidence_hash(finding, evidence)
+    existing_reviews = db.scalars(
+        select(FindingReview).where(FindingReview.finding_id == finding.id)
+    ).all()
+    if any(
+        review.bound_finding_version == finding.version and review.bound_hash == bound
+        for review in existing_reviews
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This finding already has a current review; change the facts or evidence first",
+        )
 
     review = FindingReview(
         finding_id=finding.id,

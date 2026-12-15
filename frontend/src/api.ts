@@ -1187,8 +1187,22 @@ export function createArgument(matterId: string, payload: { ground_finding_id: s
   return postJson(investigationPath(matterId, 'arguments'), payload)
 }
 
-export function reviewArgument(matterId: string, argumentId: string, payload: { status: string; note: string }): Promise<LegalArgumentView> {
+export function reviewArgument(matterId: string, argumentId: string, payload: { status: string; note: string; adverse_authority_status: string; adverse_authority_note: string; jurisdiction_note?: string | null }): Promise<LegalArgumentView> {
   return postJson(investigationPath(matterId, `arguments/${argumentId}/review`), payload)
+}
+
+export interface ArgumentVerificationView {
+  argument_id: string
+  status: string
+  dimensions: Array<{ key: string; label: string; state: string; detail: string }>
+  blocking_reasons: string[]
+  ready_for_verification: boolean
+  snapshot_current: boolean | null
+  notice: string
+}
+
+export function fetchArgumentVerification(matterId: string, argumentId: string): Promise<ArgumentVerificationView> {
+  return api(investigationPath(matterId, `arguments/${argumentId}/verification`))
 }
 
 export function listValidityChecks(matterId: string): Promise<ValidityCheckView[]> {
@@ -1237,4 +1251,148 @@ export function addDecisionTreatment(decisionId: string, payload: { treatment: s
 
 export function reviewDecision(decisionId: string, payload: { decision: string; note: string }): Promise<JudicialDecisionView> {
   return postJson(`/api/v1/legal/decisions/${decisionId}/review`, payload)
+}
+
+export interface GstRecordInput {
+  record_id: string
+  source_type: string
+  tax_period: string
+  invoice_no: string
+  supplier_gstin?: string
+  recipient_gstin?: string
+  document_date?: string | null
+  taxable_value?: string
+  rate?: string | null
+  cgst?: string
+  sgst?: string
+  igst?: string
+  cess?: string
+  amendment_of?: string | null
+  amendment_kind?: string | null
+  source_reference?: string
+}
+
+export interface GstRecordRef {
+  record_id: string
+  source_type: string
+  tax_period: string
+  invoice_no: string
+  source_reference: string
+}
+
+export interface GstDiscrepancyView {
+  kind: string
+  classification: string
+  invoice_no: string
+  supplier_gstin: string
+  tax_periods: string[]
+  records: GstRecordRef[]
+  differences: Record<string, string>
+  potential_revenue_impact: string
+  clerical_candidate: boolean
+  timing_only: boolean
+  duplicate: boolean
+  requires_professional_review: boolean
+  explanation: string
+}
+
+export interface GstNoteReconciliation {
+  note: GstRecordRef
+  original: GstRecordRef | null
+  differences: Record<string, string>
+  status: string
+  cross_period: boolean
+}
+
+export interface GstDemandAnalysis {
+  reference: string
+  demand_total: string
+  demand_line_count: number
+  duplicate_allegation_amount: string
+  duplicate_lines: Array<{ kept_line_id: string; duplicate_line_ids: string[]; invoice_no: string; amount: string }>
+  matched_to_reconciled_difference: string
+  unmatched_demand_amount: string
+  unmatched_lines: Array<{ line_id: string; invoice_no: string; amount: string; description: string }>
+  reconciled_difference_total: string
+  demand_minus_reconciled: string
+  demand_correctness_determined: boolean
+  notice: string
+}
+
+export interface GstReconciliationResult {
+  tax_period: string | null
+  records: Array<GstRecordRef & { supplier_gstin: string; recipient_gstin: string; taxable_value: string; cgst: string; sgst: string; igst: string; cess: string; total_tax: string }>
+  discrepancies: GstDiscrepancyView[]
+  notes: GstNoteReconciliation[]
+  demand?: GstDemandAnalysis
+  summary: {
+    record_count: number
+    discrepancy_count: number
+    gross_potential_revenue_impact: string
+    unexplained_difference_total: string
+    unexplained_count: number
+    clerical_candidate_total: string
+    timing_difference_total: string
+    duplicate_record_total: string
+    liability_admitted: boolean
+    legal_entitlement_determined: boolean
+    notice: string
+  }
+}
+
+export interface GstReconciliationRunView {
+  id: string
+  matter_id: string
+  tax_period: string | null
+  status: string
+  created_by_id: string
+  created_at: string
+  input: {
+    tax_period?: string | null
+    records: GstRecordInput[]
+    demand?: { reference?: string; amount: string; lines?: Array<Record<string, string>> } | null
+  }
+  result: GstReconciliationResult
+}
+
+export interface GstReconciliationNoteView {
+  id: string
+  run_id: string
+  kind: string
+  decision: string | null
+  text: string
+  author_user_id: string
+  created_at: string
+}
+
+export interface GstScenarioView {
+  key: string
+  title: string
+  notice?: string
+  tax_period: string
+  records: GstRecordInput[]
+  demand?: { reference?: string; amount: string; lines?: Array<Record<string, string>> }
+}
+
+const reconciliationPath = (matterId: string, suffix: string) =>
+  `/api/v1/matters/${encodeURIComponent(matterId)}/reconciliation/${suffix}`
+
+export function listGstReconciliationRuns(matterId: string): Promise<GstReconciliationRunView[]> {
+  return api(reconciliationPath(matterId, 'runs'))
+}
+
+export function createGstReconciliationRun(matterId: string, payload: { tax_period?: string | null; records: GstRecordInput[]; demand?: { reference?: string; amount: string; lines?: Array<Record<string, string>> } | null }): Promise<GstReconciliationRunView> {
+  return postJson(reconciliationPath(matterId, 'runs'), payload)
+}
+
+export function listGstReconciliationNotes(matterId: string, runId: string): Promise<GstReconciliationNoteView[]> {
+  return api(reconciliationPath(matterId, `runs/${runId}/notes`))
+}
+
+export function addGstReconciliationNote(matterId: string, runId: string, payload: { kind: string; text: string; decision?: string | null }): Promise<GstReconciliationNoteView> {
+  return postJson(reconciliationPath(matterId, `runs/${runId}/notes`), payload)
+}
+
+export function listGstScenarios(matterId: string): Promise<GstScenarioView[]> {
+  return api(reconciliationPath(matterId, 'scenarios'))
 }

@@ -345,6 +345,74 @@ def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> lis
     return found
 
 
+def _note_reconciliation(records: list[GstRecord]) -> tuple[list[dict], list[dict]]:
+    """Link credit and debit notes to their original invoice without double counting."""
+    notes_rows = [row for row in records if row.source_type in {"credit_note", "debit_note"}]
+    originals = [
+        row
+        for row in records
+        if row.source_type
+        in {"supplier_invoice", "sales_register", "gstr1", "gstr2a", "gstr2b", "purchase_register"}
+    ]
+    notes: list[dict] = []
+    discrepancies: list[dict] = []
+    for note in notes_rows:
+        lookup = _key_part(note.amendment_of or note.invoice_no)
+        original = next(
+            (
+                row
+                for row in originals
+                if _key_part(row.supplier_gstin) == _key_part(note.supplier_gstin)
+                and _key_part(row.invoice_no) == lookup
+            ),
+            None,
+        )
+        label = "credit_note" if note.source_type == "credit_note" else "debit_note"
+        if original is None:
+            notes.append(
+                {
+                    "note": _ref(note),
+                    "original": None,
+                    "differences": _difference(note, note),
+                    "status": "missing_original",
+                    "cross_period": False,
+                }
+            )
+            discrepancies.append(
+                _discrepancy(
+                    kind=f"{label}_without_original",
+                    classification="missing_record",
+                    records=[note],
+                    differences={
+                        "taxable_value": _money(note.taxable_value),
+                        "cgst": _money(note.cgst),
+                        "sgst": _money(note.sgst),
+                        "igst": _money(note.igst),
+                        "cess": _money(note.cess),
+                        "total_tax": _money(_tax_total(note)),
+                    },
+                    impact=_tax_total(note),
+                    invoice_no=note.amendment_of or note.invoice_no,
+                    supplier_gstin=note.supplier_gstin,
+                    explanation=(
+                        "The note names an original invoice that is not in the record set; "
+                        "it is a missing record, not an admitted liability."
+                    ),
+                )
+            )
+            continue
+        notes.append(
+            {
+                "note": _ref(note),
+                "original": _ref(original),
+                "differences": _difference(original, note),
+                "status": "matched_original",
+                "cross_period": original.tax_period != note.tax_period,
+            }
+        )
+    return notes, discrepancies
+
+
 def _supplier_amendments(records: list[GstRecord]) -> list[dict]:
     originals = {_invoice_key(row): row for row in records if row.source_type == "supplier_invoice"}
     found: list[dict] = []
@@ -595,8 +663,15 @@ def reconcile_gst(
     discrepancies: list[dict] = []
     discrepancies.extend(_duplicates(records))
     discrepancies.extend(_supplier_amendments(records))
+    notes, note_discrepancies = _note_reconciliation(records)
+    discrepancies.extend(note_discrepancies)
+    sources = {row.source_type for row in records}
     discrepancies.extend(_compare_pair(records, "sales_register", "gstr1"))
     discrepancies.extend(_compare_pair(records, "purchase_register", "gstr2b"))
+    if {"purchase_register", "gstr2a"} <= sources:
+        discrepancies.extend(_compare_pair(records, "purchase_register", "gstr2a"))
+    if {"gstr2a", "gstr2b"} <= sources:
+        discrepancies.extend(_compare_pair(records, "gstr2a", "gstr2b"))
     discrepancies.extend(
         _compare_totals(records, "gstr1", "gstr3b", "tax_period", "period_return_difference")
     )
@@ -653,6 +728,7 @@ def reconcile_gst(
             for row in records
         ],
         "discrepancies": discrepancies,
+        "notes": notes,
         "summary": summary,
     }
     if demand is not None:

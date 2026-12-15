@@ -597,6 +597,9 @@ export function LegalReasoningPanel({
                         reviewArgument(matter.id, argument.id, {
                           status: String(data.get('status')),
                           note: String(data.get('note')),
+                          adverse_authority_status: String(data.get('adverse_authority_status')),
+                          adverse_authority_note: String(data.get('adverse_authority_note')),
+                          jurisdiction_note: String(data.get('jurisdiction_note') || '') || null,
                         }),
                       'Argument reviewed.',
                     )
@@ -612,6 +615,23 @@ export function LegalReasoningPanel({
                   <label>
                     Reason (required)
                     <textarea name="note" rows={2} required minLength={10} maxLength={4000} />
+                  </label>
+                  <label>
+                    Adverse authority result
+                    <select name="adverse_authority_status" defaultValue="unresolved">
+                      <option value="none_found_documented">No adverse authority found in a documented search</option>
+                      <option value="adverse_assessed">Adverse authority assessed in writing</option>
+                      <option value="coverage_insufficient">Research coverage insufficient</option>
+                      <option value="unresolved">Applicability unresolved</option>
+                    </select>
+                  </label>
+                  <label>
+                    Adverse authority note (required)
+                    <textarea name="adverse_authority_note" rows={2} required minLength={10} maxLength={4000} />
+                  </label>
+                  <label>
+                    Jurisdiction note (only when the source jurisdiction differs)
+                    <textarea name="jurisdiction_note" rows={1} maxLength={4000} />
                   </label>
                   <button disabled={busy}>Record decision</button>
                 </form>

@@ -45,6 +45,7 @@ from .models import (
     LegalPassage,
     LegalSource,
     LegalSourceVersion,
+    Matter,
     ReconciliationItem,
     ValidityCheck,
 )
@@ -723,9 +724,262 @@ class ArgumentCreate(BaseModel):
     basis: str | None = Field(default=None, max_length=8000)
 
 
+ADVERSE_STATUSES = {
+    "adverse_assessed",
+    "none_found_documented",
+    "coverage_insufficient",
+    "unresolved",
+}
+
+
 class ArgumentReview(BaseModel):
     status: Literal["verified", "advocate_approved"]
     note: str = Field(min_length=10, max_length=4000)
+    adverse_authority_status: Literal[
+        "adverse_assessed",
+        "none_found_documented",
+        "coverage_insufficient",
+        "unresolved",
+    ]
+    adverse_authority_note: str = Field(min_length=10, max_length=4000)
+    jurisdiction_note: str | None = Field(default=None, max_length=4000)
+
+
+VERIFICATION_LABELS = {
+    "citation_identity": "Citation identity",
+    "passage_authenticity": "Passage authenticity",
+    "proposition_support": "Proposition support",
+    "statutory_applicability": "Statutory applicability",
+    "temporal_applicability": "Temporal applicability",
+    "jurisdictional_applicability": "Jurisdictional applicability",
+    "factual_similarity": "Factual similarity",
+    "adverse_authority": "Adverse authority",
+    "professional_approval": "Professional approval",
+}
+
+
+def _jurisdiction_tokens(value: str) -> set[str]:
+    cleaned = "".join(ch if ch.isalnum() else " " for ch in value.upper())
+    return {word for word in cleaned.split() if len(word) >= 3}
+
+
+def _argument_verification(
+    db: DbDependency,
+    matter_id: str,
+    argument: LegalArgument,
+    *,
+    adverse_status: str | None = None,
+    adverse_note: str | None = None,
+    jurisdiction_note: str | None = None,
+    approving: bool = False,
+) -> list[dict[str, str]]:
+    """Evaluate the nine independent dimensions from stored records.
+
+    A supporting link alone satisfies only citation identity. Each other
+    dimension is derived from the passage, the version, the matter and the
+    recorded assessments, or from the professional review attestation.
+    """
+    links = db.scalars(
+        select(LegalAuthorityLink).where(
+            LegalAuthorityLink.matter_id == matter_id,
+            LegalAuthorityLink.subject_type == "argument",
+            LegalAuthorityLink.subject_id == argument.id,
+        )
+    ).all()
+    supporting = [link for link in links if link.link_role == "supports"]
+    assessments = (
+        db.scalars(
+            select(AuthorityAssessment).where(
+                AuthorityAssessment.matter_id == matter_id,
+                AuthorityAssessment.authority_link_id.in_([link.id for link in supporting]),
+            )
+        ).all()
+        if supporting
+        else []
+    )
+    passages: list[tuple[LegalAuthorityLink, LegalPassage | None]] = [
+        (link, db.get(LegalPassage, link.passage_id) if link.passage_id else None)
+        for link in supporting
+    ]
+    versions = {
+        link.id: db.get(LegalSourceVersion, link.source_version_id)
+        if link.source_version_id
+        else None
+        for link in supporting
+    }
+    dimensions: list[dict[str, str]] = []
+
+    def add(key: str, state: str, detail: str) -> None:
+        dimensions.append(
+            {"key": key, "label": VERIFICATION_LABELS[key], "state": state, "detail": detail}
+        )
+
+    if not supporting:
+        add("citation_identity", "missing", "No governed supporting authority link exists.")
+    elif any(
+        not link.citation or not link.canonical_citation or not link.passage_id
+        for link in supporting
+    ):
+        add(
+            "citation_identity",
+            "failed",
+            "A supporting link has no exact governed citation and passage.",
+        )
+    else:
+        add(
+            "citation_identity",
+            "met",
+            f"{len(supporting)} supporting citation(s) resolve to one passage.",
+        )
+
+    if not supporting:
+        add("passage_authenticity", "missing", "No passage to verify.")
+    elif any(
+        passage is None or not passage.source_verified or not passage.source_authenticated
+        for _, passage in passages
+    ):
+        add(
+            "passage_authenticity",
+            "failed",
+            "A supporting passage is missing or not source-authenticated.",
+        )
+    else:
+        add("passage_authenticity", "met", "Every supporting passage is source-verified.")
+
+    supporting_assessments = [row for row in assessments if row.role in {"supporting", "binding"}]
+    if any(row.passage_supports is True for row in supporting_assessments):
+        add(
+            "proposition_support",
+            "met",
+            "A recorded assessment states that the passage supports the proposition.",
+        )
+    elif assessments:
+        add(
+            "proposition_support",
+            "failed",
+            "No recorded assessment states that the passage supports the proposition.",
+        )
+    else:
+        add(
+            "proposition_support",
+            "missing",
+            "Record an authority assessment stating passage support.",
+        )
+
+    if not supporting:
+        add("statutory_applicability", "missing", "No authority link to check.")
+    elif any(link.applicability_state != "current" for link in supporting):
+        add(
+            "statutory_applicability",
+            "failed",
+            "A supporting version was not current when it was linked.",
+        )
+    else:
+        add("statutory_applicability", "met", "Every supporting version was current at link time.")
+
+    if not supporting:
+        add("temporal_applicability", "missing", "No authority link to check.")
+    else:
+        now_states = {
+            link.id: (
+                version_applicability(version, datetime.now(UTC))
+                if version is not None
+                else "unknown"
+            )
+            for link in supporting
+            for version in [versions.get(link.id)]
+        }
+        if any(state != "current" for state in now_states.values()):
+            add(
+                "temporal_applicability",
+                "failed",
+                "A supporting version is no longer current today.",
+            )
+        else:
+            add("temporal_applicability", "met", "Every supporting version is current today.")
+
+    matter = db.get(Matter, matter_id)
+    matter_tokens = _jurisdiction_tokens(matter.jurisdiction if matter else "")
+    if not supporting:
+        add("jurisdictional_applicability", "missing", "No authority link to check.")
+    elif any(not link.jurisdiction.strip() for link in supporting):
+        add(
+            "jurisdictional_applicability",
+            "unresolved",
+            "A supporting source states no jurisdiction.",
+        )
+    elif any(
+        _jurisdiction_tokens(link.jurisdiction) & matter_tokens
+        or "INDIA" in link.jurisdiction.upper()
+        or "INDIA" in (matter.jurisdiction if matter else "").upper()
+        for link in supporting
+    ):
+        add(
+            "jurisdictional_applicability",
+            "met",
+            "The source jurisdiction covers the matter jurisdiction.",
+        )
+    elif jurisdiction_note and len(jurisdiction_note.strip()) >= 10:
+        add(
+            "jurisdictional_applicability",
+            "met",
+            "Applicability confirmed in the professional review note.",
+        )
+    else:
+        add(
+            "jurisdictional_applicability",
+            "unresolved",
+            "The source jurisdiction differs from the matter; add a written jurisdiction note.",
+        )
+
+    if any((row.similar_facts or "").strip() for row in assessments):
+        add("factual_similarity", "met", "A recorded assessment compares the material facts.")
+    else:
+        add(
+            "factual_similarity",
+            "missing",
+            "Record the similar material facts in an authority assessment.",
+        )
+
+    has_contrary = any(link.link_role == "contradicts" for link in links)
+    if has_contrary and adverse_status != "adverse_assessed":
+        add(
+            "adverse_authority",
+            "unresolved",
+            "A contrary authority is linked; assess it in writing before verification.",
+        )
+    elif (
+        adverse_status in {"adverse_assessed", "none_found_documented"}
+        and len((adverse_note or "").strip()) >= 10
+    ):
+        detail = (
+            "Adverse authority was assessed with a written note."
+            if adverse_status == "adverse_assessed"
+            else "A documented search found no adverse authority; this is not proof of none."
+        )
+        add("adverse_authority", "met", detail)
+    elif adverse_status in ADVERSE_STATUSES:
+        add(
+            "adverse_authority",
+            "unresolved",
+            "Adverse authority coverage is insufficient or unresolved.",
+        )
+    else:
+        add(
+            "adverse_authority",
+            "missing",
+            "State the adverse-authority result and give a written note.",
+        )
+
+    if approving or (argument.reviewed_by_id and argument.review_note):
+        add(
+            "professional_approval",
+            "met",
+            "A holder of professional authority recorded the review.",
+        )
+    else:
+        add("professional_approval", "missing", "A professional review is required.")
+    return dimensions
 
 
 class ArgumentView(BaseModel):
@@ -843,22 +1097,34 @@ def review_argument(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "A counterargument is answered, not approved as the office case",
         )
-    support = db.scalars(
-        select(LegalAuthorityLink).where(
-            LegalAuthorityLink.subject_type == "argument",
-            LegalAuthorityLink.subject_id == row.id,
-            LegalAuthorityLink.link_role == "supports",
-        )
-    ).all()
-    if not support:
+    dimensions = _argument_verification(
+        db,
+        matter_id,
+        row,
+        adverse_status=payload.adverse_authority_status,
+        adverse_note=payload.adverse_authority_note,
+        jurisdiction_note=payload.jurisdiction_note,
+        approving=True,
+    )
+    blocking = [row for row in dimensions if row["state"] != "met"]
+    if blocking:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "A verified or approved argument needs at least one governed supporting authority",
+            "An argument is not verified until every dimension is met: "
+            + ", ".join(f"{item['key']} ({item['state']})" for item in blocking),
         )
+    snapshot = {
+        "dimensions": dimensions,
+        "adverse_authority_status": payload.adverse_authority_status,
+        "adverse_authority_note": payload.adverse_authority_note,
+        "jurisdiction_note": payload.jurisdiction_note,
+        "recorded_at": datetime.now(UTC).isoformat(),
+    }
     row.status = payload.status
     row.reviewed_by_id = user.id
     row.reviewed_at = datetime.now(UTC)
     row.review_note = payload.note
+    row.verification_json = json.dumps(snapshot, sort_keys=True, separators=(",", ":"))
     _audit(
         db,
         user,
@@ -866,10 +1132,67 @@ def review_argument(
         "reasoning.argument_reviewed",
         "legal_argument",
         row.id,
-        {"status": payload.status},
+        {
+            "status": payload.status,
+            "adverse_authority_status": payload.adverse_authority_status,
+            "dimensions": {item["key"]: item["state"] for item in dimensions},
+        },
     )
     db.commit()
     return _argument_view(db, row)
+
+
+class ArgumentVerificationView(BaseModel):
+    argument_id: str
+    status: str
+    dimensions: list[dict[str, str]]
+    blocking_reasons: list[str]
+    ready_for_verification: bool
+    snapshot_current: bool | None
+    notice: str
+
+
+@router.get("/arguments/{argument_id}/verification", response_model=ArgumentVerificationView)
+def argument_verification(
+    matter_id: str,
+    argument_id: str,
+    db: DbDependency,
+    user: CurrentUser,
+) -> ArgumentVerificationView:
+    require_matter_access(db, user, matter_id, MatterAction.MATTER_READ)
+    row = db.scalar(
+        select(LegalArgument).where(
+            LegalArgument.id == argument_id, LegalArgument.matter_id == matter_id
+        )
+    )
+    if row is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Argument not found")
+    snapshot = json.loads(row.verification_json) if row.verification_json else {}
+    dimensions = _argument_verification(
+        db,
+        matter_id,
+        row,
+        adverse_status=snapshot.get("adverse_authority_status"),
+        adverse_note=snapshot.get("adverse_authority_note"),
+        jurisdiction_note=snapshot.get("jurisdiction_note"),
+    )
+    blocking = [f"{item['key']} ({item['state']})" for item in dimensions if item["state"] != "met"]
+    snapshot_current: bool | None = None
+    if row.status in {"verified", "advocate_approved"}:
+        snapshot_current = not blocking
+    return ArgumentVerificationView(
+        argument_id=row.id,
+        status=row.status,
+        dimensions=dimensions,
+        blocking_reasons=blocking,
+        ready_for_verification=not blocking,
+        snapshot_current=snapshot_current,
+        notice=(
+            "Citation identity, passage authenticity, proposition support, statutory and temporal "
+            "applicability, jurisdiction, factual similarity, adverse authority and professional "
+            "approval are checked separately. A supporting citation alone is not verification."
+        ),
+    )
 
 
 class ValidityUpdate(BaseModel):

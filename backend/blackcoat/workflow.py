@@ -371,6 +371,10 @@ def invalidate_approvals(
     was never part of the original review. With neither, every live approval is
     withdrawn, which is the safe default for older records.
     """
+    # Serialise every withdrawal against approval creation. The approval route
+    # locks the same matter row, so an approval cannot slip in between this
+    # scan and the later commit.
+    db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
     statement = select(MatterWorkflowApproval).where(
         MatterWorkflowApproval.matter_id == matter_id,
         MatterWorkflowApproval.invalidated_at.is_(None),
@@ -591,7 +595,7 @@ def update_checklist_item(
     user: CurrentUser,
     _csrf: CsrfProtection,
 ) -> ChecklistItemView:
-    matter = _matter(db, user, matter_id, MatterAction.MATTER_READ)
+    matter = _matter(db, user, matter_id, MatterAction.MATTER_READ, for_update=True)
     del matter
     step_ids = {step.id for step in _methodology().investigation_sequence}
     if item_id not in step_ids:
@@ -661,6 +665,13 @@ def update_checklist_item(
             status.HTTP_500_INTERNAL_SERVER_ERROR,
             "The checklist update failed and was not saved",
         ) from None
+    invalidate_approvals(
+        db,
+        matter_id,
+        "The investigation checklist changed after the approval",
+        user.id,
+        broad=True,
+    )
     _audit(
         db,
         user,

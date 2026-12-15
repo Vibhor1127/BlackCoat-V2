@@ -58,7 +58,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 6 | GSTR-1/3B/2A/2B/9/9C, ledgers, purchase and sales reconciliation | Partial | `gst_reconciliation.py` (ADR 0019): typed records for GSTR-1/3B/9, 2A/2B, sales/purchase registers, invoices, notes, amendments, ledger, e-way bill and payment; duplicate detection, invoice matching, period and annual total comparison, run API and audit; no PDF/CSV ingestion and no 9C or ledger parsing yet | M4 |
+| 6 | GSTR-1/3B/2A/2B/9/9C, ledgers, purchase and sales reconciliation | Partial | `gst_reconciliation.py` (ADRs 0019, 0021): typed records for GSTR-1/3B/9, 2A/2B, sales/purchase registers, invoices, notes, amendments, ledger, e-way bill and payment; duplicate detection, invoice and GSTR-2A/2B/ITC-claimed comparison, credit/debit note linking, period and annual total comparison, demand analysis, workspace UI and audit; no PDF/CSV ingestion, no 9C or ledger parsing, and several Priority 2 edge cases still open | M4 |
 | 7 | Clerical error and revenue-impact analysis | Partial | Same-total tax-head mismatch and period shifts are classified as clerical candidates or timing with zero impact; amount differences and missing records carry a separate potential revenue impact; a demand is split into duplicate, matched and unmatched parts and never declared correct or admitted | M4 |
 | 8 | GST notice intelligence (ASMT, DRC, scrutiny, detention, recovery) | Missing | Documents are stored but no notice parser or classification | M2 |
 | 9 | ITC investigation engine | Partial | One practice issue category with keyword match; no eligibility computation | M4 |
@@ -72,7 +72,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 14 | Notice classification across 139(9) to 148A and 154 | Missing | No classifier, no Income-tax corpus | M2/M3 |
-| 15 | Financial investigation and reconciliation | Partial | Staff-entered decimal reconciliation items with per-period demand/disputed totals and admitted always `0.00`, plus the deterministic GST reconciliation engine (runs, record references, demand analysis, `liability_admitted=false`); no bank statement ingestion or Income Tax classification yet | M4 |
+| 15 | Financial investigation and reconciliation | Partial | Staff-entered decimal reconciliation items with per-period demand/disputed totals and admitted always `0.00`, the deterministic GST engine with a browser workspace, staff observations and non-admitting advocate reviews (`liability_admitted=false`); no bank statement ingestion or Income Tax classification yet | M4 |
 | 16 | Scrutiny investigation | Missing | Depends on 14 and 15 | M4 |
 | 17 | Reassessment validity | Missing | Claim recorded in the verification queue only | M6 |
 | 18 | Best-judgment and ex parte proceedings | Missing | No service-history or hardship analysis | M6 |
@@ -151,7 +151,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 53 | Milestone-based delivery with documented deviations | Implemented | This matrix and `project-progress.md` | continuous |
-| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | 194 backend tests and the PostgreSQL verifier, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, authority-grant regression, unsupported-argument refusal, narrow approval invalidation, governed authority, validity, exact-decimal GST reconciliation and the two advocate-derived scenarios; temporal suite still missing | M4 |
+| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | Backend tests and PostgreSQL verifier, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, authority-grant regression, nine-dimension argument verification, narrow approval invalidation, governed authority, validity, exact-decimal GST reconciliation, note/review authorization, five real PostgreSQL concurrency tests and the two advocate-derived scenarios; temporal suite still missing | M4 |
 | 55 | 18 legal scenario evaluations with ten metrics | Partial | Only retrieval is measured (49 cases, 8 metrics); no scenario evaluation set | M5 |
 | 56 | Architecture, schema, API, security, limitations, requirements record | Partial | ADRs, progress log, baseline; no schema or API reference | M9 |
 

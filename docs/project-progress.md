@@ -572,6 +572,74 @@ was fetched or ingested and no case law was invented. NVIDIA NIM embeddings and
 semantic retrieval remain disabled for the same reason (no authorized key) and
 were not changed. The 13 verification-queue claims remain `unverified`.
 
+## Checkpoint — verification dimensions, PostgreSQL concurrency and reconciliation workspace
+
+**P0 verification review (ADR 0020).** Argument review now checks nine independent
+dimensions: citation identity, passage authenticity, proposition support,
+statutory applicability, temporal applicability, jurisdictional applicability,
+factual similarity, adverse authority and professional approval. A supporting
+link alone is refused with 409; the verification endpoint reports each
+dimension, blocking reasons and whether the stored snapshot is still current.
+The review payload must give an adverse-authority result and written note;
+`none_found_documented` is recorded as a documented search, not proof that no
+adverse authority exists. A linked contrary authority requires
+`adverse_assessed`. Migration `0019` stores the snapshot on `legal_arguments`.
+The UI argument review form now collects these fields.
+
+**Concurrency fix and real PostgreSQL tests.** `invalidate_approvals` now locks
+the matter row before scanning live approvals; workflow approval, checklist
+update, finding evidence change and finding review lock the same row. A finding
+cannot receive a second current review for the same version and evidence hash.
+Five tests in `backend/tests/test_postgres_concurrency.py` ran against
+PostgreSQL 17.12 and passed: simultaneous finding reviews (one 201, one 409),
+evidence change with finding review, checklist change with workflow approval,
+argument approval with a contrary-authority link, and approval with
+invalidation. No outdated approval stayed active.
+
+**Reconciliation workspace and engine expansion (ADR 0021).**
+`ReconciliationWorkspace.tsx` adds the matter-scoped workspace: financial year
+and tax period, structured records, demand and demand lines, labelled synthetic
+scenarios, saved runs, evidence traceability, classification key, demand
+duplicate warning, staff observations, advocate review decisions and CSV report
+download. Results show comparison sections, tax-head differences and review
+tags without ever admitting an amount. Migration `0020` adds append-only
+`gst_reconciliation_notes`; staff observations need finding write, advocate
+reviews need professional authority and a decision, and no decision admits
+liability. The engine now compares GSTR-2A with GSTR-2B and ITC claimed with
+GSTR-2A when both sources are present, and links credit/debit notes to their
+original invoice (missing original becomes a missing-record discrepancy).
+
+**Browser verification.** Logged in as the advocate on the development
+database, loaded the Rs 5,64,000 synthetic scenario, ran reconciliation, saw
+2 discrepancies and gross potential impact Rs 562 (not admitted), demand split
+(duplicate Rs 562, matched Rs 562, unmatched Rs 5,62,876), GSTR-1 vs GSTR-9
+clerical candidate and duplicate allegation warning. Recorded a staff
+observation and an advocate review through the UI. At 390 px viewport the page
+width equals the viewport (375 px client/scroll width); wide tables scroll
+inside their own container and no page-level horizontal overflow occurs.
+Console had only the two pre-login `/auth/me` 502 messages recorded while the
+API restarted; no errors appeared after login.
+
+**Checked.** Backend: ruff format/check clean, 196 tests pass on SQLite (the 5
+PostgreSQL concurrency tests are skipped without the env var and passed
+separately against PostgreSQL 17.12), including 2 new GST tests, coverage 92%.
+Frontend: lint, typecheck, 14 Vitest tests, production build pass. PostgreSQL
+verification passed through `0020` (41 tables, no drift, downgrade to base,
+re-upgrade, concurrent job claims). Migration `0020` passed temp SQLite
+upgrade/downgrade/re-upgrade and was applied to `var/dev.db`. Remote CI checked
+through the public GitHub API: the workflow triggers on `workflow_dispatch` and
+pull requests to `main`, so branch pushes do not create runs; no run exists for
+`9a89b00`, and the latest run observed was run 18 on `952789a` (success).
+
+**Not done or blocked.** Priority 2 still lacks some requested edge cases:
+partial payments, cancelled invoices, wrong-GSTIN detection, rounding
+differences, partial ITC reversals, multiple amendments to the same invoice and
+incomplete-record reports. Priority 3 judgment corpus remains empty because the
+Supreme Court and India Code hosts were still unreachable; no acquisition
+pipeline was added yet. Priority 5 NIM has no authorized key. Priorities 6 and 7
+and the Income Tax engine (Priority 4) are not started. The 13 queue claims
+remain `unverified`.
+
 ## Exact next engineering tasks
 
 1. **M2e** — professional draft workspace: approved facts and grounds only, with an

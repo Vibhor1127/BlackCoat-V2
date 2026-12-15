@@ -276,3 +276,151 @@ def test_reconciliation_run_endpoint_persists_result_and_stays_isolated() -> Non
     assert (
         client.get(f"{BASE}/{ids['other']}/reconciliation/runs", headers=headers).status_code == 404
     )
+
+
+def test_gstr2a_2b_itc_and_note_reconciliation_keep_one_transaction_once() -> None:
+    records = [
+        GstRecord(
+            record_id="pr-1",
+            source_type="purchase_register",
+            tax_period="2024-07",
+            invoice_no="INV-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            igst="180.00",
+            source_reference="ITC register line 1",
+        ),
+        GstRecord(
+            record_id="2b-1",
+            source_type="gstr2b",
+            tax_period="2024-07",
+            invoice_no="INV-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            igst="180.00",
+        ),
+        GstRecord(
+            record_id="2a-1",
+            source_type="gstr2a",
+            tax_period="2024-07",
+            invoice_no="INV-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            cgst="90.00",
+            sgst="90.00",
+        ),
+        GstRecord(
+            record_id="cn-1",
+            source_type="credit_note",
+            tax_period="2024-08",
+            invoice_no="CN-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            amendment_of="INV-1",
+            taxable_value="100.00",
+            igst="18.00",
+            source_reference="Credit note CN-1",
+        ),
+        GstRecord(
+            record_id="dn-9",
+            source_type="debit_note",
+            tax_period="2024-08",
+            invoice_no="DN-9",
+            supplier_gstin="09AAAAA0000A1Z5",
+            amendment_of="INV-404",
+            taxable_value="50.00",
+            igst="9.00",
+        ),
+    ]
+    result = reconcile_gst(records, tax_period="2024-07")
+    kinds = {(row["kind"], row["invoice_no"]) for row in result["discrepancies"]}
+    assert ("tax_head_misallocation", "INV-1") in kinds
+    assert ("debit_note_without_original", "INV-404") in kinds
+    credit = next(row for row in result["notes"] if row["note"]["record_id"] == "cn-1")
+    assert credit["status"] == "matched_original"
+    assert credit["cross_period"] is True
+    assert credit["original"]["record_id"] == "pr-1"
+    assert credit["differences"]["total_tax"] == "162.00"
+    debit = next(row for row in result["notes"] if row["note"]["record_id"] == "dn-9")
+    assert debit["status"] == "missing_original"
+    assert result["summary"]["clerical_candidate_total"] == "720.00"
+    assert result["summary"]["liability_admitted"] is False
+    assert result["summary"]["legal_entitlement_determined"] is False
+
+
+def test_reconciliation_notes_need_roles_records_and_preserve_no_admission() -> None:
+    ids = seed()
+    data = scenario("demand_564000_discrepancy_562")
+    client, headers = session("owner-recon@example.test")
+    viewer, viewer_headers = session("viewer-recon@example.test")
+    outsider, outsider_headers = session("outsider-recon@example.test")
+    base = f"{BASE}/{ids['matter']}/reconciliation"
+    run = client.post(
+        f"{base}/runs",
+        json={
+            "tax_period": data["tax_period"],
+            "records": data["records"],
+            "demand": data["demand"],
+        },
+        headers=headers,
+    ).json()
+    notes_endpoint = f"{base}/runs/{run['id']}/notes"
+
+    assert (
+        viewer.post(
+            notes_endpoint,
+            json={"kind": "staff_observation", "text": "Ledger page 4 needs a fresh scan."},
+            headers=viewer_headers,
+        ).status_code
+        == 403
+    )
+    observation = client.post(
+        notes_endpoint,
+        json={"kind": "staff_observation", "text": "Ledger page 4 needs a fresh scan."},
+        headers=headers,
+    )
+    assert observation.status_code == 201, observation.text
+    assert observation.json()["decision"] is None
+    bad_decision = client.post(
+        notes_endpoint,
+        json={
+            "kind": "staff_observation",
+            "text": "Staff cannot record a professional decision.",
+            "decision": "no_liability_admitted",
+        },
+        headers=headers,
+    )
+    assert bad_decision.status_code == 422
+    missing_decision = client.post(
+        notes_endpoint,
+        json={"kind": "advocate_review", "text": "Reviewed the duplicate allegation."},
+        headers=headers,
+    )
+    assert missing_decision.status_code == 422
+    review = client.post(
+        notes_endpoint,
+        json={
+            "kind": "advocate_review",
+            "text": "Duplicate allegation noted; no amount is admitted.",
+            "decision": "no_liability_admitted",
+        },
+        headers=headers,
+    )
+    assert review.status_code == 201, review.text
+    assert review.json()["decision"] == "no_liability_admitted"
+    listed = viewer.get(notes_endpoint, headers=viewer_headers)
+    assert listed.status_code == 200
+    assert len(listed.json()) == 2
+    assert outsider.get(notes_endpoint, headers=outsider_headers).status_code == 404
+    assert (
+        client.post(
+            f"{base}/runs/missing-run/notes",
+            json={"kind": "staff_observation", "text": "This run does not exist at all."},
+            headers=headers,
+        ).status_code
+        == 404
+    )
+    scenarios = viewer.get(f"{base}/scenarios", headers=viewer_headers)
+    assert scenarios.status_code == 200
+    assert len(scenarios.json()) == 2
+    assert all(row["notice"] for row in scenarios.json())
+    assert outsider.get(f"{base}/scenarios", headers=outsider_headers).status_code == 404

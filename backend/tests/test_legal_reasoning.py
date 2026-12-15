@@ -427,31 +427,63 @@ def test_argument_approval_needs_authority_and_professional_power() -> None:
     )
     assert argument["status"] == "potential"
 
-    early = client.post(
-        f"{base}/arguments/{argument['id']}/review",
-        json={"status": "advocate_approved", "note": "Approved after reading."},
-        headers=headers,
-    )
+    review = {
+        "status": "advocate_approved",
+        "note": "Approved after reading.",
+        "adverse_authority_status": "none_found_documented",
+        "adverse_authority_note": "Checked the scheme and found no adverse binding authority.",
+    }
+    early = client.post(f"{base}/arguments/{argument['id']}/review", json=review, headers=headers)
     assert early.status_code == 409
 
     denied = staff.post(
         f"{base}/arguments/{argument['id']}/review",
-        json={"status": "verified", "note": "Checked the record."},
+        json={**review, "status": "verified"},
         headers=staff_headers,
     )
     assert denied.status_code == 403
 
-    created(
+    link = created(
         link_authority(client, headers, ids, subject_type="argument", subject_id=argument["id"])
     )
+    link_only = client.post(
+        f"{base}/arguments/{argument['id']}/review", json=review, headers=headers
+    )
+    assert link_only.status_code == 409
+    assert "proposition_support" in link_only.json()["detail"]
+
+    created(
+        client.post(
+            f"{base}/authorities/{link['id']}/assessments",
+            json={
+                "role": "supporting",
+                "binding_state": "persuasive",
+                "similar_facts": (
+                    "Both matters deny input credit without checking the supplier return."
+                ),
+                "passage_supports": True,
+            },
+            headers=headers,
+        )
+    )
+    verification = client.get(f"{base}/arguments/{argument['id']}/verification", headers=headers)
+    assert verification.status_code == 200
+    dims = {row["key"]: row["state"] for row in verification.json()["dimensions"]}
+    assert len(dims) == 9
+    assert dims["citation_identity"] == "met"
+    assert dims["passage_authenticity"] == "met"
+    assert dims["proposition_support"] == "met"
+    assert dims["professional_approval"] == "missing"
+
     approved = client.post(
-        f"{base}/arguments/{argument['id']}/review",
-        json={"status": "advocate_approved", "note": "Approved after reading."},
-        headers=headers,
+        f"{base}/arguments/{argument['id']}/review", json=review, headers=headers
     )
     assert approved.status_code == 200, approved.text
     assert approved.json()["status"] == "advocate_approved"
     assert approved.json()["authority_count"] == 1
+    after = client.get(f"{base}/arguments/{argument['id']}/verification", headers=headers)
+    assert after.json()["snapshot_current"] is True
+    assert after.json()["ready_for_verification"] is True
 
 
 def test_validity_framework_has_eleven_checks_and_never_declares_void() -> None:
@@ -750,13 +782,17 @@ def test_verified_argument_cannot_be_unsupported_and_authority_is_never_self_gra
             headers=staff_headers,
         )
     )
+    review = {
+        "status": "verified",
+        "note": "Checked the record but linked no law.",
+        "adverse_authority_status": "unresolved",
+        "adverse_authority_note": "No research yet on adverse authority for this point.",
+    }
     unsupported = client.post(
-        f"{base}/arguments/{argument['id']}/review",
-        json={"status": "verified", "note": "Checked the record but linked no law."},
-        headers=headers,
+        f"{base}/arguments/{argument['id']}/review", json=review, headers=headers
     )
     assert unsupported.status_code == 409
-    assert "supporting authority" in unsupported.json()["detail"]
+    assert "citation_identity" in unsupported.json()["detail"]
 
     # No route exists to grant professional authority, so no request can grant it.
     schema = app.openapi()["paths"]
@@ -779,21 +815,40 @@ def test_verified_argument_cannot_be_unsupported_and_authority_is_never_self_gra
         db.commit()
     refused = client.post(
         f"{base}/arguments/{argument['id']}/review",
-        json={"status": "verified", "note": "Owner tried to verify the argument."},
+        json={**review, "note": "Owner tried to verify the argument."},
         headers=headers,
     )
     assert refused.status_code == 403
 
     # An admin keeps professional authority without a membership flag.
     admin, admin_headers = session("admin-reason@example.test")
-    created(
+    link = created(
         link_authority(
             admin, admin_headers, ids, subject_type="argument", subject_id=argument["id"]
         )
     )
+    created(
+        admin.post(
+            f"{base}/authorities/{link['id']}/assessments",
+            json={
+                "role": "supporting",
+                "binding_state": "persuasive",
+                "similar_facts": "The facts and the provision are the same.",
+                "passage_supports": True,
+            },
+            headers=admin_headers,
+        )
+    )
     admin_ok = admin.post(
         f"{base}/arguments/{argument['id']}/review",
-        json={"status": "verified", "note": "Admin verified against the linked passage."},
+        json={
+            **review,
+            "adverse_authority_status": "none_found_documented",
+            "adverse_authority_note": (
+                "Admin searched the statute and record for adverse authority."
+            ),
+            "note": "Admin verified against the linked passage and assessment.",
+        },
         headers=admin_headers,
     )
     assert admin_ok.status_code == 200, admin_ok.text
