@@ -4,12 +4,16 @@ This module compares normalized GST records (returns, books, invoices,
 amendments and ledgers) with exact Decimal arithmetic. It never uses a model
 to compute money and never decides liability, ITC entitlement or the
 correctness of a departmental demand. Every discrepancy names the original
-records it came from, and every result is a candidate for professional
-review.
+records it came from, and every result is a candidate for professional review.
+
+Every discrepancy has a deterministic identity and an exposure aggregation key.
+Separate reporting differences stay visible, but the same underlying
+transaction difference is never added twice to an exposure summary.
 """
 
 from __future__ import annotations
 
+import hashlib
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
@@ -38,7 +42,22 @@ SOURCE_TYPES = (
 NOTICE = (
     "Deterministic arithmetic reconciliation of recorded figures. It does not decide "
     "liability, input tax credit entitlement or the correctness of any demand. "
-    "Every line refers to its original record; an advocate must review it."
+    "Every line refers to its original record; an advocate must review it. "
+    "Overlapping discrepancies are aggregated by transaction identity and are not "
+    "added as separate liabilities."
+)
+
+AGGREGATION_RULES = (
+    "Every discrepancy has a deterministic discrepancy_id and an exposure_key.",
+    "Invoice-specific differences share one transaction exposure group; the largest "
+    "difference is counted once and smaller/overlapping views are preserved as "
+    "separate discrepancies with overlaps_with references.",
+    "Return-total differences (GSTR-1 vs GSTR-3B, GSTR-1 vs GSTR-9) are reported as "
+    "unallocated return differences and are never added to transaction exposure.",
+    "Clerical candidates and timing differences are grouped by exposure_key and the "
+    "largest involved amount in the group is counted once.",
+    "Repeated departmental demand lines for the same invoice are duplicate allegations; "
+    "only the first line is matched against reconciled exposure.",
 )
 
 
@@ -78,6 +97,8 @@ class GstRecord(BaseModel):
     cess: Decimal = Field(default=ZERO)
     amendment_of: str | None = Field(default=None, max_length=120)
     amendment_kind: Literal["increase", "decrease", "other"] | None = None
+    document_status: Literal["active", "cancelled"] = "active"
+    reversal_of: str | None = Field(default=None, max_length=120)
     source_reference: str = Field(default="", max_length=200)
 
     @field_validator("taxable_value", "cgst", "sgst", "igst", "cess")
@@ -129,6 +150,10 @@ def _invoice_key(record: GstRecord) -> tuple[str, str]:
     return (_key_part(record.supplier_gstin), _key_part(record.invoice_no))
 
 
+def _invoice_group(gstin: str, invoice_no: str) -> str:
+    return f"invoice:{_key_part(gstin)}:{_key_part(invoice_no)}"
+
+
 def _tax_total(record: GstRecord) -> Decimal:
     return record.cgst + record.sgst + record.igst + record.cess
 
@@ -177,9 +202,30 @@ def _difference(a: GstRecord, b: GstRecord) -> dict[str, str]:
     }
 
 
+def _discrepancy_id(
+    *,
+    kind: str,
+    comparison: str,
+    records: list[GstRecord],
+    invoice_no: str,
+    periods: list[str],
+) -> str:
+    payload = "|".join(
+        [
+            kind,
+            comparison,
+            _key_part(invoice_no),
+            ",".join(periods),
+            ",".join(sorted(ref.record_id for ref in records)),
+        ]
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
+
+
 def _discrepancy(
     *,
     kind: str,
+    comparison: str,
     classification: str,
     records: list[GstRecord],
     differences: dict[str, str],
@@ -191,15 +237,33 @@ def _discrepancy(
     supplier_gstin: str = "",
     explanation: str,
 ) -> dict:
+    periods = sorted({row.tax_period for row in records})
+    refs = [_ref(row) for row in records]
+    if invoice_no:
+        exposure_key = _invoice_group(supplier_gstin, invoice_no)
+        aggregation_basis = "transaction"
+    else:
+        exposure_key = f"return:{comparison}:{','.join(periods)}"
+        aggregation_basis = "return_total"
     return {
+        "discrepancy_id": _discrepancy_id(
+            kind=kind,
+            comparison=comparison,
+            records=records,
+            invoice_no=invoice_no,
+            periods=periods,
+        ),
         "kind": kind,
+        "comparison": comparison,
         "classification": classification,
         "invoice_no": invoice_no,
         "supplier_gstin": supplier_gstin,
-        "tax_periods": sorted({row.tax_period for row in records}),
-        "records": [_ref(row) for row in records],
+        "tax_periods": periods,
+        "records": refs,
         "differences": differences,
         "potential_revenue_impact": _money(impact),
+        "exposure_key": exposure_key,
+        "aggregation_basis": aggregation_basis,
         "clerical_candidate": clerical,
         "timing_only": timing,
         "duplicate": duplicate,
@@ -211,7 +275,9 @@ def _discrepancy(
 def _duplicates(records: list[GstRecord]) -> list[dict]:
     groups: dict[tuple[str, str, str], list[GstRecord]] = {}
     for record in records:
-        if record.source_type in {"gstr3b", "gstr9"}:
+        if record.source_type in {"gstr3b", "gstr9", "payment_record"}:
+            continue
+        if record.document_status == "cancelled":
             continue
         groups.setdefault((record.source_type, *_invoice_key(record)), []).append(record)
     found: list[dict] = []
@@ -223,6 +289,7 @@ def _duplicates(records: list[GstRecord]) -> list[dict]:
         found.append(
             _discrepancy(
                 kind="duplicate_record",
+                comparison=f"duplicate:{first.source_type}",
                 classification="duplicate_record",
                 records=rows,
                 differences={
@@ -246,11 +313,127 @@ def _duplicates(records: list[GstRecord]) -> list[dict]:
     return found
 
 
+def _pair_context(
+    a: GstRecord, b: GstRecord, source_a: str, source_b: str
+) -> tuple[str, dict[str, str], Decimal, Decimal]:
+    diff = _difference(a, b)
+    total_diff = _tax_total(a) - _tax_total(b)
+    taxable_diff = a.taxable_value - b.taxable_value
+    return diff, {"diff": diff, "total": total_diff, "taxable": taxable_diff}
+
+
+def _compare_one_pair(
+    a: GstRecord, b: GstRecord, source_a: str, source_b: str, comparison: str
+) -> list[dict]:
+    diff, totals = _pair_context(a, b, source_a, source_b)
+    total_diff = totals["total"]
+    taxable_diff = totals["taxable"]
+    found: list[dict] = []
+    gstin_differs = _key_part(a.supplier_gstin) != _key_part(b.supplier_gstin)
+    if gstin_differs:
+        found.append(
+            _discrepancy(
+                kind="gstin_mismatch",
+                comparison=comparison,
+                classification="reporting_mismatch",
+                records=[a, b],
+                differences=diff,
+                impact=ZERO,
+                invoice_no=a.invoice_no or b.invoice_no,
+                supplier_gstin=a.supplier_gstin or b.supplier_gstin,
+                explanation=(
+                    f"The same invoice reference appears in {source_a} and {source_b} "
+                    "with different GSTINs. Treat this as a reporting mismatch until "
+                    "the correct GSTIN is confirmed from the invoice."
+                ),
+            )
+        )
+    if a.document_status != b.document_status:
+        found.append(
+            _discrepancy(
+                kind="cancelled_invoice_mismatch",
+                comparison=comparison,
+                classification="reporting_mismatch",
+                records=[a, b],
+                differences=diff,
+                impact=ZERO,
+                invoice_no=a.invoice_no or b.invoice_no,
+                supplier_gstin=a.supplier_gstin or b.supplier_gstin,
+                explanation=(
+                    f"This invoice is {a.document_status} in {source_a} but "
+                    f"{b.document_status} in {source_b}. Reporting mismatch only; "
+                    "no liability is inferred from a cancelled invoice."
+                ),
+            )
+        )
+        return found
+    if a.document_status == "cancelled" and b.document_status == "cancelled":
+        return found
+    if total_diff == ZERO and taxable_diff == ZERO:
+        if a.cgst != b.cgst or a.sgst != b.sgst or a.igst != b.igst or a.cess != b.cess:
+            found.append(
+                _discrepancy(
+                    kind="tax_head_misallocation",
+                    comparison=comparison,
+                    classification="clerical_reporting_error",
+                    records=[a, b],
+                    differences=diff,
+                    impact=ZERO,
+                    clerical=True,
+                    invoice_no=a.invoice_no,
+                    supplier_gstin=a.supplier_gstin,
+                    explanation=(
+                        f"{source_a} and {source_b} report the same total tax under "
+                        "different tax heads."
+                    ),
+                )
+            )
+        elif a.tax_period != b.tax_period:
+            found.append(
+                _discrepancy(
+                    kind="reporting_period_difference",
+                    comparison=comparison,
+                    classification="reporting_period_difference",
+                    records=[a, b],
+                    differences=diff,
+                    impact=ZERO,
+                    timing=True,
+                    invoice_no=a.invoice_no,
+                    supplier_gstin=a.supplier_gstin,
+                    explanation=(
+                        f"The invoice appears in {source_a} for {a.tax_period} and "
+                        f"in {source_b} for {b.tax_period} with the same amounts."
+                    ),
+                )
+            )
+        return found
+    if total_diff == ZERO and taxable_diff == ZERO:
+        return found
+    found.append(
+        _discrepancy(
+            kind="amount_difference",
+            comparison=comparison,
+            classification="amount_difference",
+            records=[a, b],
+            differences=diff,
+            impact=abs(total_diff) if total_diff != ZERO else abs(taxable_diff),
+            invoice_no=a.invoice_no,
+            supplier_gstin=a.supplier_gstin,
+            explanation=(
+                f"{source_a} and {source_b} differ for this invoice. "
+                "The difference is unexplained until reviewed."
+            ),
+        )
+    )
+    return found
+
+
 def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> list[dict]:
     rows_a = [row for row in records if row.source_type == source_a]
     rows_b = [row for row in records if row.source_type == source_b]
-    if not rows_a and not rows_b:
+    if not rows_a or not rows_b:
         return []
+    comparison = f"{source_a}__{source_b}"
     by_key_a: dict[tuple[str, str], GstRecord] = {}
     for row in rows_a:
         by_key_a.setdefault(_invoice_key(row), row)
@@ -258,72 +441,47 @@ def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> lis
     for row in rows_b:
         by_key_b.setdefault(_invoice_key(row), row)
     found: list[dict] = []
+    used_a: set[str] = set()
+    used_b: set[str] = set()
+    for key in sorted(set(by_key_a) & set(by_key_b)):
+        a = by_key_a[key]
+        b = by_key_b[key]
+        used_a.add(a.record_id)
+        used_b.add(b.record_id)
+        found.extend(_compare_one_pair(a, b, source_a, source_b, comparison))
+
+    # Match conflicting references with the same invoice number but different GSTIN.
+    unmatched_a_by_invoice: dict[str, list[GstRecord]] = {}
+    for row in rows_a:
+        if row.record_id not in used_a:
+            unmatched_a_by_invoice.setdefault(_key_part(row.invoice_no), []).append(row)
+    unmatched_b_by_invoice: dict[str, list[GstRecord]] = {}
+    for row in rows_b:
+        if row.record_id not in used_b:
+            unmatched_b_by_invoice.setdefault(_key_part(row.invoice_no), []).append(row)
+    for invoice in sorted(set(unmatched_a_by_invoice) & set(unmatched_b_by_invoice)):
+        left = unmatched_a_by_invoice[invoice]
+        right = unmatched_b_by_invoice[invoice]
+        for a, b in zip(left, right, strict=False):
+            used_a.add(a.record_id)
+            used_b.add(b.record_id)
+            context = _compare_one_pair(a, b, source_a, source_b, comparison)
+            found.extend(context)
+
     for key in sorted(set(by_key_a) | set(by_key_b)):
         a = by_key_a.get(key)
         b = by_key_b.get(key)
-        if a is not None and b is not None:
-            diff = _difference(a, b)
-            total_diff = _tax_total(a) - _tax_total(b)
-            taxable_diff = a.taxable_value - b.taxable_value
-            if total_diff == ZERO and taxable_diff == ZERO:
-                if a.cgst != b.cgst or a.sgst != b.sgst or a.igst != b.igst or a.cess != b.cess:
-                    found.append(
-                        _discrepancy(
-                            kind="tax_head_misallocation",
-                            classification="clerical_reporting_error",
-                            records=[a, b],
-                            differences=diff,
-                            impact=ZERO,
-                            clerical=True,
-                            invoice_no=a.invoice_no,
-                            supplier_gstin=a.supplier_gstin,
-                            explanation=(
-                                f"{source_a} and {source_b} report the same total tax under "
-                                "different tax heads."
-                            ),
-                        )
-                    )
-                elif a.tax_period != b.tax_period:
-                    found.append(
-                        _discrepancy(
-                            kind="reporting_period_difference",
-                            classification="reporting_period_difference",
-                            records=[a, b],
-                            differences=diff,
-                            impact=ZERO,
-                            timing=True,
-                            invoice_no=a.invoice_no,
-                            supplier_gstin=a.supplier_gstin,
-                            explanation=(
-                                f"The invoice appears in {source_a} for {a.tax_period} and "
-                                f"in {source_b} for {b.tax_period} with the same amounts."
-                            ),
-                        )
-                    )
-                continue
-            if total_diff == ZERO and taxable_diff == ZERO:
-                continue
-            found.append(
-                _discrepancy(
-                    kind="amount_difference",
-                    classification="amount_difference",
-                    records=[a, b],
-                    differences=diff,
-                    impact=abs(total_diff) if total_diff != ZERO else abs(taxable_diff),
-                    invoice_no=a.invoice_no,
-                    supplier_gstin=a.supplier_gstin,
-                    explanation=(
-                        f"{source_a} and {source_b} differ for this invoice. "
-                        "The difference is unexplained until reviewed."
-                    ),
-                )
-            )
-            continue
         present = a if a is not None else b
         other = source_b if a is not None else source_a
+        assert present is not None
+        if present.record_id in used_a or present.record_id in used_b:
+            continue
+        if present.document_status == "cancelled":
+            continue
         found.append(
             _discrepancy(
                 kind="missing_record",
+                comparison=comparison,
                 classification="missing_record",
                 records=[present],
                 differences={
@@ -345,6 +503,47 @@ def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> lis
     return found
 
 
+def _rounding_differences(records: list[GstRecord]) -> list[dict]:
+    found: list[dict] = []
+    for record in records:
+        if record.source_type in {"payment_record", "electronic_ledger", "gstr3b", "gstr9"}:
+            continue
+        if record.document_status == "cancelled":
+            continue
+        expected = _expected_tax(record)
+        if expected is None:
+            continue
+        actual = _tax_total(record)
+        delta = actual - expected
+        if delta == ZERO or abs(delta) > Decimal("1.00"):
+            continue
+        found.append(
+            _discrepancy(
+                kind="rounding_difference",
+                comparison=f"rounding:{record.source_type}",
+                classification="rounding_difference",
+                records=[record],
+                differences={
+                    "taxable_value": "0.00",
+                    "cgst": "0.00",
+                    "sgst": "0.00",
+                    "igst": "0.00",
+                    "cess": "0.00",
+                    "total_tax": _money(delta),
+                },
+                impact=ZERO,
+                clerical=True,
+                invoice_no=record.invoice_no,
+                supplier_gstin=record.supplier_gstin,
+                explanation=(
+                    f"Tax on this record differs from taxable value x rate by {_money(delta)} "
+                    "(within one rupee). Treated as a rounding candidate, not a liability."
+                ),
+            )
+        )
+    return found
+
+
 def _note_reconciliation(records: list[GstRecord]) -> tuple[list[dict], list[dict]]:
     """Link credit and debit notes to their original invoice without double counting."""
     notes_rows = [row for row in records if row.source_type in {"credit_note", "debit_note"}]
@@ -352,11 +551,23 @@ def _note_reconciliation(records: list[GstRecord]) -> tuple[list[dict], list[dic
         row
         for row in records
         if row.source_type
-        in {"supplier_invoice", "sales_register", "gstr1", "gstr2a", "gstr2b", "purchase_register"}
+        in {
+            "supplier_invoice",
+            "sales_register",
+            "gstr1",
+            "gstr2a",
+            "gstr2b",
+            "purchase_register",
+        }
     ]
     notes: list[dict] = []
     discrepancies: list[dict] = []
+    seen: set[tuple[str, str, str]] = set()
     for note in notes_rows:
+        note_key = (note.source_type, *_invoice_key(note))
+        if note_key in seen:
+            continue
+        seen.add(note_key)
         lookup = _key_part(note.amendment_of or note.invoice_no)
         original = next(
             (
@@ -376,11 +587,13 @@ def _note_reconciliation(records: list[GstRecord]) -> tuple[list[dict], list[dic
                     "differences": _difference(note, note),
                     "status": "missing_original",
                     "cross_period": False,
+                    "duplicate_note": False,
                 }
             )
             discrepancies.append(
                 _discrepancy(
                     kind=f"{label}_without_original",
+                    comparison=label,
                     classification="missing_record",
                     records=[note],
                     differences={
@@ -408,9 +621,52 @@ def _note_reconciliation(records: list[GstRecord]) -> tuple[list[dict], list[dic
                 "differences": _difference(original, note),
                 "status": "matched_original",
                 "cross_period": original.tax_period != note.tax_period,
+                "duplicate_note": False,
             }
         )
     return notes, discrepancies
+
+
+def _amendment_history(records: list[GstRecord]) -> list[dict]:
+    originals = {_invoice_key(row): row for row in records if row.source_type == "supplier_invoice"}
+    histories: list[dict] = []
+    grouped: dict[tuple[str, str], list[GstRecord]] = {}
+    for row in records:
+        if row.source_type != "supplier_amendment":
+            continue
+        key = (
+            _key_part(row.supplier_gstin),
+            _key_part(row.amendment_of or row.invoice_no),
+        )
+        grouped.setdefault(key, []).append(row)
+    for key in sorted(grouped):
+        amendments = sorted(grouped[key], key=lambda row: (row.tax_period, row.record_id))
+        original = originals.get(key)
+        histories.append(
+            {
+                "original": _ref(original) if original else None,
+                "invoice_no": (
+                    original.invoice_no
+                    if original
+                    else (amendments[0].amendment_of or amendments[0].invoice_no)
+                ),
+                "supplier_gstin": amendments[0].supplier_gstin,
+                "amendments": [
+                    {
+                        "record": _ref(row),
+                        "tax_period": row.tax_period,
+                        "tax_total": _money(_tax_total(row)),
+                        "difference_from_original": (
+                            _difference(original, row) if original is not None else None
+                        ),
+                    }
+                    for row in amendments
+                ],
+                "lineage_complete": original is not None,
+                "amendment_count": len(amendments),
+            }
+        )
+    return histories
 
 
 def _supplier_amendments(records: list[GstRecord]) -> list[dict]:
@@ -424,6 +680,7 @@ def _supplier_amendments(records: list[GstRecord]) -> list[dict]:
             found.append(
                 _discrepancy(
                     kind="amendment_without_original",
+                    comparison="supplier_amendment",
                     classification="amendment_without_original",
                     records=[amendment],
                     differences={
@@ -454,6 +711,7 @@ def _supplier_amendments(records: list[GstRecord]) -> list[dict]:
         found.append(
             _discrepancy(
                 kind="supplier_amendment_difference",
+                comparison="supplier_amendment",
                 classification="supplier_amendment_difference",
                 records=[original, amendment, *recipients],
                 differences=diff,
@@ -468,6 +726,203 @@ def _supplier_amendments(records: list[GstRecord]) -> list[dict]:
             )
         )
     return found
+
+
+def _payment_reconciliation(records: list[GstRecord]) -> tuple[list[dict], list[dict]]:
+    invoices = [
+        row
+        for row in records
+        if row.source_type in {"sales_register", "purchase_register", "supplier_invoice"}
+    ]
+    payments = [row for row in records if row.source_type == "payment_record"]
+    payments_out: list[dict] = []
+    discrepancies: list[dict] = []
+    grouped: dict[tuple[str, str], list[GstRecord]] = {}
+    for payment in payments:
+        lookup = _key_part(payment.amendment_of or payment.invoice_no)
+        key = (_key_part(payment.supplier_gstin), lookup)
+        original = next(
+            (
+                row
+                for row in invoices
+                if _key_part(row.invoice_no) == lookup
+                and (not payment.supplier_gstin or _invoice_key(row) == key)
+            ),
+            None,
+        )
+        if original is None:
+            payments_out.append(
+                {
+                    "payment": _ref(payment),
+                    "invoice": None,
+                    "payment_amount": _money(payment.taxable_value),
+                    "invoice_amount": None,
+                    "paid_to_date": _money(payment.taxable_value),
+                    "remaining_amount": None,
+                    "status": "unlinked_payment",
+                }
+            )
+            discrepancies.append(
+                _discrepancy(
+                    kind="payment_without_invoice",
+                    comparison="payment_record",
+                    classification="reporting_mismatch",
+                    records=[payment],
+                    differences={
+                        "taxable_value": _money(payment.taxable_value),
+                        "cgst": "0.00",
+                        "sgst": "0.00",
+                        "igst": "0.00",
+                        "cess": "0.00",
+                        "total_tax": "0.00",
+                    },
+                    impact=ZERO,
+                    invoice_no=payment.amendment_of or payment.invoice_no,
+                    supplier_gstin=payment.supplier_gstin,
+                    explanation=(
+                        "This payment record does not match an invoice in the record set. "
+                        "It is a missing evidence item, not a tax liability."
+                    ),
+                )
+            )
+            continue
+        grouped.setdefault(_invoice_key(original), []).append(payment)
+    for key, rows in sorted(grouped.items()):
+        original = next(row for row in invoices if _invoice_key(row) == key)
+        paid = sum((row.taxable_value for row in rows), ZERO)
+        invoice_amount = original.taxable_value
+        remaining = invoice_amount - paid
+        if paid == ZERO:
+            status = "unpaid"
+        elif paid < invoice_amount:
+            status = "partially_paid"
+        elif paid == invoice_amount:
+            status = "fully_paid"
+        else:
+            status = "over_paid"
+        payments_out.append(
+            {
+                "payment": _ref(rows[0]),
+                "payment_record_ids": [row.record_id for row in rows],
+                "invoice": _ref(original),
+                "payment_amount": _money(paid),
+                "invoice_amount": _money(invoice_amount),
+                "paid_to_date": _money(paid),
+                "remaining_amount": _money(max(remaining, ZERO)),
+                "status": status,
+            }
+        )
+    return payments_out, discrepancies
+
+
+def _itc_reversals(records: list[GstRecord]) -> tuple[list[dict], list[dict]]:
+    reversals = [
+        row
+        for row in records
+        if row.source_type == "electronic_ledger" and row.reversal_of is not None
+    ]
+    claimed_rows = [
+        row
+        for row in records
+        if row.source_type in {"purchase_register", "supplier_invoice", "gstr2b"}
+    ]
+    output: list[dict] = []
+    discrepancies: list[dict] = []
+    grouped: dict[tuple[str, str], list[GstRecord]] = {}
+    for row in reversals:
+        lookup = _key_part(row.reversal_of or row.invoice_no)
+        original = next(
+            (
+                candidate
+                for candidate in claimed_rows
+                if _key_part(candidate.invoice_no) == lookup
+                and _key_part(candidate.supplier_gstin) == _key_part(row.supplier_gstin)
+            ),
+            None,
+        )
+        if original is None:
+            output.append(
+                {
+                    "reversal": _ref(row),
+                    "invoice": None,
+                    "gross_itc": None,
+                    "partial_reversal": _money(_tax_total(row)),
+                    "net_itc": None,
+                    "status": "unlinked_reversal",
+                }
+            )
+            discrepancies.append(
+                _discrepancy(
+                    kind="itc_reversal_without_invoice",
+                    comparison="electronic_ledger",
+                    classification="missing_record",
+                    records=[row],
+                    differences={
+                        "taxable_value": _money(row.taxable_value),
+                        "cgst": _money(row.cgst),
+                        "sgst": _money(row.sgst),
+                        "igst": _money(row.igst),
+                        "cess": _money(row.cess),
+                        "total_tax": _money(_tax_total(row)),
+                    },
+                    impact=ZERO,
+                    invoice_no=row.reversal_of or row.invoice_no,
+                    supplier_gstin=row.supplier_gstin,
+                    explanation=(
+                        "The reversal names an invoice that is not in the purchase records."
+                    ),
+                )
+            )
+            continue
+        grouped.setdefault(_invoice_key(original), []).append(row)
+    for key, rows in sorted(grouped.items()):
+        original = next(row for row in claimed_rows if _invoice_key(row) == key)
+        gross = _tax_total(original)
+        reversed_total = sum((_tax_total(row) for row in rows), ZERO)
+        if reversed_total < gross:
+            status = "partial_reversal"
+        elif reversed_total == gross:
+            status = "full_reversal"
+        else:
+            status = "excess_reversal"
+        net = gross - reversed_total
+        output.append(
+            {
+                "reversal": _ref(rows[0]),
+                "reversal_record_ids": [row.record_id for row in rows],
+                "invoice": _ref(original),
+                "gross_itc": _money(gross),
+                "partial_reversal": _money(reversed_total),
+                "net_itc": _money(net if net >= ZERO else ZERO),
+                "excess_reversal": _money(max(-net, ZERO)),
+                "status": status,
+            }
+        )
+        if reversed_total > gross:
+            discrepancies.append(
+                _discrepancy(
+                    kind="itc_reversal_excess",
+                    comparison="electronic_ledger",
+                    classification="reporting_mismatch",
+                    records=[original, *rows],
+                    differences={
+                        "taxable_value": "0.00",
+                        "cgst": "0.00",
+                        "sgst": "0.00",
+                        "igst": "0.00",
+                        "cess": "0.00",
+                        "total_tax": _money(net),
+                    },
+                    impact=ZERO,
+                    invoice_no=original.invoice_no,
+                    supplier_gstin=original.supplier_gstin,
+                    explanation=(
+                        "Reversals recorded exceed the ITC on the matched purchase record. "
+                        "This is a reporting mismatch; entitlement is not decided here."
+                    ),
+                )
+            )
+    return output, discrepancies
 
 
 def _period_totals(
@@ -499,6 +954,7 @@ def _compare_totals(
     totals_b = _period_totals(records, source_b, key_name)
     if not totals_a or not totals_b:
         return []
+    comparison = f"{source_a}__{source_b}"
     found: list[dict] = []
     common = sorted(set(totals_a) & set(totals_b))
     for bucket in common:
@@ -526,6 +982,7 @@ def _compare_totals(
             found.append(
                 _discrepancy(
                     kind=kind,
+                    comparison=comparison,
                     classification="clerical_reporting_error",
                     records=period_rows,
                     differences=differences,
@@ -541,17 +998,142 @@ def _compare_totals(
             found.append(
                 _discrepancy(
                     kind=kind,
-                    classification="amount_difference",
+                    comparison=comparison,
+                    classification="unallocated_return_difference",
                     records=period_rows,
                     differences=differences,
                     impact=abs(total_diff),
                     explanation=(
                         f"{source_a} and {source_b} disagree on total tax for {bucket}. "
-                        "The difference is unexplained until reviewed."
+                        "This is an unallocated return-level difference; it is not added "
+                        "to transaction exposure without matching underlying transactions."
                     ),
                 )
             )
     return found
+
+
+def _coverage(records: list[GstRecord]) -> dict:
+    sources = sorted({row.source_type for row in records})
+    present = set(sources)
+    gaps: list[str] = []
+    expectations = [
+        ("sales_register", "gstr1", "sales register and GSTR-1"),
+        ("purchase_register", "gstr2b", "purchase register and GSTR-2B"),
+        ("purchase_register", "gstr2a", "purchase register and GSTR-2A"),
+        ("gstr2a", "gstr2b", "GSTR-2A and GSTR-2B"),
+        ("gstr1", "gstr3b", "GSTR-1 and GSTR-3B"),
+        ("gstr1", "gstr9", "GSTR-1 and GSTR-9"),
+    ]
+    available: list[str] = []
+    unavailable: list[str] = []
+    for left, right, label in expectations:
+        if {left, right} <= present:
+            available.append(label)
+        else:
+            unavailable.append(label)
+            missing = [row for row in (left, right) if row not in present]
+            gaps.append(f"{label} comparison unavailable: no {', '.join(missing)} records.")
+    missing_reference = [
+        row.record_id
+        for row in records
+        if row.source_type not in {"gstr3b", "gstr9"} and not row.source_reference.strip()
+    ]
+    if missing_reference:
+        gaps.append(
+            f"{len(missing_reference)} record(s) have no source_reference for "
+            "evidence traceability."
+        )
+    return {
+        "sources_present": sources,
+        "comparisons_available": available,
+        "comparisons_unavailable": unavailable,
+        "missing_source_references": missing_reference,
+        "gaps": gaps,
+        "complete": not gaps,
+    }
+
+
+def _aggregate_discrepancies(discrepancies: list[dict], records: list[GstRecord]) -> dict:
+    by_id = {row.record_id: row for row in records}
+    for entry in discrepancies:
+        involved = ZERO
+        for ref in entry["records"]:
+            involved += _tax_total(by_id[ref["record_id"]])
+        entry["involved_tax_total"] = _money(involved)
+    overlap_map: dict[str, list[str]] = {}
+    for entry in discrepancies:
+        overlap_map.setdefault(entry["exposure_key"], []).append(entry["discrepancy_id"])
+    for entry in discrepancies:
+        entry["overlaps_with"] = sorted(
+            item for item in overlap_map[entry["exposure_key"]] if item != entry["discrepancy_id"]
+        )
+
+    def grouped_max(entries: list[dict], amount_field: str) -> Decimal:
+        groups: dict[str, Decimal] = {}
+        for entry in entries:
+            value = Decimal(entry[amount_field])
+            key = entry["exposure_key"]
+            groups[key] = max(groups.get(key, ZERO), value)
+        return sum(groups.values(), ZERO)
+
+    clerical_entries = [entry for entry in discrepancies if entry["clerical_candidate"]]
+    timing_entries = [entry for entry in discrepancies if entry["timing_only"]]
+    duplicate_entries = [entry for entry in discrepancies if entry["duplicate"]]
+    exposure_entries = [
+        entry
+        for entry in discrepancies
+        if not entry["duplicate"]
+        and not entry["clerical_candidate"]
+        and not entry["timing_only"]
+        and Decimal(entry["potential_revenue_impact"]) > ZERO
+    ]
+    transaction_entries = [
+        entry for entry in exposure_entries if entry["aggregation_basis"] == "transaction"
+    ]
+    return_entries = [
+        entry for entry in exposure_entries if entry["aggregation_basis"] == "return_total"
+    ]
+    duplicate_total = sum(
+        (Decimal(entry["differences"]["total_tax"]) for entry in duplicate_entries), ZERO
+    )
+    transaction_total = grouped_max(transaction_entries, "potential_revenue_impact")
+    # Return-total differences can overlap across monthly and annual comparisons.
+    # Count the largest return-level difference per financial year only; never add
+    # GSTR-3B and GSTR-9 views as independent liabilities.
+    return_by_fy: dict[str, Decimal] = {}
+    for entry in return_entries:
+        years = sorted({_financial_year(period) for period in entry["tax_periods"]})
+        key = ",".join(years)
+        value = Decimal(entry["potential_revenue_impact"])
+        return_by_fy[key] = max(return_by_fy.get(key, ZERO), value)
+    return_total = sum(return_by_fy.values(), ZERO)
+    clerical_total = grouped_max(clerical_entries, "involved_tax_total")
+    timing_total = grouped_max(timing_entries, "involved_tax_total")
+    all_entry_impact = sum(
+        (Decimal(entry["potential_revenue_impact"]) for entry in exposure_entries), ZERO
+    )
+    transaction_groups = {entry["exposure_key"] for entry in transaction_entries}
+    return_groups = set(return_by_fy)
+    return {
+        "gross_potential_revenue_impact": _money(transaction_total),
+        "unexplained_difference_total": _money(transaction_total),
+        "unexplained_count": len(transaction_groups | return_groups),
+        "unallocated_return_difference_total": _money(return_total),
+        "unallocated_return_group_count": len(return_groups),
+        "overlap_adjusted_total": _money(all_entry_impact - transaction_total - return_total),
+        "clerical_candidate_total": _money(clerical_total),
+        "clerical_candidate_count": len({entry["exposure_key"] for entry in clerical_entries}),
+        "timing_difference_total": _money(timing_total),
+        "timing_difference_count": len({entry["exposure_key"] for entry in timing_entries}),
+        "duplicate_record_total": _money(duplicate_total),
+        "transaction_exposure_group_count": len(transaction_groups),
+        "reporting_mismatch_count": len(
+            [entry for entry in discrepancies if entry["classification"] == "reporting_mismatch"]
+        ),
+        "liability_admitted": False,
+        "legal_entitlement_determined": False,
+    }
 
 
 def _analyze_demand(demand: DemandInput, discrepancies: list[dict], summary: dict) -> dict:
@@ -568,35 +1150,40 @@ def _analyze_demand(demand: DemandInput, discrepancies: list[dict], summary: dic
             "unmatched_demand_amount": _money(max(demand_total - reconciled_total, ZERO)),
             "unmatched_lines": [],
             "reconciled_difference_total": _money(reconciled_total),
+            "unallocated_return_difference_total": summary["unallocated_return_difference_total"],
             "demand_minus_reconciled": _money(demand_total - reconciled_total),
             "demand_correctness_determined": False,
             "notice": (
                 "No demand lines were supplied. The demand is compared only with the total "
-                "reconciled difference; it is not treated as correct or as admitted."
+                "reconciled transaction exposure; it is not treated as correct or as admitted."
             ),
         }
 
     by_key: dict[tuple[str, str], list[DemandLine]] = {}
     for line in demand.lines:
-        key = (_key_part(line.supplier_gstin), _key_part(line.invoice_no))
-        if not line.invoice_no:
-            key = ("", _key_part(line.line_id))
+        if line.invoice_no.strip():
+            # Same invoice reference is one allegation even if the GSTIN differs.
+            key = ("invoice", _key_part(line.invoice_no))
+        else:
+            key = ("line", _key_part(line.line_id))
         by_key.setdefault(key, []).append(line)
 
-    impact_by_invoice: dict[str, Decimal] = {}
+    exposure_by_invoice: dict[str, Decimal] = {}
     for entry in discrepancies:
+        if entry["aggregation_basis"] != "transaction":
+            continue
         invoice = _key_part(entry["invoice_no"])
         if not invoice:
             continue
-        impact_by_invoice[invoice] = impact_by_invoice.get(invoice, ZERO) + Decimal(
-            entry["potential_revenue_impact"]
-        )
+        impact = Decimal(entry["potential_revenue_impact"])
+        exposure_by_invoice[invoice] = max(exposure_by_invoice.get(invoice, ZERO), impact)
 
     duplicate_amount = ZERO
     duplicate_lines: list[dict] = []
     matched_amount = ZERO
     unmatched_amount = ZERO
     unmatched_lines: list[dict] = []
+    kept_line_total = ZERO
     for lines in by_key.values():
         kept = lines[0]
         repeated = lines[1:]
@@ -609,13 +1196,18 @@ def _analyze_demand(demand: DemandInput, discrepancies: list[dict], summary: dic
                     "duplicate_line_ids": [line.line_id for line in repeated],
                     "invoice_no": kept.invoice_no,
                     "amount": _money(repeated_total),
+                    "different_gstin": any(
+                        _key_part(line.supplier_gstin) != _key_part(kept.supplier_gstin)
+                        for line in repeated
+                    ),
                 }
             )
+        kept_line_total += kept.amount
         invoice = _key_part(kept.invoice_no)
-        available = impact_by_invoice.get(invoice, ZERO)
+        available = exposure_by_invoice.get(invoice, ZERO)
         applied = min(kept.amount, available)
         matched_amount += applied
-        impact_by_invoice[invoice] = available - applied
+        exposure_by_invoice[invoice] = available - applied
         if kept.amount > applied:
             remainder = kept.amount - applied
             unmatched_amount += remainder
@@ -634,16 +1226,19 @@ def _analyze_demand(demand: DemandInput, discrepancies: list[dict], summary: dic
         "demand_line_count": len(demand.lines),
         "duplicate_allegation_amount": _money(duplicate_amount),
         "duplicate_lines": duplicate_lines,
+        "kept_line_total": _money(kept_line_total),
         "matched_to_reconciled_difference": _money(matched_amount),
         "unmatched_demand_amount": _money(unmatched_amount),
         "unmatched_lines": unmatched_lines,
         "reconciled_difference_total": _money(reconciled_total),
+        "unallocated_return_difference_total": summary["unallocated_return_difference_total"],
         "demand_minus_reconciled": _money(demand_total - reconciled_total),
         "demand_correctness_determined": False,
         "notice": (
             "The demand is split into duplicated allegations, amounts matched to a "
-            "reconciled difference and unmatched amounts. Nothing here confirms that the "
-            "demand is correct or that any amount is admitted."
+            "reconciled transaction exposure and unmatched amounts. Repeated lines on the "
+            "same invoice are counted once. Nothing here confirms that the demand is "
+            "correct or that any amount is admitted."
         ),
     }
 
@@ -665,13 +1260,15 @@ def reconcile_gst(
     discrepancies.extend(_supplier_amendments(records))
     notes, note_discrepancies = _note_reconciliation(records)
     discrepancies.extend(note_discrepancies)
-    sources = {row.source_type for row in records}
+    discrepancies.extend(_rounding_differences(records))
+    payments, payment_discrepancies = _payment_reconciliation(records)
+    discrepancies.extend(payment_discrepancies)
+    itc_reversals, reversal_discrepancies = _itc_reversals(records)
+    discrepancies.extend(reversal_discrepancies)
     discrepancies.extend(_compare_pair(records, "sales_register", "gstr1"))
     discrepancies.extend(_compare_pair(records, "purchase_register", "gstr2b"))
-    if {"purchase_register", "gstr2a"} <= sources:
-        discrepancies.extend(_compare_pair(records, "purchase_register", "gstr2a"))
-    if {"gstr2a", "gstr2b"} <= sources:
-        discrepancies.extend(_compare_pair(records, "gstr2a", "gstr2b"))
+    discrepancies.extend(_compare_pair(records, "purchase_register", "gstr2a"))
+    discrepancies.extend(_compare_pair(records, "gstr2a", "gstr2b"))
     discrepancies.extend(
         _compare_totals(records, "gstr1", "gstr3b", "tax_period", "period_return_difference")
     )
@@ -679,41 +1276,13 @@ def reconcile_gst(
         _compare_totals(records, "gstr1", "gstr9", "financial_year", "annual_return_difference")
     )
 
-    impact_total = ZERO
-    clerical_total = ZERO
-    timing_total = ZERO
-    duplicate_total = ZERO
-    unexplained_count = 0
-    by_id = {row.record_id: row for row in records}
-    for entry in discrepancies:
-        involved = ZERO
-        for ref in entry["records"]:
-            involved += _tax_total(by_id[ref["record_id"]])
-        if entry["duplicate"]:
-            duplicate_total += Decimal(entry["differences"]["total_tax"])
-            continue
-        if entry["clerical_candidate"]:
-            clerical_total += involved
-            continue
-        if entry["timing_only"]:
-            timing_total += involved
-            continue
-        impact = Decimal(entry["potential_revenue_impact"])
-        impact_total += impact
-        unexplained_count += 1
-
+    aggregated = _aggregate_discrepancies(discrepancies, records)
     summary = {
         "record_count": len(records),
         "discrepancy_count": len(discrepancies),
-        "gross_potential_revenue_impact": _money(impact_total),
-        "unexplained_difference_total": _money(impact_total),
-        "unexplained_count": unexplained_count,
-        "clerical_candidate_total": _money(clerical_total),
-        "timing_difference_total": _money(timing_total),
-        "duplicate_record_total": _money(duplicate_total),
-        "liability_admitted": False,
-        "legal_entitlement_determined": False,
+        **aggregated,
         "notice": NOTICE,
+        "aggregation_rules": list(AGGREGATION_RULES),
     }
     result = {
         "tax_period": tax_period,
@@ -722,6 +1291,8 @@ def reconcile_gst(
                 **_ref(row),
                 "supplier_gstin": row.supplier_gstin,
                 "recipient_gstin": row.recipient_gstin,
+                "document_status": row.document_status,
+                "reversal_of": row.reversal_of,
                 "taxable_value": _money(row.taxable_value),
                 **_heads(row),
             }
@@ -729,6 +1300,10 @@ def reconcile_gst(
         ],
         "discrepancies": discrepancies,
         "notes": notes,
+        "amendments": _amendment_history(records),
+        "payments": payments,
+        "itc_reversals": itc_reversals,
+        "coverage": _coverage(records),
         "summary": summary,
     }
     if demand is not None:

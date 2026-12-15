@@ -39,7 +39,8 @@ from blackcoat.models import (
 from blackcoat.security import hash_password
 from blackcoat.workflow import invalidate_approvals
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 POSTGRES_URL = os.environ.get("BLACKCOAT_POSTGRES_URL")
@@ -47,9 +48,42 @@ pytestmark = pytest.mark.skipif(not POSTGRES_URL, reason="BLACKCOAT_POSTGRES_URL
 SETTINGS = Settings(environment="test")
 SECRET = "concurrency-test-password"  # noqa: S105 - synthetic test fixture only
 BASE = "/api/v1/matters"
+SCHEMA = "blackcoat_concurrency_tests"
 
-engine = create_engine(POSTGRES_URL, pool_size=14, max_overflow=6) if POSTGRES_URL else None
+
+if POSTGRES_URL and "test" not in (make_url(POSTGRES_URL).database or "").lower():
+    raise RuntimeError(
+        "BLACKCOAT_POSTGRES_URL must name a test database; refusing to use "
+        "a development or professional database"
+    )
+
+engine = (
+    create_engine(
+        POSTGRES_URL,
+        pool_size=14,
+        max_overflow=6,
+        connect_args={"options": f"-csearch_path={SCHEMA}"},
+    )
+    if POSTGRES_URL
+    else None
+)
 TestingSession = sessionmaker(bind=engine, expire_on_commit=False) if engine else None
+
+
+@pytest.fixture(scope="session", autouse=True)
+def isolated_schema() -> Generator[None, None, None]:
+    """Keep concurrency tables out of public so migration checks stay repeatable."""
+    assert POSTGRES_URL is not None
+    admin = create_engine(POSTGRES_URL)
+    with admin.begin() as connection:
+        connection.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
+        connection.execute(text(f"CREATE SCHEMA {SCHEMA}"))
+    try:
+        yield
+    finally:
+        with admin.begin() as connection:
+            connection.execute(text(f"DROP SCHEMA IF EXISTS {SCHEMA} CASCADE"))
+        admin.dispose()
 
 
 def override_db() -> Generator[Session, None, None]:

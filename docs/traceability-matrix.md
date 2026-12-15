@@ -96,7 +96,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 28 | Authoritative knowledge engine with versions and treatment | Partial | Statutes and Rules are governed, hash-pinned and reviewed; judgment records can be registered against a governed source but the corpus is empty and no circular or notification source exists | M3 |
-| 29 | Structured precedent reasoning (facts, ratio, treatment) | Partial | `JudicialDecision` records court, bench, date, questions, ratio, material facts and append-only treatments against a governed judgment source and exact version; the corpus itself is empty and there is no similarity model | M5 |
+| 29 | Structured precedent reasoning (facts, ratio, treatment) | Partial | `JudicialDecision` records court, bench, date, questions, ratio, material facts and append-only treatments against a governed judgment source and exact version; manual and official-host acquisition now preserve the PDF hash, paragraphs and provenance, but the corpus remains unreviewed and there is no similarity model | M5 |
 | 30 | Favourable and adverse authority analysis | Partial | `AuthorityAssessment` records role, binding state, similar/differing material facts, statutory version and passage support; adverse or distinguishable requires the differing facts, confirming needs professional authority, and grounds show supporting and adverse counts together; `misleading_hits_at_10` still measures retrieval | M5 |
 | 31 | Bona fide intention and mens rea | Partial | Verification item only; no provision-specific test | M5 |
 | 32 | Legal argument graph (fact → evidence → issue → provision → authority → relief) | Partial | Relational graph in `reasoning.py`: legal issue → statutory condition (5 states, version-checked) → governed authority link → argument/counterargument (potential/verified/advocate-approved) → ground detail → remedy; no graph database | M5 |
@@ -129,7 +129,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | 44 | Documented ML research with baselines | Partial | Registry and fail-closed gate; no experiment record | M9 |
 | 45 | Advocate feedback learning | Partial | Catalogue, validation and a closed gate (0 approved, 0 feedback); no feedback store | M8 |
 | 46 | Learning from case outcomes | Missing | No outcome record | M8 |
-| 47 | NIM-first provider architecture with routing and limits | Partial | Two adapters, six registered models, all disabled; no routing, limits or usage monitor | M9 |
+| 47 | NIM-first provider architecture with routing and limits | Partial | Two adapters, six registered models, all disabled; health checks, revision tracking, timeouts, bounded retries, token and cost budgets and contract validation are implemented; no routing, live authorization or usage monitor | M9 |
 
 ## Part IX — security and privacy
 
@@ -151,7 +151,7 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
 | 53 | Milestone-based delivery with documented deviations | Implemented | This matrix and `project-progress.md` | continuous |
-| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | Backend tests and PostgreSQL verifier, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, authority-grant regression, nine-dimension argument verification, narrow approval invalidation, governed authority, validity, exact-decimal GST reconciliation, note/review authorization, five real PostgreSQL concurrency tests and the two advocate-derived scenarios; temporal suite still missing | M4 |
+| 54 | Unit, integration, API, authz, migration, financial, parsing, retrieval, citation, temporal, injection, isolation tests | Partial | Backend tests and PostgreSQL verifier, including cross-matter isolation, statement immutability, evidence integrity, unauthorized approval, authority-grant regression, nine-dimension argument verification, narrow approval invalidation, governed authority, validity, exact-decimal GST reconciliation with overlap and duplicate-allegation regressions, judgment hash/provenance and review-queue tests, Income Tax Rs 50 lakh/Rs 8 lakh scenario, NIM budget/retry tests, five real PostgreSQL concurrency tests and the two advocate-derived scenarios; temporal suite still missing | M4 |
 | 55 | 18 legal scenario evaluations with ten metrics | Partial | Only retrieval is measured (49 cases, 8 metrics); no scenario evaluation set | M5 |
 | 56 | Architecture, schema, API, security, limitations, requirements record | Partial | ADRs, progress log, baseline; no schema or API reference | M9 |
 

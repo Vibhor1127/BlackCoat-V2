@@ -7,7 +7,7 @@ from pathlib import Path
 import pytest
 from blackcoat.config import Settings, get_settings
 from blackcoat.database import get_db
-from blackcoat.gst_reconciliation import DemandInput, GstRecord, reconcile_gst
+from blackcoat.gst_reconciliation import DemandInput, DemandLine, GstRecord, reconcile_gst
 from blackcoat.main import app
 from blackcoat.models import AuditEvent, Base, GstReconciliationRun, Matter, MatterMembership, User
 from blackcoat.security import hash_password
@@ -342,7 +342,7 @@ def test_gstr2a_2b_itc_and_note_reconciliation_keep_one_transaction_once() -> No
     assert credit["differences"]["total_tax"] == "162.00"
     debit = next(row for row in result["notes"] if row["note"]["record_id"] == "dn-9")
     assert debit["status"] == "missing_original"
-    assert result["summary"]["clerical_candidate_total"] == "720.00"
+    assert result["summary"]["clerical_candidate_total"] == "360.00"
     assert result["summary"]["liability_admitted"] is False
     assert result["summary"]["legal_entitlement_determined"] is False
 
@@ -424,3 +424,188 @@ def test_reconciliation_notes_need_roles_records_and_preserve_no_admission() -> 
     assert len(scenarios.json()) == 2
     assert all(row["notice"] for row in scenarios.json())
     assert outsider.get(f"{base}/scenarios", headers=outsider_headers).status_code == 404
+
+
+def test_overlapping_differences_and_demand_allegations_count_one_exposure() -> None:
+    records = [
+        GstRecord(
+            record_id="si-1",
+            source_type="supplier_invoice",
+            tax_period="2024-07",
+            invoice_no="INV-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            igst="100.00",
+            source_reference="supplier invoice PDF p1",
+        ),
+        GstRecord(
+            record_id="pr-1",
+            source_type="purchase_register",
+            tax_period="2024-07",
+            invoice_no="INV-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            igst="100.00",
+            source_reference="ITC register row 1",
+        ),
+        GstRecord(
+            record_id="2b-1",
+            source_type="gstr2b",
+            tax_period="2024-07",
+            invoice_no="INV-1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            igst="60.00",
+            source_reference="GSTR-2B row 1",
+        ),
+        GstRecord(
+            record_id="sa-1",
+            source_type="supplier_amendment",
+            tax_period="2024-08",
+            invoice_no="INV-1-A1",
+            supplier_gstin="09AAAAA0000A1Z5",
+            amendment_of="INV-1",
+            taxable_value="1000.00",
+            igst="60.00",
+            source_reference="supplier amendment portal row 1",
+        ),
+        GstRecord(
+            record_id="g1-1",
+            source_type="gstr1",
+            tax_period="2024-07",
+            invoice_no="INV-2",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="500.00",
+            cgst="90.00",
+            source_reference="GSTR-1 table 12",
+        ),
+        GstRecord(
+            record_id="g3-1",
+            source_type="gstr3b",
+            tax_period="2024-07",
+            invoice_no="3B-2024-07",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="500.00",
+            cgst="100.00",
+            source_reference="GSTR-3B table 3.1",
+        ),
+        GstRecord(
+            record_id="g9-1",
+            source_type="gstr9",
+            tax_period="2024-07",
+            invoice_no="9-2024-25",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="500.00",
+            cgst="110.00",
+            source_reference="GSTR-9 table 4",
+        ),
+    ]
+    demand = DemandInput(
+        reference="DRC-07/OVERLAP",
+        amount="200.00",
+        lines=[
+            DemandLine(
+                line_id="d-1",
+                invoice_no="INV-1",
+                supplier_gstin="09AAAAA0000A1Z5",
+                amount="100.00",
+                description="First allegation",
+            ),
+            DemandLine(
+                line_id="d-2",
+                invoice_no="INV-1",
+                supplier_gstin="09BBBBB1111B1Z2",
+                amount="100.00",
+                description="Repeat with a different GSTIN",
+            ),
+        ],
+    )
+    result = reconcile_gst(records, demand, tax_period="2024-07")
+    summary = result["summary"]
+    # Supplier amendment difference (40) and GSTR-2B/ITC difference (40) are the
+    # same underlying transaction difference and must count once.
+    assert summary["gross_potential_revenue_impact"] == "40.00"
+    assert summary["unallocated_return_difference_total"] == "20.00"
+    assert summary["unexplained_count"] == 2
+    overlapping = [
+        row
+        for row in result["discrepancies"]
+        if row["kind"] in {"amount_difference", "supplier_amendment_difference"}
+        and row["invoice_no"] == "INV-1"
+    ]
+    assert len(overlapping) == 2
+    assert len({row["discrepancy_id"] for row in result["discrepancies"]}) == len(
+        result["discrepancies"]
+    )
+    assert overlapping[0]["exposure_key"] == overlapping[1]["exposure_key"]
+    assert overlapping[0]["discrepancy_id"] in overlapping[1]["overlaps_with"]
+    assert overlapping[1]["discrepancy_id"] in overlapping[0]["overlaps_with"]
+
+    demand_result = result["demand"]
+    assert demand_result["duplicate_allegation_amount"] == "100.00"
+    assert demand_result["duplicate_lines"][0]["different_gstin"] is True
+    assert demand_result["matched_to_reconciled_difference"] == "40.00"
+    assert demand_result["unmatched_demand_amount"] == "60.00"
+    assert demand_result["kept_line_total"] == "100.00"
+    assert demand_result["demand_correctness_determined"] is False
+
+
+def test_cancelled_invoice_and_incorrect_gstin_are_reporting_mismatches() -> None:
+    records = [
+        GstRecord(
+            record_id="sr-c",
+            source_type="sales_register",
+            tax_period="2024-07",
+            invoice_no="INV-C",
+            supplier_gstin="09AAAAA0000A1Z5",
+            cgst="90.00",
+            sgst="90.00",
+            document_status="cancelled",
+            source_reference="sales register cancelled row",
+        ),
+        GstRecord(
+            record_id="g1-c",
+            source_type="gstr1",
+            tax_period="2024-07",
+            invoice_no="INV-C",
+            supplier_gstin="09AAAAA0000A1Z5",
+            cgst="90.00",
+            sgst="90.00",
+            document_status="active",
+            source_reference="GSTR-1 row C",
+        ),
+        GstRecord(
+            record_id="sr-g",
+            source_type="sales_register",
+            tax_period="2024-07",
+            invoice_no="INV-G",
+            supplier_gstin="09AAAAA0000A1Z5",
+            taxable_value="1000.00",
+            igst="90.00",
+            source_reference="sales register row G",
+        ),
+        GstRecord(
+            record_id="g1-g",
+            source_type="gstr1",
+            tax_period="2024-07",
+            invoice_no="INV-G",
+            supplier_gstin="09BBBBB1111B1Z2",
+            taxable_value="1000.00",
+            igst="100.00",
+            source_reference="GSTR-1 row G",
+        ),
+    ]
+    result = reconcile_gst(records, tax_period="2024-07")
+    kinds = {(row["kind"], row["invoice_no"]) for row in result["discrepancies"]}
+    assert ("cancelled_invoice_mismatch", "INV-C") in kinds
+    assert ("gstin_mismatch", "INV-G") in kinds
+    assert ("amount_difference", "INV-G") in kinds
+    assert not any(row["kind"] == "missing_record" for row in result["discrepancies"])
+    cancelled = next(
+        row for row in result["discrepancies"] if row["kind"] == "cancelled_invoice_mismatch"
+    )
+    assert cancelled["classification"] == "reporting_mismatch"
+    assert cancelled["potential_revenue_impact"] == "0.00"
+    gstin = next(row for row in result["discrepancies"] if row["kind"] == "gstin_mismatch")
+    assert gstin["classification"] == "reporting_mismatch"
+    assert result["summary"]["gross_potential_revenue_impact"] == "10.00"

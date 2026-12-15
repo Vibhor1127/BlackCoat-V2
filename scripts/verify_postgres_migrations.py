@@ -16,6 +16,7 @@ from alembic.config import Config
 from alembic.migration import MigrationContext
 from blackcoat.models import Base
 from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.engine import make_url
 from sqlalchemy.exc import IntegrityError
 
 EXPECTED_TABLES = {
@@ -73,9 +74,24 @@ def main() -> int:
     if not url:
         print("BLACKCOAT_POSTGRES_URL is required")
         return 2
+    database = (make_url(url).database or "").lower()
+    allow_override = os.environ.get("BLACKCOAT_POSTGRES_ALLOW_NON_TEST_DATABASE") == "1"
+    if "test" not in database and not allow_override:
+        fail(
+            "Refusing to reset a non-test PostgreSQL database. Use a database name "
+            "containing 'test' or set BLACKCOAT_POSTGRES_ALLOW_NON_TEST_DATABASE=1 "
+            "for an explicitly disposable database."
+        )
     config = Config("alembic.ini")
     config.set_main_option("script_location", "migrations")
     engine = create_engine(url)
+
+    # Start from a clean schema so repeated verification is deterministic even
+    # after an interrupted run or a concurrency test session.
+    with engine.begin() as reset:
+        reset.execute(text("DROP SCHEMA IF EXISTS public CASCADE"))
+        reset.execute(text("CREATE SCHEMA public"))
+        reset.execute(text("GRANT ALL ON SCHEMA public TO CURRENT_USER"))
 
     with engine.begin() as connection:
         config.attributes["connection"] = connection

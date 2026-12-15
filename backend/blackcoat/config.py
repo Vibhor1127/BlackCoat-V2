@@ -1,9 +1,10 @@
 """Environment-backed application configuration."""
 
+from decimal import Decimal
 from functools import lru_cache
 from typing import Literal
 
-from pydantic import SecretStr, model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -29,7 +30,16 @@ class Settings(BaseSettings):
     nim_api_key: SecretStr | None = None
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
     nim_model: str | None = None
+    nim_model_revision: str = ""
     nim_timeout_seconds: float = 30.0
+    nim_max_retries: int = Field(default=2, ge=0, le=5)
+    nim_retry_backoff_seconds: float = Field(default=0.5, ge=0, le=10)
+    nim_max_prompt_chars: int = Field(default=60_000, ge=1)
+    nim_input_token_budget: int = Field(default=16_000, ge=1)
+    nim_max_output_tokens: int = Field(default=1024, ge=1)
+    nim_request_cost_budget_usd: Decimal = Field(default=Decimal("0.25"), ge=0)
+    nim_input_cost_per_1k_usd: Decimal = Field(default=Decimal("0"), ge=0)
+    nim_output_cost_per_1k_usd: Decimal = Field(default=Decimal("0"), ge=0)
 
     # Document storage. The local backend is for development and single-node use.
     storage_backend: Literal["local", "s3"] = "local"

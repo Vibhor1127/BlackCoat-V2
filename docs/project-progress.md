@@ -655,3 +655,69 @@ remain `unverified`.
    controls. When an embedding model revision is pinned and an API key is authorized, embed the
    corpus, store vectors keyed by model fingerprint and compare lexical, semantic and hybrid
    retrieval on the 49-case fixture set before enabling any hybrid default.
+
+## Checkpoint — financial corrections, governed judgments, Income Tax and NIM readiness
+
+**P0 financial and database corrections (ADR 0022).** The PostgreSQL concurrency
+fixture now uses the isolated schema `blackcoat_concurrency_tests` and drops it
+on teardown. The migration verifier refuses non-test database names unless
+`BLACKCOAT_POSTGRES_ALLOW_NON_TEST_DATABASE=1` and resets `public` before each
+run. Running it twice gave identical results: 41 tables, no drift, downgrade to
+base, re-upgrade, constraints, seed rows, duplicate rejection, foreign keys and
+concurrent job claims all passed.
+
+**P0/P1 reconciliation engine.** Every discrepancy now has a deterministic
+identity, exposure key, aggregation basis and overlap links. Invoice-level
+differences count the maximum involved tax once per exposure key. GSTR-1 vs
+GSTR-3B and GSTR-1 vs GSTR-9 differences stay in
+`unallocated_return_difference_total` and are never added to transaction
+exposure. Duplicate demand lines are keyed by invoice number regardless of
+GSTIN, so a repeated allegation cannot inflate exposure. New regression tests
+cover overlapping supplier amendment and GSTR-2B differences, duplicate demand
+allegations, cancelled invoices, wrong GSTIN, rounding, partial payments,
+partial and excess ITC reversals, multiple amendments, duplicate notes,
+incomplete records and exact Decimal arithmetic.
+
+**P2 governed judgment acquisition (ADR 0023).** `judgments.py` adds manual PDF
+import and official-host fetch. The original PDF is stored, SHA-256 is checked,
+duplicate PDFs and duplicate case/court records are refused, and paragraphs are
+page-anchored with exact text hashes. Citation, date and bench are suggestions
+only. Statutory provisions and priority topics are keyword candidates. Decisions
+and passages stay `pending`; administrator review remains mandatory. A review
+queue lists pending decisions with source hash, provenance and candidates. The
+official fetch allowlist, HTTPS check, redirect check, timeout, retries, byte
+limit and manual fallback are tested with a mock transport.
+
+**P3 Income Tax investigation (ADR 0024).** `income_tax.py` normalizes bank
+transactions and produces a day book, per-account movement statement, receipt
+classification report, cash flow summary, unexplained transaction report,
+missing evidence checklist and client clarification questions. In the synthetic
+Rs 50 lakh credit / Rs 8 lakh declared income scenario, the Rs 42 lakh difference
+is reported as an investigation lead. Only the unsupported Rs 5 lakh cash
+deposit is counted as an unexplained credit. The result states that
+classification is not taxability, no addition is determined and no liability is
+admitted.
+
+**P4 NIM readiness (ADR 0025).** The provider now reports health without a
+network call, tracks model revision, enforces prompt/output/usage token budgets
+and an estimated cost budget, retries only bounded transient failures, handles
+429 with a bounded `Retry-After`, and validates the response contract. No model
+is approved and no key exists, so live inference, semantic retrieval and hybrid
+retrieval remain disabled.
+
+**P5 CI and P6 drafting.** The workflow is unchanged and still requires
+`workflow_dispatch` or a PR to `main`; a feature-branch push does not trigger it.
+Manual trigger steps are in `docs/runbooks/trigger-application-ci.md`. Drafting
+was not started because the legal corpus is still unreviewed and the financial
+engine needs professional feedback first.
+
+**Checked.** Backend: 223 tests collected; 218 pass and the 5 PostgreSQL
+concurrency tests skip without the environment variable. With the PostgreSQL URL,
+those 5 tests pass. Coverage 91.51% (85% gate). Ruff format and check are clean.
+Frontend: lint, typecheck, 14 Vitest tests and production build pass. PostgreSQL
+migration verification passed twice. No frontend interface changed in this
+checkpoint, so no browser verification was needed.
+
+**Still blocked.** No official judgment PDF was downloaded in this session. No
+authorized NIM key or approved model exists. The feature-branch CI dispatch was
+not yet attempted at the time of writing.
