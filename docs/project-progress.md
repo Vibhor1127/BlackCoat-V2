@@ -833,7 +833,8 @@ SQLite database (desktop 1440 px and mobile 390 px) covered report sections,
 evidence/authority navigation, staff preliminary review, advocate point review,
 draft creation, exact-hash approval, annexure item addition and dependent draft
 invalidation, revision recreation, and contributor/viewer permissions. Temporary
-servers and database were removed.
+servers and database were removed. Application CI run 22 was dispatched for
+commit `2fde035` and completed successfully.
 
 **Still blocked.** No official judgment PDF was acquired. No authorized NIM key or
 approved model exists, so live inference and embeddings remain disabled.
