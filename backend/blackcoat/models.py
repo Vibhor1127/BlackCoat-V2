@@ -1080,3 +1080,116 @@ class AuditEvent(Base):
     subject_id: Mapped[str] = mapped_column(String(36))
     detail_json: Mapped[str] = mapped_column(Text, default="{}")
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class IncomeTaxRun(Base):
+    """One deterministic Income Tax investigation run with preserved input."""
+
+    __tablename__ = "income_tax_runs"
+    __table_args__ = (Index("ix_income_tax_runs_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    financial_year: Mapped[str] = mapped_column(String(20), default="")
+    assessment_year: Mapped[str] = mapped_column(String(20), default="")
+    status: Mapped[str] = mapped_column(String(30), default="completed")
+    input_json: Mapped[str] = mapped_column(Text, default="{}")
+    result_json: Mapped[str] = mapped_column(Text, default="{}")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class IncomeTaxNote(Base):
+    """Append-only observation or advocate review on an Income Tax run."""
+
+    __tablename__ = "income_tax_notes"
+    __table_args__ = (Index("ix_income_tax_notes_run", "run_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    run_id: Mapped[str] = mapped_column(
+        ForeignKey("income_tax_runs.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    transaction_id: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    kind: Mapped[str] = mapped_column(String(30), default="staff_observation")
+    decision: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    text: Mapped[str] = mapped_column(Text)
+    author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class FinancialImportBatch(Base):
+    """Original import file hash, mapping, preview outcome and confirmation."""
+
+    __tablename__ = "financial_import_batches"
+    __table_args__ = (Index("ix_financial_import_batches_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    adapter: Mapped[str] = mapped_column(String(60))
+    original_filename: Mapped[str] = mapped_column(String(300), default="")
+    media_type: Mapped[str] = mapped_column(String(120), default="")
+    sha256: Mapped[str] = mapped_column(String(64))
+    storage_key: Mapped[str] = mapped_column(String(500), default="")
+    status: Mapped[str] = mapped_column(String(30), default="previewed")
+    mapping_json: Mapped[str] = mapped_column(Text, default="{}")
+    preview_json: Mapped[str] = mapped_column(Text, default="{}")
+    confirmed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ModelConfiguration(Base):
+    """Administrator model settings. Provider API keys are never stored here."""
+
+    __tablename__ = "model_configurations"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    provider: Mapped[str] = mapped_column(String(40), default="nvidia_nim", unique=True)
+    enabled: Mapped[bool] = mapped_column(default=False)
+    emergency_disabled: Mapped[bool] = mapped_column(default=True)
+    approved_model: Mapped[str] = mapped_column(String(200), default="")
+    model_revision: Mapped[str] = mapped_column(String(120), default="")
+    capabilities_json: Mapped[str] = mapped_column(Text, default="[]")
+    embedding_dimensions: Mapped[int | None] = mapped_column(nullable=True)
+    max_prompt_tokens: Mapped[int] = mapped_column(default=4000)
+    max_output_tokens: Mapped[int] = mapped_column(default=1000)
+    max_monthly_tokens: Mapped[int] = mapped_column(default=1000000)
+    max_estimated_cost_usd: Mapped[str] = mapped_column(String(30), default="0.00")
+    rate_limit_per_minute: Mapped[int] = mapped_column(default=20)
+    updated_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class LearningExample(Base):
+    """Governed capture of professional corrections; never auto-used for training."""
+
+    __tablename__ = "learning_examples"
+    __table_args__ = (Index("ix_learning_examples_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    regime: Mapped[str] = mapped_column(String(30), default="gst")
+    subject_type: Mapped[str] = mapped_column(String(40), default="transaction")
+    subject_reference: Mapped[str] = mapped_column(String(120), default="")
+    original_financial_classification: Mapped[str] = mapped_column(String(120), default="")
+    original_factual_interpretation: Mapped[str] = mapped_column(Text, default="")
+    original_ai_suggestion: Mapped[str] = mapped_column(Text, default="")
+    staff_correction: Mapped[str] = mapped_column(Text, default="")
+    advocate_correction: Mapped[str] = mapped_column(Text, default="")
+    correction_reason: Mapped[str] = mapped_column(Text, default="")
+    supporting_evidence: Mapped[str] = mapped_column(Text, default="")
+    applicable_law: Mapped[str] = mapped_column(Text, default="")
+    accepted_argument: Mapped[bool | None] = mapped_column(nullable=True)
+    rejected_argument: Mapped[bool | None] = mapped_column(nullable=True)
+    correctness_kind: Mapped[str] = mapped_column(String(40), default="factual_correctness")
+    training_eligible: Mapped[bool] = mapped_column(default=False)
+    data_authorization: Mapped[bool] = mapped_column(default=False)
+    data_authorization_note: Mapped[str] = mapped_column(String(500), default="")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

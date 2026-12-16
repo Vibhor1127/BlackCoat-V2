@@ -1,0 +1,109 @@
+{
+  "notice": "Synthetic fixture only. It contains no client data and is not legal authority. The Rs 42 lakh difference is an investigation lead, not established income.",
+  "scenarios": [
+    {
+      "key": "fifty_lakh_credits_eight_lakh_declared",
+      "title": "Rs 50 lakh bank credits against Rs 8 lakh declared income",
+      "taxpayer_label": "Synthetic taxpayer",
+      "assessment_year": "2025-26",
+      "financial_year": "2024-25",
+      "declared_income": "800000.00",
+      "bank_transactions": [
+        {
+          "transaction_id": "T1",
+          "transaction_date": "2024-05-02",
+          "credit": "2000000.00",
+          "narration": "Sales invoice INV-100 received",
+          "original_narration": "NEFT CR INV-100 SALE",
+          "account_identity": "HDFC-CURRENT-001",
+          "counterparty": "Customer A",
+          "transaction_reference": "UTR-1001",
+          "supporting_evidence": "Invoice INV-100 and bank advice",
+          "proposed_classification": "business_receipts",
+          "verification_status": "verified"
+        },
+        {
+          "transaction_id": "T2",
+          "transaction_date": "2024-06-10",
+          "credit": "1000000.00",
+          "narration": "Unsecured loan from relative",
+          "original_narration": "IMPS CR RELATIVE",
+          "account_identity": "HDFC-CURRENT-001",
+          "counterparty": "Relative B",
+          "transaction_reference": "UTR-1002",
+          "supporting_evidence": "Loan agreement draft",
+          "proposed_classification": "loans",
+          "verification_status": "unverified"
+        },
+        {
+          "transaction_id": "T3",
+          "transaction_date": "2024-07-01",
+          "credit": "1500000.00",
+          "narration": "Own account transfer from ICICI savings",
+          "account_identity": "HDFC-CURRENT-001",
+          "counterparty": "Self",
+          "transaction_reference": "UTR-1003",
+          "supporting_evidence": "Both account statements",
+          "proposed_classification": "own_account_transfers",
+          "verification_status": "verified"
+        },
+        {
+          "transaction_id": "T4",
+          "transaction_date": "2024-07-01",
+          "debit": "1500000.00",
+          "narration": "Own account transfer to HDFC current",
+          "account_identity": "ICICI-SAVINGS-002",
+          "counterparty": "Self",
+          "transaction_reference": "UTR-1003",
+          "supporting_evidence": "Both account statements",
+          "proposed_classification": "own_account_transfers",
+          "verification_status": "verified"
+        },
+        {
+          "transaction_id": "T5",
+          "transaction_date": "2024-08-15",
+          "credit": "500000.00",
+          "narration": "Cash deposit",
+          "account_identity": "HDFC-CURRENT-001",
+          "counterparty": "",
+          "transaction_reference": "",
+          "supporting_evidence": "",
+          "proposed_classification": "unexplained_transaction",
+          "verification_status": "missing_evidence"
+        },
+        {
+          "transaction_id": "T6",
+          "transaction_date": "2024-09-05",
+          "debit": "200000.00",
+          "narration": "Loan repayment to relative",
+          "account_identity": "HDFC-CURRENT-001",
+          "counterparty": "Relative B",
+          "transaction_reference": "UTR-1006",
+          "supporting_evidence": "Loan ledger",
+          "proposed_classification": "loan_repayments",
+          "verification_status": "verified"
+        }
+      ],
+      "account_statements": [
+        {
+          "account_identity": "HDFC-CURRENT-001",
+          "opening_balance": "100000.00",
+          "closing_balance": "4900000.00",
+          "period_from": "2024-04-01",
+          "period_to": "2025-03-31",
+          "statement_complete": true,
+          "source_reference": "Synthetic HDFC statement p1-12"
+        },
+        {
+          "account_identity": "ICICI-SAVINGS-002",
+          "opening_balance": "1500000.00",
+          "closing_balance": "0.00",
+          "period_from": "2024-04-01",
+          "period_to": "2025-03-31",
+          "statement_complete": true,
+          "source_reference": "Synthetic ICICI statement p1-4"
+        }
+      ]
+    }
+  ]
+}

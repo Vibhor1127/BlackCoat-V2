@@ -9,8 +9,10 @@ from __future__ import annotations
 
 import hashlib
 import io
+import ipaddress
 import json
 import re
+import socket
 import time
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
@@ -23,6 +25,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
+from .config import get_settings
 from .extract import is_pdf
 from .models import (
     AuditEvent,
@@ -32,6 +35,7 @@ from .models import (
     LegalSourceVersion,
     UserRole,
 )
+from .scan import ScannerUnavailableError, build_scanner
 from .storage import Storage, get_storage
 
 router = APIRouter(prefix="/legal/judgments", tags=["judgments"])
@@ -145,6 +149,8 @@ class JudgmentImportResult(BaseModel):
     statutory_provisions: list[str]
     topic_candidates: list[str]
     warnings: list[str]
+    malware_scan_state: str = "pending"
+    quarantine_required: bool = True
 
 
 class OfficialFetchRequest(BaseModel):
@@ -360,6 +366,26 @@ def _import_pdf(
         raise HTTPException(
             status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, "Only PDF judgment files are accepted"
         )
+    # Malware scanning fails closed when ClamAV is configured. In development
+    # without a scanner the file stays quarantined for professional review only
+    # and is never exposed as an approved authority.
+    settings = get_settings()
+    scanner = build_scanner(settings)
+    scan_state = "clean"
+    try:
+        verdict = scanner.scan(data)
+        if not verdict.clean:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY,
+                "Malware detected in the judgment PDF; the file was quarantined and rejected",
+            )
+    except ScannerUnavailableError as exc:
+        if settings.malware_scan_backend == "clamav":
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE,
+                "Malware scanner is unavailable; the file stays quarantined",
+            ) from exc
+        scan_state = "quarantined_scanner_unavailable"
     sha256 = _sha256(data)
     duplicate_version = db.scalar(
         select(LegalSourceVersion).where(LegalSourceVersion.sha256 == sha256)
@@ -501,7 +527,17 @@ def _import_pdf(
         paragraph_count=len(extraction.paragraphs),
         statutory_provisions=extraction.statutory_provisions,
         topic_candidates=extraction.topic_candidates,
-        warnings=extraction.warnings,
+        warnings=extraction.warnings
+        + (
+            [
+                "Malware scanner is not configured; the file stays quarantined and "
+                "unreviewed until a clean scan and professional approval exist."
+            ]
+            if scan_state != "clean"
+            else []
+        ),
+        malware_scan_state=scan_state,
+        quarantine_required=scan_state != "clean",
     )
     return result, extraction.suggested_citation, extraction.suggested_bench
 
@@ -561,6 +597,26 @@ def _validate_official_url(url: str, allowed_hosts: frozenset[str]) -> str:
     return host
 
 
+def _resolve_host(host: str) -> list[str]:
+    """Resolve a hostname to IP addresses for SSRF destination checks."""
+    infos = socket.getaddrinfo(host, 443, type=socket.SOCK_STREAM)
+    return sorted({info[4][0] for info in infos})
+
+
+def _validate_resolved_addresses(host: str, resolver: object | None = None) -> None:
+    resolve = resolver or _resolve_host
+    try:
+        addresses = resolve(host)  # type: ignore[operator]
+    except OSError as exc:
+        raise ValueError("Official host could not be resolved") from exc
+    if not addresses:
+        raise ValueError("Official host resolved to no address")
+    for address in addresses:
+        ip = ipaddress.ip_address(address.split("%")[0])
+        if not ip.is_global:
+            raise ValueError("Official host resolves to a non-public address; request blocked")
+
+
 def fetch_official_pdf(
     url: str,
     *,
@@ -568,9 +624,11 @@ def fetch_official_pdf(
     timeout: float = 15.0,
     retries: int = 2,
     max_bytes: int = MAX_ACQUISITION_BYTES,
+    resolver: object | None = None,
 ) -> bytes:
     """Download an official judgment with bounded timeout, retries and size."""
-    _validate_official_url(url, allowed_hosts)
+    host = _validate_official_url(url, allowed_hosts)
+    _validate_resolved_addresses(host, resolver)
     last_error: Exception | None = None
     for attempt in range(retries + 1):
         try:
@@ -581,7 +639,8 @@ def fetch_official_pdf(
             )
             with urlopen(request, timeout=timeout) as response:  # noqa: S310
                 final_url = response.geturl()
-                _validate_official_url(final_url, allowed_hosts)
+                final_host = _validate_official_url(final_url, allowed_hosts)
+                _validate_resolved_addresses(final_host, resolver)
                 length_header = response.headers.get("Content-Length")
                 if length_header and int(length_header) > max_bytes:
                     raise ValueError("Official judgment PDF exceeds the size limit")
@@ -621,7 +680,7 @@ def fetch_official_judgment(
             status.HTTP_422_UNPROCESSABLE_ENTITY, "judgment_date format is not recognised"
         )
     try:
-        data = fetch_official_pdf(payload.url)
+        data = fetch_official_pdf(payload.url, resolver=_resolve_host)
     except ValueError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except JudgmentIngestError as exc:

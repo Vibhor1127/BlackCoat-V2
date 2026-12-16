@@ -421,7 +421,7 @@ def test_reconciliation_notes_need_roles_records_and_preserve_no_admission() -> 
     )
     scenarios = viewer.get(f"{base}/scenarios", headers=viewer_headers)
     assert scenarios.status_code == 200
-    assert len(scenarios.json()) == 2
+    assert len(scenarios.json()) == 3
     assert all(row["notice"] for row in scenarios.json())
     assert outsider.get(f"{base}/scenarios", headers=outsider_headers).status_code == 404
 

@@ -61,6 +61,11 @@ EXPECTED_TABLES = {
     "reconciliation_items",
     "gst_reconciliation_runs",
     "gst_reconciliation_notes",
+    "income_tax_runs",
+    "income_tax_notes",
+    "financial_import_batches",
+    "model_configurations",
+    "learning_examples",
 }
 
 

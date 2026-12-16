@@ -724,3 +724,60 @@ Both the backend and frontend jobs passed with the 85% coverage gate unchanged.
 
 **Still blocked.** No official judgment PDF was downloaded in this session. No
 authorized NIM key or approved model exists.
+
+## 16 December 2026 — Financial integrity, Income Tax workspace, imports and administration
+
+**Priority 0 financial integrity (ADR 0026).** GST duplicate identity now uses
+document type, supplier identity, invoice number, financial year and amendment
+lineage. Confirmed and suspected duplicates are separated. Same invoice under
+different GSTINs is a candidate match, never merged. Transaction exposure counts
+the largest difference once per exposure key; return totals remain unallocated
+by financial year. Income Tax now separates candidate and verified
+classification; narration alone never proves source, verified classification
+needs evidence, bank statement balances/completeness/missing periods are checked,
+own-account legs are paired and counted once, and a matched credit is not
+automatically explained for taxation. Nine regression tests were added.
+
+**Priority 1 Income Tax workspace (ADR 0027).** Matter-scoped income tax runs and
+notes, API and frontend: year selection, multiple accounts, manual input,
+synthetic Rs 50 lakh credit / Rs 8 lakh declared income scenario, day book with
+original/proposed narrations, candidate/verified classification, balances, cash
+flow, unexplained credits, missing evidence, client questions, evidence-linked
+inspection, staff observations, advocate corrections and CSV export. The Rs 42
+lakh difference is shown as an investigation lead, not income. Browser-verified.
+
+**Priority 2 import foundation (ADR 0027).** Deterministic CSV/XLSX bank statement
+import and structured CSV adapters for GSTR-1/3B/9/2A/2B, AIS, TIS and Form
+26AS. Required mapping/date format, Decimal and date validation, rejected rows,
+duplicate detection, non-saving preview, SHA-bound explicit confirmation,
+original preservation, batch history. PDF statement is an OCR/manual adapter only.
+
+**Priority 3 GST workspace.** New cards and sections for unallocated return
+differences, suspected duplicates, GSTIN candidate matches, overlap-adjusted
+totals, exposure keys/overlaps, partial payments, ITC reversals, amendment
+lineage and cancelled invoice tags. Third synthetic edge-case scenario added.
+Browser-verified.
+
+**Priority 4–5 administration (ADR 0028).** Judgment upload/fetch, queue,
+inspection and review in admin workspace; resolved-address and redirect SSRF
+checks; scanner quarantine path. NIM configuration stores model identity,
+revision, capabilities, budgets and emergency disablement; API keys stay
+server-side and are never returned; live enablement requires key and approved
+registry model. Controlled evaluation script added; no live inference activated.
+
+**Priorities 6–8 foundations (ADR 0028).** 15-section integrated report bound to
+financial runs with older-run review invalidation; deterministic drafting
+skeleton with FACT→EVIDENCE→LEGAL ISSUE→SECTION→JUDGMENT→APPLICATION→
+COUNTERARGUMENT→RELIEF chain that remains blocked and never files; learning
+examples with correctness category, authorization and automatic training off.
+
+**Checked.** Backend full pytest with coverage passed (91.10%, 85% gate); five
+PostgreSQL concurrency tests skipped because no PostgreSQL server was running.
+Ruff format/check passed. New migration 20261216_0021 upgraded a clean temporary
+SQLite database to head; PostgreSQL verification could not run. Frontend lint,
+typecheck, 14 Vitest tests and build passed. Browser verification on a temporary
+database confirmed the Income Tax workspace scenario, Administration screens and
+GST edge-case scenario. Temporary servers and database removed.
+
+**Still blocked.** No official judgment PDF supplied or downloaded. No NIM API
+key or approved model. Priority 6–8 have backend foundations only; no training.

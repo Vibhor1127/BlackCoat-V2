@@ -175,3 +175,15 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 Rules that hold for every slice: PostgreSQL authoritative, no paid service, no external
 transmission, no model training, advocate approval before any external act.
+
+## Part XIII — financial investigation programme (16 December 2026)
+
+| § | Requirement | State | Evidence or gap | Milestone |
+| --- | --- | --- | --- | --- |
+| 59 | Financial integrity review | Implemented | ADR 0026; duplicate identity, confirmed vs suspected, GSTIN candidate match, overlap-aware exposure, candidate vs verified Income Tax classification, balances, missing periods, own-account pairing; regressions | M4 |
+| 60 | Income Tax workspace | Implemented (API + UI) | Runs/notes, scenario, day book, narrations, classifications, balances, cash flow, unexplained report, questions, observations, advocate corrections, inspection, CSV export; browser-verified | M2/M4 |
+| 61 | Financial import foundation | Implemented (CSV/XLSX API + bank UI) | Required mapping, validation, preview, rejects, duplicates, original preservation, SHA confirmation, audit history; return adapters backend-only, PDF OCR placeholder | M4 |
+| 62 | GST workspace edge cases | Implemented | Payments, ITC reversals, amendment lineage, cancelled invoice, GSTIN candidates, overlaps, unallocated differences; browser-verified | M2 |
+| 63 | Judicial knowledge import workspace | Implemented (API + UI) | Upload/fetch/queue/review/inspection, SSRF resolved-address checks, scanner quarantine path; no authentic judgment acquired | M3 |
+| 64 | NIM configuration and evaluation | Controlled readiness | Admin config, secret never returned, emergency disable, approved-model gate, synthetic evaluation script; live inference blocked | M5 |
+| 65 | Integrated report, drafting readiness, learning foundation | Backend foundations | Bound 15-section report with invalidation; drafting chain/blockers; learning capture with authorization; no report/draft UI, no training | M6/M7 |

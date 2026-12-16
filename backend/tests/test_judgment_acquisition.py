@@ -259,6 +259,7 @@ def test_official_fetch_refuses_unknown_hosts_and_preserves_provenance(
             return judgment_pdf()[:limit] if limit >= 0 else judgment_pdf()
 
     monkeypatch.setattr("blackcoat.judgments.urlopen", lambda *a, **k: FakeResponse())
+    monkeypatch.setattr("blackcoat.judgments._resolve_host", lambda host: ["93.184.216.34"])
     client, headers = sign_in("reviewer@example.test", "legal_reviewer")
     response = client.post(
         f"{BASE}/fetch-official",
@@ -289,3 +290,17 @@ def test_official_fetch_refuses_unknown_hosts_and_preserves_provenance(
         },
     )
     assert rejected.status_code == 422
+
+    # A rebound allowlisted hostname that resolves to a private address is blocked.
+    monkeypatch.setattr("blackcoat.judgments._resolve_host", lambda host: ["127.0.0.1"])
+    ssrf = client.post(
+        f"{BASE}/fetch-official",
+        headers=headers,
+        json={
+            "url": "https://www.allahabadhighcourt.in/internal.pdf",
+            "case_name": "Rebound Host Case v. State",
+            "court": "Allahabad High Court",
+        },
+    )
+    assert ssrf.status_code == 422
+    assert "non-public" in ssrf.json()["detail"]

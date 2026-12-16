@@ -8,9 +8,11 @@ import { WorkflowPanel } from './WorkflowPanel'
 import { InterviewPanel } from './InterviewPanel'
 import { InvestigationPanel } from './InvestigationPanel'
 import { ReconciliationWorkspace } from './ReconciliationWorkspace'
+import { IncomeTaxWorkspace } from './IncomeTaxWorkspace'
+import { AdminWorkspace } from './AdminWorkspace'
 
 type Theme = 'light' | 'dark'
-type MatterViewName = 'research' | 'documents' | 'legal' | 'workflow' | 'interview' | 'investigation' | 'reconciliation'
+type MatterViewName = 'research' | 'documents' | 'legal' | 'workflow' | 'interview' | 'investigation' | 'reconciliation' | 'income_tax' | 'admin'
 
 export function App() {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem('blackcoat-theme') as Theme) || 'dark')
@@ -82,7 +84,9 @@ export function App() {
     workflow: 'Workflow',
     interview: 'Client interview',
     investigation: 'Investigation',
-    reconciliation: 'Reconciliation',
+    reconciliation: 'GST reconciliation',
+    income_tax: 'Income Tax',
+    admin: 'Administration',
     legal: 'Legal research',
   }
   const crumb = matter ? `${matter.reference} / ${viewTitle[view]}` : view === 'legal' ? 'Legal research' : 'Matter dashboard'
@@ -91,13 +95,12 @@ export function App() {
     <a className="skip-link" href="#main">Skip to workspace</a>
     <aside className="sidebar" aria-label="Primary navigation">
       <div className="brand"><div className="brand-mark"><Scale size={20}/></div><div><strong>BlackCoat</strong><span>Legal intelligence</span></div></div>
-      <nav><p className="nav-label">Workspace</p><button className={`nav-item ${!matter ? 'active' : ''}`} onClick={() => setMatter(null)}><BriefcaseBusiness size={18}/>Matters</button><button className={`nav-item ${matter && view === 'research' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('research')}><Search size={18}/>Research</button><button className={`nav-item ${matter && view === 'documents' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('documents')}><FileCheck2 size={18}/>Documents</button><button className={`nav-item ${matter && view === 'workflow' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('workflow')}><ClipboardList size={18}/>Workflow</button><button className={`nav-item ${matter && view === 'interview' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('interview')}><Mic size={18}/>Interview</button><button className={`nav-item ${matter && view === 'investigation' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('investigation')}><GitBranch size={18}/>Investigation</button><button className={`nav-item ${matter && view === 'reconciliation' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('reconciliation')}><Calculator size={18}/>Reconciliation</button><p className="nav-label">Knowledge</p><button className={`nav-item ${view === 'legal' ? 'active' : ''}`} onClick={() => setView('legal')}><BookOpen size={18}/>Legal research</button></nav>
+      <nav><p className="nav-label">Workspace</p><button className={`nav-item ${!matter ? 'active' : ''}`} onClick={() => setMatter(null)}><BriefcaseBusiness size={18}/>Matters</button><button className={`nav-item ${matter && view === 'research' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('research')}><Search size={18}/>Research</button><button className={`nav-item ${matter && view === 'documents' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('documents')}><FileCheck2 size={18}/>Documents</button><button className={`nav-item ${matter && view === 'workflow' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('workflow')}><ClipboardList size={18}/>Workflow</button><button className={`nav-item ${matter && view === 'interview' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('interview')}><Mic size={18}/>Interview</button><button className={`nav-item ${matter && view === 'investigation' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('investigation')}><GitBranch size={18}/>Investigation</button><button className={`nav-item ${matter && view === 'reconciliation' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('reconciliation')}><Calculator size={18}/>Reconciliation</button><button className={`nav-item ${matter && view === 'income_tax' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('income_tax')}><ClipboardList size={18}/>Income Tax</button><p className="nav-label">Knowledge</p><button className={`nav-item ${view === 'legal' ? 'active' : ''}`} onClick={() => setView('legal')}><BookOpen size={18}/>Legal research</button><button className={`nav-item ${matter && view === 'admin' ? 'active' : ''}`} disabled={!matter} onClick={() => setView('admin')}><ShieldCheck size={18}/>Administration</button></nav>
       <div className="guard-card"><ShieldCheck size={19}/><div><strong>BlackCoat Guard</strong><span>Human authority enforced</span></div><i>Active</i></div>
       <div className="sidebar-foot"><div className="profile"><CircleUserRound/><span><strong>{user.display_name}</strong><small>{user.role} · {user.email}</small></span></div><button className="signout" onClick={signOut}><LogOut size={15}/>Sign out</button></div>
     </aside>
     <main id="main"><header><div className="crumb"><span>{crumb}</span></div><div className="header-actions"><span className="environment">Development</span><button className="icon" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} aria-label="Toggle theme">{theme === 'dark' ? <Sun/> : <Moon/>}</button></div></header>
-      {view === 'legal' ? <LegalResearch user={user}/> : !matter ? <MatterDashboard matters={matters} select={openMatter}/> : view === 'documents' ? <DocumentPanel key={matter.id} matter={matter} currentUserId={user.id}/> : view === 'workflow' ? <WorkflowPanel key={matter.id} matter={matter} user={user}/> : view === 'interview' ? <InterviewPanel key={matter.id} matter={matter} user={user}/> : view === 'investigation' ? <InvestigationPanel key={matter.id} matter={matter} user={user}/> : view === 'reconciliation' ? <ReconciliationWorkspace key={matter.id} matter={matter} user={user}/> : <ResearchWorkspace matter={matter} query={query} setQuery={setQuery} submit={submit} loading={loading} error={error} result={result}/>}
-    </main>
+      {view === 'legal' ? <LegalResearch user={user}/> : !matter ? <MatterDashboard matters={matters} select={openMatter}/> : view === 'documents' ? <DocumentPanel key={matter.id} matter={matter} currentUserId={user.id}/> : view === 'workflow' ? <WorkflowPanel key={matter.id} matter={matter} user={user}/> : view === 'interview' ? <InterviewPanel key={matter.id} matter={matter} user={user}/> : view === 'investigation' ? <InvestigationPanel key={matter.id} matter={matter} user={user}/>  : view === 'reconciliation' ? <ReconciliationWorkspace key={matter.id} matter={matter} user={user}/> : view === 'income_tax' ? <IncomeTaxWorkspace key={matter.id} matter={matter} user={user}/> : view === 'admin' ? <AdminWorkspace key={matter.id} matter={matter} user={user}/> : <ResearchWorkspace matter={matter} query={query} setQuery={setQuery} submit={submit} loading={loading} error={error} result={result}/>}</main>
   </div>
 }
 

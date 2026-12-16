@@ -87,6 +87,7 @@ class GstRecord(BaseModel):
     tax_period: str = Field(pattern=r"^\d{4}-(0[1-9]|1[0-2])$")
     invoice_no: str = Field(min_length=1, max_length=120)
     supplier_gstin: str = Field(default="", max_length=20)
+    supplier_name: str = Field(default="", max_length=200)
     recipient_gstin: str = Field(default="", max_length=20)
     document_date: str | None = Field(default=None, max_length=40)
     taxable_value: Decimal = Field(default=ZERO)
@@ -148,6 +149,38 @@ def _key_part(value: str) -> str:
 
 def _invoice_key(record: GstRecord) -> tuple[str, str]:
     return (_key_part(record.supplier_gstin), _key_part(record.invoice_no))
+
+
+def _record_financial_year(record: GstRecord) -> str:
+    """Use the document date when valid; fall back to the tax period."""
+    raw = (record.document_date or "").strip()
+    year: int | None = None
+    month: int | None = None
+    parts = raw.replace("/", "-").split("-")
+    if len(parts) == 3 and all(part.isdigit() for part in parts):
+        if len(parts[0]) == 4:
+            year, month = int(parts[0]), int(parts[1])
+        elif len(parts[2]) == 4:
+            year, month = int(parts[2]), int(parts[1])
+    if year is not None and month is not None and 1 <= month <= 12:
+        if month >= 4:
+            return f"{year}-{(year + 1) % 100:02d}"
+        return f"{year - 1}-{year % 100:02d}"
+    return _financial_year(record.tax_period)
+
+
+def _supplier_identity(record: GstRecord) -> str:
+    gstin = _key_part(record.supplier_gstin)
+    if gstin:
+        return f"gstin:{gstin}"
+    name = _key_part(record.supplier_name)
+    if name:
+        return f"name:{name}"
+    return "unknown"
+
+
+def _lineage(record: GstRecord) -> str:
+    return _key_part(record.amendment_of or record.reversal_of or "")
 
 
 def _invoice_group(gstin: str, invoice_no: str) -> str:
@@ -236,12 +269,21 @@ def _discrepancy(
     invoice_no: str = "",
     supplier_gstin: str = "",
     explanation: str,
+    gstin_conflict: bool = False,
 ) -> dict:
     periods = sorted({row.tax_period for row in records})
     refs = [_ref(row) for row in records]
+    gstin_conflict_candidate = False
     if invoice_no:
-        exposure_key = _invoice_group(supplier_gstin, invoice_no)
-        aggregation_basis = "transaction"
+        gstin_conflict_candidate = gstin_conflict and bool(supplier_gstin)
+        if gstin_conflict_candidate:
+            years = sorted({_record_financial_year(row) for row in records})
+            waiver = _key_part(invoice_no)
+            exposure_key = f"candidate:{waiver}:{','.join(years)}"
+            aggregation_basis = "candidate_match"
+        else:
+            exposure_key = _invoice_group(supplier_gstin, invoice_no)
+            aggregation_basis = "transaction"
     else:
         exposure_key = f"return:{comparison}:{','.join(periods)}"
         aggregation_basis = "return_total"
@@ -264,52 +306,145 @@ def _discrepancy(
         "potential_revenue_impact": _money(impact),
         "exposure_key": exposure_key,
         "aggregation_basis": aggregation_basis,
+        "gstin_conflict_candidate": gstin_conflict_candidate,
+        "duplicate_confidence": None,
         "clerical_candidate": clerical,
         "timing_only": timing,
         "duplicate": duplicate,
         "requires_professional_review": True,
+        "requires_investigation": gstin_conflict_candidate,
         "explanation": explanation,
     }
 
 
+def _gstin_conflict_records(records: list[GstRecord]) -> set[str]:
+    """Find invoice references that appear under different GSTINs in one year."""
+    buckets: dict[tuple[str, str, str], set[str]] = {}
+    for record in records:
+        if record.source_type in {"gstr3b", "gstr9", "payment_record"}:
+            continue
+        gstin = _key_part(record.supplier_gstin)
+        if not gstin:
+            continue
+        key = (record.source_type, _key_part(record.invoice_no), _record_financial_year(record))
+        buckets.setdefault(key, set()).add(gstin)
+    conflicted: set[str] = set()
+    for record in records:
+        key = (record.source_type, _key_part(record.invoice_no), _record_financial_year(record))
+        gstins = buckets.get(key, set())
+        if len(gstins) > 1:
+            conflicted.add(record.record_id)
+    return conflicted
+
+
 def _duplicates(records: list[GstRecord]) -> list[dict]:
-    groups: dict[tuple[str, str, str], list[GstRecord]] = {}
+    """Group by document type, supplier, invoice, year and amendment lineage.
+
+    A duplicate is confirmed only when the identity and all amounts match. Rows
+    that share an invoice reference but differ in date, amount, year, supplier or
+    lineage are suspected duplicates that need investigation.
+    """
+    conflicted = _gstin_conflict_records(records)
+    groups: dict[tuple[str, ...], list[GstRecord]] = {}
     for record in records:
         if record.source_type in {"gstr3b", "gstr9", "payment_record"}:
             continue
         if record.document_status == "cancelled":
             continue
-        groups.setdefault((record.source_type, *_invoice_key(record)), []).append(record)
+        if record.record_id in conflicted:
+            continue
+        key = (
+            record.source_type,
+            _supplier_identity(record),
+            _key_part(record.invoice_no),
+            _record_financial_year(record),
+            _lineage(record),
+        )
+        groups.setdefault(key, []).append(record)
     found: list[dict] = []
     for rows in groups.values():
         if len(rows) < 2:
             continue
-        excess = sum((_tax_total(row) for row in rows[1:]), ZERO)
         first = rows[0]
-        found.append(
-            _discrepancy(
-                kind="duplicate_record",
-                comparison=f"duplicate:{first.source_type}",
-                classification="duplicate_record",
-                records=rows,
-                differences={
-                    "taxable_value": "0.00",
-                    "cgst": "0.00",
-                    "sgst": "0.00",
-                    "igst": "0.00",
-                    "cess": "0.00",
-                    "total_tax": _money(excess),
-                },
-                impact=ZERO,
-                duplicate=True,
-                invoice_no=first.invoice_no,
-                supplier_gstin=first.supplier_gstin,
-                explanation=(
-                    f"{len(rows)} records share one invoice in {first.source_type}; "
-                    "the repeated rows may double count the same transaction."
-                ),
-            )
+        amounts = {(row.taxable_value, row.cgst, row.sgst, row.igst, row.cess) for row in rows}
+        dates = {(row.document_date or "").strip() for row in rows}
+        same_amounts = len(amounts) == 1
+        same_date = len(dates) == 1
+        known_supplier = _supplier_identity(first) != "unknown"
+        confirmed = same_amounts and same_date and known_supplier
+        excess = sum((_tax_total(row) for row in rows[1:]), ZERO)
+        entry = _discrepancy(
+            kind="duplicate_record" if confirmed else "suspected_duplicate_record",
+            comparison=f"duplicate:{first.source_type}",
+            classification="duplicate_record" if confirmed else "suspected_duplicate",
+            records=rows,
+            differences={
+                "taxable_value": "0.00",
+                "cgst": "0.00",
+                "sgst": "0.00",
+                "igst": "0.00",
+                "cess": "0.00",
+                "total_tax": _money(excess),
+            },
+            impact=ZERO,
+            duplicate=True,
+            invoice_no=first.invoice_no,
+            supplier_gstin=first.supplier_gstin,
+            explanation=(
+                f"{len(rows)} records share one invoice reference in {first.source_type}. "
+                + (
+                    "Supplier, financial year, document type and amounts match; treat as a "
+                    "confirmed duplicate pending review."
+                    if confirmed
+                    else "Supplier, date or amounts are missing or inconsistent; treat this "
+                    "only as a suspected duplicate requiring investigation, not as a merge "
+                    "of unrelated transactions."
+                )
+            ),
         )
+        entry["duplicate_confidence"] = "confirmed" if confirmed else "suspected"
+        found.append(entry)
+
+    # Same invoice reference under different GSTINs in one document type and year.
+    buckets: dict[tuple[str, str, str], list[GstRecord]] = {}
+    for record in records:
+        if record.source_type in {"gstr3b", "gstr9", "payment_record"}:
+            continue
+        if record.document_status == "cancelled":
+            continue
+        if record.record_id not in conflicted:
+            continue
+        key = (record.source_type, _key_part(record.invoice_no), _record_financial_year(record))
+        buckets.setdefault(key, []).append(record)
+    for rows in buckets.values():
+        first = rows[0]
+        entry = _discrepancy(
+            kind="gstin_candidate_match",
+            comparison=f"gstin_conflict:{first.source_type}",
+            classification="candidate_match_requires_investigation",
+            records=rows,
+            differences={
+                "taxable_value": "0.00",
+                "cgst": "0.00",
+                "sgst": "0.00",
+                "igst": "0.00",
+                "cess": "0.00",
+                "total_tax": "0.00",
+            },
+            impact=ZERO,
+            duplicate=True,
+            invoice_no=first.invoice_no,
+            supplier_gstin=first.supplier_gstin,
+            gstin_conflict=True,
+            explanation=(
+                "The same invoice reference appears with different GSTINs in "
+                f"{first.source_type} for {_record_financial_year(first)}. This is a "
+                "candidate match for investigation; do not merge the records or treat "
+                "them as confirmed duplicates."
+            ),
+        )
+        entry["duplicate_confidence"] = "suspected"
+        found.append(entry)
     return found
 
 
@@ -323,13 +458,20 @@ def _pair_context(
 
 
 def _compare_one_pair(
-    a: GstRecord, b: GstRecord, source_a: str, source_b: str, comparison: str
+    a: GstRecord,
+    b: GstRecord,
+    source_a: str,
+    source_b: str,
+    comparison: str,
+    *,
+    candidate_match: bool = False,
 ) -> list[dict]:
     diff, totals = _pair_context(a, b, source_a, source_b)
     total_diff = totals["total"]
     taxable_diff = totals["taxable"]
     found: list[dict] = []
     gstin_differs = _key_part(a.supplier_gstin) != _key_part(b.supplier_gstin)
+    conflict = candidate_match or gstin_differs
     if gstin_differs:
         found.append(
             _discrepancy(
@@ -341,10 +483,12 @@ def _compare_one_pair(
                 impact=ZERO,
                 invoice_no=a.invoice_no or b.invoice_no,
                 supplier_gstin=a.supplier_gstin or b.supplier_gstin,
+                gstin_conflict=True,
                 explanation=(
                     f"The same invoice reference appears in {source_a} and {source_b} "
-                    "with different GSTINs. Treat this as a reporting mismatch until "
-                    "the correct GSTIN is confirmed from the invoice."
+                    "with different GSTINs. Treat this as a reporting mismatch and a "
+                    "candidate match for investigation until the correct GSTIN is "
+                    "confirmed from the invoice."
                 ),
             )
         )
@@ -419,9 +563,15 @@ def _compare_one_pair(
             impact=abs(total_diff) if total_diff != ZERO else abs(taxable_diff),
             invoice_no=a.invoice_no,
             supplier_gstin=a.supplier_gstin,
+            gstin_conflict=conflict,
             explanation=(
                 f"{source_a} and {source_b} differ for this invoice. "
                 "The difference is unexplained until reviewed."
+                + (
+                    " GSTINs differ, so this is also a candidate match requiring investigation."
+                    if conflict
+                    else ""
+                )
             ),
         )
     )
@@ -431,6 +581,7 @@ def _compare_one_pair(
 def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> list[dict]:
     rows_a = [row for row in records if row.source_type == source_a]
     rows_b = [row for row in records if row.source_type == source_b]
+    conflicted = _gstin_conflict_records(records)
     if not rows_a or not rows_b:
         return []
     comparison = f"{source_a}__{source_b}"
@@ -462,11 +613,17 @@ def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> lis
     for invoice in sorted(set(unmatched_a_by_invoice) & set(unmatched_b_by_invoice)):
         left = unmatched_a_by_invoice[invoice]
         right = unmatched_b_by_invoice[invoice]
-        for a, b in zip(left, right, strict=False):
-            used_a.add(a.record_id)
-            used_b.add(b.record_id)
-            context = _compare_one_pair(a, b, source_a, source_b, comparison)
-            found.extend(context)
+        # Only pair unique references in the same financial year. Ambiguous
+        # references stay separate so unrelated transactions are not merged.
+        if len(left) != 1 or len(right) != 1:
+            continue
+        a, b = left[0], right[0]
+        if _record_financial_year(a) != _record_financial_year(b):
+            continue
+        used_a.add(a.record_id)
+        used_b.add(b.record_id)
+        context = _compare_one_pair(a, b, source_a, source_b, comparison, candidate_match=True)
+        found.extend(context)
 
     for key in sorted(set(by_key_a) | set(by_key_b)):
         a = by_key_a.get(key)
@@ -495,8 +652,15 @@ def _compare_pair(records: list[GstRecord], source_a: str, source_b: str) -> lis
                 impact=_tax_total(present),
                 invoice_no=present.invoice_no,
                 supplier_gstin=present.supplier_gstin,
+                gstin_conflict=present.record_id in conflicted,
                 explanation=(
                     f"This invoice is recorded in {present.source_type} and absent from {other}."
+                    + (
+                        " The same invoice reference also appears under another GSTIN; "
+                        "this is a candidate match requiring investigation."
+                        if present.record_id in conflicted
+                        else ""
+                    )
                 ),
             )
         )
@@ -1080,6 +1244,12 @@ def _aggregate_discrepancies(discrepancies: list[dict], records: list[GstRecord]
     clerical_entries = [entry for entry in discrepancies if entry["clerical_candidate"]]
     timing_entries = [entry for entry in discrepancies if entry["timing_only"]]
     duplicate_entries = [entry for entry in discrepancies if entry["duplicate"]]
+    confirmed_duplicates = [
+        entry for entry in duplicate_entries if entry["duplicate_confidence"] == "confirmed"
+    ]
+    suspected_duplicates = [
+        entry for entry in duplicate_entries if entry["duplicate_confidence"] == "suspected"
+    ]
     exposure_entries = [
         entry
         for entry in discrepancies
@@ -1089,14 +1259,32 @@ def _aggregate_discrepancies(discrepancies: list[dict], records: list[GstRecord]
         and Decimal(entry["potential_revenue_impact"]) > ZERO
     ]
     transaction_entries = [
-        entry for entry in exposure_entries if entry["aggregation_basis"] == "transaction"
+        entry
+        for entry in exposure_entries
+        if entry["aggregation_basis"] in {"transaction", "candidate_match"}
     ]
     return_entries = [
         entry for entry in exposure_entries if entry["aggregation_basis"] == "return_total"
     ]
     duplicate_total = sum(
-        (Decimal(entry["differences"]["total_tax"]) for entry in duplicate_entries), ZERO
+        (Decimal(entry["differences"]["total_tax"]) for entry in confirmed_duplicates), ZERO
     )
+    suspected_duplicate_total = sum(
+        (Decimal(entry["differences"]["total_tax"]) for entry in suspected_duplicates), ZERO
+    )
+    candidate_entries = [
+        entry
+        for entry in discrepancies
+        if entry["aggregation_basis"] == "candidate_match"
+        and (not entry["duplicate"] or entry["kind"] == "gstin_candidate_match")
+        and not entry["clerical_candidate"]
+        and not entry["timing_only"]
+    ]
+    candidate_exposure_entries = [
+        entry for entry in candidate_entries if Decimal(entry["potential_revenue_impact"]) > ZERO
+    ]
+    candidate_groups = {entry["exposure_key"] for entry in candidate_entries}
+    candidate_total = grouped_max(candidate_exposure_entries, "potential_revenue_impact")
     transaction_total = grouped_max(transaction_entries, "potential_revenue_impact")
     # Return-total differences can overlap across monthly and annual comparisons.
     # Count the largest return-level difference per financial year only; never add
@@ -1127,6 +1315,11 @@ def _aggregate_discrepancies(discrepancies: list[dict], records: list[GstRecord]
         "timing_difference_total": _money(timing_total),
         "timing_difference_count": len({entry["exposure_key"] for entry in timing_entries}),
         "duplicate_record_total": _money(duplicate_total),
+        "duplicate_record_count": len({entry["exposure_key"] for entry in confirmed_duplicates}),
+        "suspected_duplicate_total": _money(suspected_duplicate_total),
+        "suspected_duplicate_count": len({entry["exposure_key"] for entry in suspected_duplicates}),
+        "gstin_candidate_match_total": _money(candidate_total),
+        "gstin_candidate_match_count": len(candidate_groups),
         "transaction_exposure_group_count": len(transaction_groups),
         "reporting_mismatch_count": len(
             [entry for entry in discrepancies if entry["classification"] == "reporting_mismatch"]

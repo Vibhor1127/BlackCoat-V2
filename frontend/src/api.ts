@@ -1259,6 +1259,7 @@ export interface GstRecordInput {
   tax_period: string
   invoice_no: string
   supplier_gstin?: string
+  supplier_name?: string
   recipient_gstin?: string
   document_date?: string | null
   taxable_value?: string
@@ -1269,6 +1270,8 @@ export interface GstRecordInput {
   cess?: string
   amendment_of?: string | null
   amendment_kind?: string | null
+  document_status?: 'active' | 'cancelled'
+  reversal_of?: string | null
   source_reference?: string
 }
 
@@ -1281,6 +1284,7 @@ export interface GstRecordRef {
 }
 
 export interface GstDiscrepancyView {
+  discrepancy_id: string
   kind: string
   classification: string
   invoice_no: string
@@ -1289,6 +1293,12 @@ export interface GstDiscrepancyView {
   records: GstRecordRef[]
   differences: Record<string, string>
   potential_revenue_impact: string
+  exposure_key?: string
+  aggregation_basis?: string
+  duplicate_confidence?: 'confirmed' | 'suspected' | null
+  gstin_conflict_candidate?: boolean
+  requires_investigation?: boolean
+  overlaps_with?: string[]
   clerical_candidate: boolean
   timing_only: boolean
   duplicate: boolean
@@ -1321,9 +1331,12 @@ export interface GstDemandAnalysis {
 
 export interface GstReconciliationResult {
   tax_period: string | null
-  records: Array<GstRecordRef & { supplier_gstin: string; recipient_gstin: string; taxable_value: string; cgst: string; sgst: string; igst: string; cess: string; total_tax: string }>
+  records: Array<GstRecordRef & { supplier_gstin: string; recipient_gstin: string; document_status?: string; reversal_of?: string | null; taxable_value: string; cgst: string; sgst: string; igst: string; cess: string; total_tax: string }>
   discrepancies: GstDiscrepancyView[]
   notes: GstNoteReconciliation[]
+  payments?: Array<Record<string, unknown>>
+  itc_reversals?: Array<Record<string, unknown>>
+  amendments?: Array<Record<string, unknown>>
   demand?: GstDemandAnalysis
   summary: {
     record_count: number
@@ -1331,6 +1344,12 @@ export interface GstReconciliationResult {
     gross_potential_revenue_impact: string
     unexplained_difference_total: string
     unexplained_count: number
+    unallocated_return_difference_total?: string
+    overlap_adjusted_total?: string
+    suspected_duplicate_total?: string
+    suspected_duplicate_count?: number
+    gstin_candidate_match_total?: string
+    gstin_candidate_match_count?: number
     clerical_candidate_total: string
     timing_difference_total: string
     duplicate_record_total: string
@@ -1395,4 +1414,216 @@ export function addGstReconciliationNote(matterId: string, runId: string, payloa
 
 export function listGstScenarios(matterId: string): Promise<GstScenarioView[]> {
   return api(reconciliationPath(matterId, 'scenarios'))
+}
+
+export interface IncomeTaxScenario {
+  key: string
+  title: string
+  notice?: string
+  taxpayer_label: string
+  assessment_year?: string
+  financial_year: string
+  declared_income: string
+  bank_transactions: Array<Record<string, string | null>>
+  account_statements: Array<{ account_identity: string; opening_balance: string; closing_balance: string; period_from: string; period_to: string; statement_complete?: boolean; source_reference?: string }>
+}
+
+export interface IncomeTaxRunView {
+  id: string
+  matter_id: string
+  financial_year: string
+  assessment_year: string
+  status: string
+  created_by_id: string
+  created_at: string
+  input: Record<string, unknown>
+  result: {
+    summary: Record<string, string | boolean | number>
+    day_book: Array<Record<string, string | boolean | null>>
+    bank_reconciliation_statement: Array<Record<string, unknown>>
+    receipt_classification_report: Array<Record<string, string | number | boolean>>
+    cash_flow_summary: Array<{ month: string; inflow: string; outflow: string; net: string }>
+    unexplained_transaction_report: Array<Record<string, string | null>>
+    missing_evidence_checklist: Array<{ transaction_id: string | null; issue: string; detail: string }>
+    client_clarification_questions: string[]
+    review_gate: { state: string; reason: string }
+  }
+}
+
+export interface IncomeTaxNoteView {
+  id: string
+  run_id: string
+  matter_id: string
+  transaction_id: string | null
+  kind: string
+  decision: string | null
+  text: string
+  author_user_id: string
+  created_at: string
+}
+
+const incomeTaxPath = (matterId: string, suffix: string) =>
+  `/api/v1/matters/${encodeURIComponent(matterId)}/income-tax/${suffix}`
+
+export function listIncomeTaxRuns(matterId: string): Promise<IncomeTaxRunView[]> {
+  return api(incomeTaxPath(matterId, 'runs'))
+}
+
+export function listIncomeTaxScenarios(matterId: string): Promise<IncomeTaxScenario[]> {
+  return api(incomeTaxPath(matterId, 'scenarios'))
+}
+
+export function createIncomeTaxRun(matterId: string, payload: Record<string, unknown>): Promise<IncomeTaxRunView> {
+  return postJson(incomeTaxPath(matterId, 'runs'), payload)
+}
+
+export function listIncomeTaxNotes(matterId: string, runId: string): Promise<IncomeTaxNoteView[]> {
+  return api(incomeTaxPath(matterId, `runs/${runId}/notes`))
+}
+
+export function addIncomeTaxNote(matterId: string, runId: string, payload: { kind: string; text: string; transaction_id?: string | null; decision?: string | null }): Promise<IncomeTaxNoteView> {
+  return postJson(incomeTaxPath(matterId, `runs/${runId}/notes`), payload)
+}
+
+export interface ImportPreview {
+  adapter: string
+  label: string
+  target?: string
+  sha256: string
+  supported: boolean
+  requires_review: boolean
+  note: string
+  headers: string[]
+  mapping: Record<string, string>
+  accepted_rows: Array<{ row_number: number; record_id: string; normalized: Record<string, string>; original: Record<string, string>; source_reference: string }>
+  rejected_rows: Array<{ row_number: number; reason: string; original: Record<string, string> }>
+  duplicate_rows: Array<{ row_number: number; duplicate_of_row: number | null; reason: string }>
+  row_count: number
+  accepted_count: number
+  rejected_count: number
+  duplicate_count: number
+  ready_to_confirm: boolean
+  original_preserved: boolean
+  original_not_modified: boolean
+}
+
+export interface ImportAdapterView {
+  key: string
+  label: string
+  target: string
+  required: string[]
+  optional: string[]
+  supported: boolean
+  requires_review: boolean
+  note: string
+}
+
+export interface FinancialImportBatchView {
+  id: string
+  adapter: string
+  original_filename: string
+  sha256: string
+  status: string
+  created_at: string
+  confirmed_at: string | null
+  preview: ImportPreview
+}
+
+const importPath = (matterId: string, suffix = '') =>
+  `/api/v1/matters/${encodeURIComponent(matterId)}/financial-imports${suffix}`
+
+export function listImportAdapters(matterId: string): Promise<ImportAdapterView[]> {
+  return api(importPath(matterId, '/adapters'))
+}
+
+export function previewFinancialImport(matterId: string, form: FormData): Promise<ImportPreview> {
+  return api(importPath(matterId, '/preview'), { method: 'POST', headers: csrfHeader(), body: form })
+}
+
+export function confirmFinancialImport(matterId: string, form: FormData): Promise<{ id: string; sha256: string; accepted_rows: ImportPreview['accepted_rows']; notice: string }> {
+  return api(importPath(matterId, '/confirm'), { method: 'POST', headers: csrfHeader(), body: form })
+}
+
+export function listFinancialImports(matterId: string): Promise<FinancialImportBatchView[]> {
+  return api(importPath(matterId))
+}
+
+export interface JudgmentQueueEntry {
+  decision_id: string
+  source_id: string
+  source_version_id: string
+  case_name: string
+  court: string
+  bench: string
+  judgment_date: string | null
+  citation: string
+  sha256: string
+  acquisition_method: string
+  source_url: string
+  review_state: string
+  paragraph_count: number
+  statutory_provisions: string[]
+  topic_candidates: string[]
+}
+
+export function judgmentReviewQueue(): Promise<JudgmentQueueEntry[]> {
+  return api('/api/v1/legal/judgments/review-queue')
+}
+
+export function importJudgmentPdf(form: FormData): Promise<Record<string, unknown>> {
+  return api('/api/v1/legal/judgments/import', { method: 'POST', headers: csrfHeader(), body: form })
+}
+
+export function fetchOfficialJudgment(payload: { url: string; case_name: string; court: string; bench?: string; judgment_date?: string | null; citation?: string; jurisdiction?: string }): Promise<Record<string, unknown>> {
+  return postJson('/api/v1/legal/judgments/fetch-official', payload)
+}
+
+export interface NimConfigView {
+  provider: string
+  enabled: boolean
+  emergency_disabled: boolean
+  approved_model: string
+  model_revision: string
+  capabilities: string[]
+  embedding_dimensions: number | null
+  max_prompt_tokens: number
+  max_output_tokens: number
+  max_monthly_tokens: number
+  max_estimated_cost_usd: string
+  rate_limit_per_minute: number
+  api_key_configured: boolean
+  api_key_returned: boolean
+  health: Record<string, unknown>
+  notice: string
+}
+
+export function getNimConfig(): Promise<NimConfigView> {
+  return api('/api/v1/admin/ai/config')
+}
+
+export function updateNimConfig(payload: Record<string, unknown>): Promise<NimConfigView> {
+  return postJson('/api/v1/admin/ai/config', payload)
+}
+
+export interface IntegratedReportView {
+  matter_id: string
+  generated_at: string
+  bound_financial_runs: { gst_run_id: string | null; income_tax_run_id: string | null }
+  invalidated_reviews: string[]
+  invalidation_notice: string
+  sections: Record<string, unknown>
+  blockers: string[]
+  notice: string
+}
+
+export function getInvestigationReport(matterId: string): Promise<IntegratedReportView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/investigation-report`)
+}
+
+export function getDraftingReadiness(matterId: string): Promise<Record<string, unknown>> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting-readiness`)
+}
+
+export function createLearningExample(matterId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/learning-examples`, payload)
 }

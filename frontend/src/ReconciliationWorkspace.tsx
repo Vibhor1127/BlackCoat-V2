@@ -55,6 +55,14 @@ const KIND_LABEL: Record<string, string> = {
   annual_return_difference: 'Annual return difference (GSTR-1 vs GSTR-9)',
   credit_note_without_original: 'Credit note without original invoice',
   debit_note_without_original: 'Debit note without original invoice',
+  gstin_mismatch: 'GSTIN mismatch candidate',
+  gstin_candidate_match: 'Same invoice under different GSTINs',
+  suspected_duplicate_record: 'Suspected duplicate record',
+  cancelled_invoice_mismatch: 'Cancelled invoice mismatch',
+  payment_without_invoice: 'Payment without invoice',
+  itc_reversal_excess: 'ITC reversal exceeds purchase credit',
+  itc_reversal_without_invoice: 'ITC reversal without invoice',
+  rounding_difference: 'Rounding difference',
 }
 
 const REVIEW_TAGS: Array<[string, (row: GstDiscrepancyView) => boolean]> = [
@@ -62,7 +70,12 @@ const REVIEW_TAGS: Array<[string, (row: GstDiscrepancyView) => boolean]> = [
   ['Potential clerical error', (row) => row.clerical_candidate],
   ['Timing difference', (row) => row.timing_only],
   ['Missing record', (row) => row.kind.includes('without_original') || row.kind === 'missing_record'],
-  ['Duplicate record', (row) => row.duplicate],
+  ['Duplicate record', (row) => row.duplicate && row.duplicate_confidence === 'confirmed'],
+  ['Suspected duplicate / investigate', (row) => row.duplicate_confidence === 'suspected'],
+  ['GSTIN candidate match / investigate', (row) => Boolean(row.gstin_conflict_candidate || row.requires_investigation || row.kind === 'gstin_mismatch')],
+  ['Overlaps another discrepancy view', (row) => (row.overlaps_with?.length ?? 0) > 0],
+  ['Partial payment / reversal / note', (row) => ['payment_without_invoice', 'itc_reversal_excess', 'itc_reversal_without_invoice'].includes(row.kind)],
+  ['Cancelled invoice', (row) => row.kind === 'cancelled_invoice_mismatch'],
   [
     'Unexplained discrepancy / possible unpaid tax (not decided)',
     (row) => row.classification === 'amount_difference' || row.kind === 'supplier_amendment_difference',
@@ -116,9 +129,9 @@ function monthsForYear(year: string): Array<[string, string]> {
   })
 }
 
-function money(value: string): string {
+function money(value: unknown): string {
   const number = Number(value)
-  if (!Number.isFinite(number)) return value
+  if (!Number.isFinite(number)) return String(value)
   return number.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
@@ -148,16 +161,23 @@ function downloadCsv(run: GstReconciliationRunView, notes: GstReconciliationNote
     ['Gross potential revenue impact (not admitted)', run.result.summary.gross_potential_revenue_impact],
     ['Potential clerical candidate total', run.result.summary.clerical_candidate_total],
     ['Timing difference total', run.result.summary.timing_difference_total],
-    ['Duplicate record total', run.result.summary.duplicate_record_total],
+    ['Duplicate record total (confirmed)', run.result.summary.duplicate_record_total],
+    ['Suspected duplicate total', run.result.summary.suspected_duplicate_total ?? '0.00'],
+    ['GSTIN candidate match total', run.result.summary.gstin_candidate_match_total ?? '0.00'],
+    ['Unallocated return difference total', run.result.summary.unallocated_return_difference_total ?? '0.00'],
+    ['Overlap adjusted total', run.result.summary.overlap_adjusted_total ?? '0.00'],
     [],
     ['Discrepancies'],
-    ['Kind', 'Classification', 'Invoice', 'GSTIN', 'Periods', 'Source references', 'Tax differences', 'Potential impact', 'Explanation'],
+    ['Kind', 'Classification', 'Invoice', 'GSTIN', 'Periods', 'Exposure key', 'Overlaps with', 'Duplicate confidence', 'Source references', 'Tax differences', 'Potential impact', 'Explanation'],
     ...run.result.discrepancies.map((row) => [
       row.kind,
       row.classification,
       row.invoice_no,
       row.supplier_gstin,
       row.tax_periods.join(' / '),
+      row.exposure_key ?? '',
+      (row.overlaps_with ?? []).join(' | '),
+      row.duplicate_confidence ?? '',
       row.records.map((record) => `${record.source_type}:${record.record_id}:${record.source_reference}`).join(' | '),
       Object.entries(row.differences).map(([key, value]) => `${key}=${value}`).join('; '),
       row.potential_revenue_impact,
@@ -475,7 +495,9 @@ export function ReconciliationWorkspace({ matter, user }: { matter: MatterView; 
                 <button key={scenario.key} type="button" onClick={() => loadScenario(scenario)}>
                   {scenario.key === 'demand_564000_discrepancy_562'
                     ? 'Demand 5,64,000 with 562 discrepancy'
-                    : 'Supplier amendment 100 to 2'}
+                    : scenario.key === 'supplier_amendment_100_to_2'
+                      ? 'Supplier amendment 100 to 2'
+                      : 'Edge cases workspace'}
                 </button>
               ))}
             </div>
@@ -661,7 +683,11 @@ export function ReconciliationWorkspace({ matter, user }: { matter: MatterView; 
             <article><span>Gross potential revenue impact · not admitted</span><strong>₹ {money(selected.result.summary.gross_potential_revenue_impact)}</strong></article>
             <article><span>Potential clerical candidate</span><strong>₹ {money(selected.result.summary.clerical_candidate_total)}</strong></article>
             <article><span>Timing difference</span><strong>₹ {money(selected.result.summary.timing_difference_total)}</strong></article>
-            <article><span>Duplicate records</span><strong>₹ {money(selected.result.summary.duplicate_record_total)}</strong></article>
+            <article><span>Duplicate records (confirmed)</span><strong>₹ {money(selected.result.summary.duplicate_record_total)}</strong></article>
+            <article><span>Suspected duplicates · investigate</span><strong>₹ {money(selected.result.summary.suspected_duplicate_total ?? '0.00')}</strong></article>
+            <article><span>GSTIN candidate matches</span><strong>₹ {money(selected.result.summary.gstin_candidate_match_total ?? '0.00')}</strong></article>
+            <article><span>Unallocated return differences</span><strong>₹ {money(selected.result.summary.unallocated_return_difference_total ?? '0.00')}</strong></article>
+            <article><span>Overlap-adjusted difference view</span><strong>₹ {money(selected.result.summary.overlap_adjusted_total ?? '0.00')}</strong></article>
             <article className="wide"><span>Unexplained difference · unresolved legal liability</span><strong>₹ {money(selected.result.summary.unexplained_difference_total)}</strong></article>
           </div>
 
@@ -703,6 +729,9 @@ export function ReconciliationWorkspace({ matter, user }: { matter: MatterView; 
                             <strong>{KIND_LABEL[row.kind] ?? row.kind}</strong>
                             <small>{row.invoice_no || 'Financial-year total'} {row.supplier_gstin ? `· ${row.supplier_gstin}` : ''}</small>
                             <p>{row.explanation}</p>
+                            {row.exposure_key && (
+                              <small>Exposure key: {row.exposure_key} · basis: {row.aggregation_basis ?? 'transaction'} · overlaps: {(row.overlaps_with ?? []).length}</small>
+                            )}
                           </td>
                           <td>{row.tax_periods.join(' / ')}</td>
                           <td>
@@ -762,6 +791,85 @@ export function ReconciliationWorkspace({ matter, user }: { matter: MatterView; 
                   </tbody>
                 </table>
               </div>
+            </section>
+          )}
+
+          {(selected.result.payments?.length ?? 0) > 0 && (
+            <section className="recon-section">
+              <h3>Payment reconciliation (partial payments) <span>{selected.result.payments?.length}</span></h3>
+              <div className="recon-table-wrap">
+                <table className="recon-table">
+                  <thead><tr><th>Invoice</th><th>Payment records</th><th>Paid to date</th><th>Invoice amount</th><th>Remaining</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selected.result.payments ?? []).map((row, index) => (
+                      <tr key={`pay-${index}`}>
+                        <td>{row.invoice ? `${String((row.invoice as Record<string, string>).source_type)} · ${String((row.invoice as Record<string, string>).invoice_no)}` : 'Unlinked payment'}</td>
+                        <td>{Array.isArray(row.payment_record_ids) ? (row.payment_record_ids as string[]).join(', ') : String((row.payment as Record<string, string> | undefined)?.record_id ?? '')}</td>
+                        <td>{money(row.paid_to_date)}</td>
+                        <td>{row.invoice_amount == null ? '—' : money(row.invoice_amount)}</td>
+                        <td>{row.remaining_amount == null ? '—' : money(row.remaining_amount)}</td>
+                        <td>{String(row.status ?? '')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {(selected.result.itc_reversals?.length ?? 0) > 0 && (
+            <section className="recon-section">
+              <h3>Partial and excess ITC reversals <span>{selected.result.itc_reversals?.length}</span></h3>
+              <div className="recon-table-wrap">
+                <table className="recon-table">
+                  <thead><tr><th>Reversal records</th><th>Invoice</th><th>Gross ITC</th><th>Reversed</th><th>Net ITC</th><th>Excess</th><th>Status</th></tr></thead>
+                  <tbody>
+                    {(selected.result.itc_reversals ?? []).map((row, index) => (
+                      <tr key={`rev-${index}`}>
+                        <td>{Array.isArray(row.reversal_record_ids) ? (row.reversal_record_ids as string[]).join(', ') : String((row.reversal as Record<string, string> | undefined)?.record_id ?? '')}</td>
+                        <td>{row.invoice ? String((row.invoice as Record<string, string>).invoice_no) : 'Unlinked reversal'}</td>
+                        <td>{row.gross_itc == null ? '—' : money(row.gross_itc)}</td>
+                        <td>{money(row.partial_reversal)}</td>
+                        <td>{row.net_itc == null ? '—' : money(row.net_itc)}</td>
+                        <td>{row.excess_reversal == null ? '—' : money(row.excess_reversal)}</td>
+                        <td>{String(row.status ?? '')}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+
+          {(selected.result.amendments?.length ?? 0) > 0 && (
+            <section className="recon-section">
+              <h3>Supplier amendment lineage <span>{selected.result.amendments?.length}</span></h3>
+              {selected.result.amendments?.map((row, index) => {
+                const amendments = (row.amendments as Array<Record<string, unknown>> | undefined) ?? []
+                return (
+                  <article key={`am-${index}`} className="recon-demand">
+                    <strong>{String(row.invoice_no ?? '')} · {String(row.supplier_gstin ?? '')} · lineage {row.lineage_complete ? 'complete' : 'incomplete'}</strong>
+                    <div className="recon-table-wrap">
+                      <table className="recon-table">
+                        <thead><tr><th>Amendment</th><th>Period</th><th>Tax total</th><th>Difference from original</th></tr></thead>
+                        <tbody>
+                          {amendments.map((am, amIndex) => {
+                            const diff = (am.difference_from_original as Record<string, string> | null) ?? null
+                            return (
+                              <tr key={amIndex}>
+                                <td>{String((am.record as Record<string, string> | undefined)?.record_id ?? '')}</td>
+                                <td>{String(am.tax_period ?? '')}</td>
+                                <td>{money(am.tax_total)}</td>
+                                <td>{diff ? money(diff.total_tax) : 'Original missing'}</td>
+                              </tr>
+                            )
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  </article>
+                )
+              })}
             </section>
           )}
 
@@ -858,7 +966,7 @@ export function ReconciliationWorkspace({ matter, user }: { matter: MatterView; 
             <summary>Evidence traceability · all {selected.result.records.length} source records</summary>
             <div className="recon-table-wrap">
               <table className="recon-table">
-                <thead><tr><th>Record</th><th>Source</th><th>Period</th><th>Invoice</th><th>GSTIN</th><th>Tax (₹)</th><th>Source reference</th></tr></thead>
+                <thead><tr><th>Record</th><th>Source</th><th>Period</th><th>Invoice</th><th>GSTIN</th><th>Status / reversal</th><th>Tax (₹)</th><th>Source reference</th></tr></thead>
                 <tbody>
                   {selected.result.records.map((record) => (
                     <tr key={record.record_id}>
@@ -867,6 +975,7 @@ export function ReconciliationWorkspace({ matter, user }: { matter: MatterView; 
                       <td>{record.tax_period}</td>
                       <td>{record.invoice_no}</td>
                       <td>{record.supplier_gstin || '—'}</td>
+                      <td>{record.document_status ?? 'active'}{(record as typeof record & { reversal_of?: string | null }).reversal_of ? ` · reversal of ${(record as typeof record & { reversal_of?: string | null }).reversal_of}` : ''}</td>
                       <td>{money(record.total_tax)}</td>
                       <td>{record.source_reference || 'No source reference recorded'}</td>
                     </tr>
