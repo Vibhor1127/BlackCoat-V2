@@ -17,7 +17,7 @@ import time
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 from urllib.parse import urlparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import pdfplumber
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
@@ -56,6 +56,12 @@ OFFICIAL_COURT_HOSTS = frozenset(
         "cbic.gov.in",
         "www.cbic.gov.in",
         "taxinformation.cbic.gov.in",
+        "itat.gov.in",
+        "www.itat.gov.in",
+        "incometax.gov.in",
+        "www.incometax.gov.in",
+        "incometaxindia.gov.in",
+        "www.incometaxindia.gov.in",
     }
 )
 
@@ -84,6 +90,34 @@ TOPIC_KEYWORDS: dict[str, tuple[str, ...]] = {
     "natural_justice": ("natural justice", "opportunity of hearing", "audi alteram partem"),
     "limitation": ("limitation", "time-barred", "time barred", "section 107"),
     "condonation_of_delay": ("condonation of delay", "condone the delay", "sufficient cause"),
+    "notice_validity": (
+        "show cause notice",
+        "notice jurisdiction",
+        "invalid notice",
+        "defective notice",
+    ),
+    "reassessment_validity": ("reassessment", "section 147", "section 148", "reason to believe"),
+    "ex_parte_assessment": ("ex parte", "ex-parte", "opportunity of hearing", "section 144"),
+    "unexplained_banking": (
+        "unexplained cash credit",
+        "unexplained bank",
+        "section 68",
+        "section 69a",
+    ),
+    "rectification": ("rectification", "section 154", "mistake apparent from the record"),
+    "penalty_distinction": ("penalty", "section 270a", "section 271", "tax and penalty"),
+    "recovery_stay_hardship": (
+        "stay of recovery",
+        "pre-deposit",
+        "financial hardship",
+        "undue hardship",
+    ),
+    "input_tax_credit_mismatch": (
+        "itc mismatch",
+        "gstr-2a mismatch",
+        "gstr-2b mismatch",
+        "supplier non-compliance",
+    ),
 }
 
 SECTION_PATTERN = re.compile(
@@ -179,6 +213,7 @@ class ReviewQueueEntry(BaseModel):
     paragraph_count: int
     statutory_provisions: list[str]
     topic_candidates: list[str]
+    quarantined: bool = False
 
 
 def _sha256(data: bytes) -> str:
@@ -420,6 +455,8 @@ def _import_pdf(
     except JudgmentIngestError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
 
+    scanned_clean = scan_state == "clean"
+    verification_state = "source_authentic" if scanned_clean else "quarantined_scanner_unavailable"
     source = LegalSource(
         source_key=f"judgment:{_citation_key(case_name, court, citation)[:24]}",
         source_type="judgment",
@@ -432,7 +469,7 @@ def _import_pdf(
         canonical_url=source_url.strip(),
         license_status="official_public_document" if source_url.strip() else "manual_upload",
         reuse_allowed=False,
-        verification_state="source_authentic",
+        verification_state=verification_state,
     )
     db.add(source)
     db.flush()
@@ -444,7 +481,7 @@ def _import_pdf(
         byte_size=len(data),
         source_url=source_url.strip(),
         acquisition_method=acquisition_method,
-        verification_state="source_authentic",
+        verification_state=verification_state,
         professional_review_state="pending",
         version_status="current",
     )
@@ -460,7 +497,7 @@ def _import_pdf(
         citation=citation.strip(),
         jurisdiction=jurisdiction.strip(),
         synthetic=False,
-        verification_state="source_authentic",
+        verification_state=verification_state,
         professional_review_state="pending",
         created_by_id=user.id,
     )
@@ -482,7 +519,7 @@ def _import_pdf(
                 char_count=len(paragraph.text),
                 text_sha256=paragraph.text_sha256,
                 source_verified=False,
-                source_authenticated=True,
+                source_authenticated=scanned_clean,
                 extraction_state="machine_extracted",
                 kind="paragraph",
                 review_state="pending",
@@ -589,6 +626,12 @@ def _validate_official_url(url: str, allowed_hosts: frozenset[str]) -> str:
     parsed = urlparse(url)
     if parsed.scheme != "https":
         raise ValueError("Only HTTPS official repository URLs are allowed")
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError("Invalid port in official repository URL") from exc
+    if port not in (None, 443):
+        raise ValueError("Only HTTPS port 443 is allowed for official repository URLs")
     host = (parsed.hostname or "").casefold()
     if host not in allowed_hosts:
         raise ValueError(f"Host {host or '(missing)'} is not in the official repository allowlist")
@@ -617,6 +660,26 @@ def _validate_resolved_addresses(host: str, resolver: object | None = None) -> N
             raise ValueError("Official host resolves to a non-public address; request blocked")
 
 
+class _ValidatedRedirectHandler(HTTPRedirectHandler):
+    """Validate each redirect destination before urllib connects to it."""
+
+    def __init__(self, allowed_hosts: frozenset[str], resolver: object | None = None) -> None:
+        super().__init__()
+        self._allowed_hosts = allowed_hosts
+        self._resolver = resolver
+
+    def redirect_request(  # type: ignore[no-untyped-def]
+        self, req, fp, code, msg, headers, newurl
+    ):
+        host = _validate_official_url(newurl, self._allowed_hosts)
+        _validate_resolved_addresses(host, self._resolver)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def _open_request(request: Request, timeout: float, handler: object) -> object:
+    return build_opener(handler).open(request, timeout=timeout)  # type: ignore[arg-type]
+
+
 def fetch_official_pdf(
     url: str,
     *,
@@ -637,7 +700,8 @@ def fetch_official_pdf(
                 headers={"User-Agent": "BlackCoat-Legal-Acquisition/1.0"},
                 method="GET",
             )
-            with urlopen(request, timeout=timeout) as response:  # noqa: S310
+            handler = _ValidatedRedirectHandler(allowed_hosts, resolver)
+            with _open_request(request, timeout, handler) as response:  # type: ignore[attr-defined]
                 final_url = response.geturl()
                 final_host = _validate_official_url(final_url, allowed_hosts)
                 _validate_resolved_addresses(final_host, resolver)
@@ -739,6 +803,11 @@ def judgment_review_queue(
                 paragraph_count=len(passages),
                 statutory_provisions=_provisions(full_text),
                 topic_candidates=_topics(full_text),
+                quarantined=(
+                    version is not None
+                    and version.verification_state
+                    not in ("source_authentic", "professionally_verified")
+                ),
             )
         )
     return entries

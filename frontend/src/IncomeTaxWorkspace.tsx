@@ -16,6 +16,7 @@ import {
   type MatterView,
   type UserView,
 } from './api'
+import { csvCell } from './csv'
 import './reconciliation.css'
 
 const CLASSIFICATIONS = [
@@ -176,9 +177,7 @@ function downloadCsv(run: IncomeTaxRunView, notes: IncomeTaxNoteView[]) {
       note.text,
     ]),
   ]
-  const csv = rows
-    .map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(','))
-    .join('\r\n')
+  const csv = rows.map((row) => row.map(csvCell).join(',')).join('\r\n')
   const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
   const anchor = document.createElement('a')
   anchor.href = url

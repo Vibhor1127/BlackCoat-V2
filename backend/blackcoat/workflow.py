@@ -30,6 +30,7 @@ from .methodology import load_methodology
 from .models import (
     ApprovalDependency,
     AuditEvent,
+    DraftRevision,
     InterviewStatement,
     InvestigationFinding,
     LegalAuthorityLink,
@@ -390,12 +391,24 @@ def invalidate_approvals(
             )
         )
     rows = db.scalars(statement).all()
-    if not rows:
-        return 0
     now = datetime.now(UTC)
     for row in rows:
         row.invalidated_at = now
         row.invalidated_reason = reason
+    # Approved drafts depend on the same material record. Withdraw them too so
+    # an annexure or financial change cannot leave an approved draft looking current.
+    draft_rows = db.scalars(
+        select(DraftRevision).where(
+            DraftRevision.matter_id == matter_id,
+            DraftRevision.status == "advocate_approved",
+            DraftRevision.invalidated_at.is_(None),
+        )
+    ).all()
+    for draft in draft_rows:
+        draft.invalidated_at = now
+        draft.invalidated_reason = reason
+    if not rows and not draft_rows:
+        return 0
     db.add(
         AuditEvent(
             event_type="matter.approvals_invalidated",
@@ -404,7 +417,13 @@ def invalidate_approvals(
             subject_type="matter",
             subject_id=matter_id,
             detail_json=json.dumps(
-                {"reason": reason, "count": len(rows)}, sort_keys=True, separators=(",", ":")
+                {
+                    "reason": reason,
+                    "count": len(rows),
+                    "draft_revisions_invalidated": len(draft_rows),
+                },
+                sort_keys=True,
+                separators=(",", ":"),
             ),
         )
     )

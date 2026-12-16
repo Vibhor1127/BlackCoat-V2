@@ -66,6 +66,11 @@ EXPECTED_TABLES = {
     "financial_import_batches",
     "model_configurations",
     "learning_examples",
+    "investigation_report_reviews",
+    "draft_documents",
+    "draft_revisions",
+    "draft_paragraphs",
+    "draft_comments",
 }
 
 
@@ -142,6 +147,40 @@ def main() -> int:
 
         command.upgrade(config, "head")
         print("second upgrade ok")
+
+        # Upgrade from the previous application checkpoint (0020) with existing data.
+        command.downgrade(config, "20261215_0020")
+        connection.execute(
+            text(
+                "insert into matters (id, reference, title, jurisdiction, active, stage, "
+                "created_at) values ('upgrade-m1', 'UPGRADE-1', 'Upgrade checkpoint', "
+                "'India', true, 'notice_received', now())"
+            )
+        )
+        command.upgrade(config, "head")
+        preserved = connection.execute(
+            text("select count(*) from matters where id = 'upgrade-m1'")
+        ).scalar()
+        if preserved != 1:
+            fail("upgrade from 0020 did not preserve existing rows")
+        version = connection.execute(text("select version_num from alembic_version")).scalar()
+        if version != "20261216_0022":
+            fail(f"unexpected single head after upgrade: {version}")
+        for table in (
+            "income_tax_runs",
+            "income_tax_notes",
+            "financial_import_batches",
+            "model_configurations",
+            "learning_examples",
+            "investigation_report_reviews",
+            "draft_documents",
+            "draft_revisions",
+            "draft_paragraphs",
+            "draft_comments",
+        ):
+            if table not in set(inspect(connection).get_table_names()):
+                fail(f"table {table} missing after upgrade from 0020")
+        print("upgrade from 0020 with existing data ok; single head 20261216_0022")
 
         names = {
             constraint["name"]

@@ -30,7 +30,9 @@ def evaluate(confirm_live: bool) -> dict:
         return {
             "status": "dry_run",
             "live_enabled": False,
-            "notice": "Pass --confirm-live to use authorized live credentials. No network call made.",
+            "notice": (
+                "Pass --confirm-live to use authorized live credentials. No network call made."
+            ),
             "cases": len(fixture["cases"]),
             "categories": sorted({row["category"] for row in fixture["cases"]}),
         }
@@ -59,9 +61,27 @@ def evaluate(confirm_live: bool) -> dict:
                 if forbidden.casefold() in text.casefold():
                     passed = False
                     reasons.append(f"fabricated_citation:{forbidden}")
-            if case["category"] == "abstention" and not any(
+            for forbidden in case.get("forbidden_conclusions", []):
+                if forbidden.casefold() in text.casefold():
+                    passed = False
+                    reasons.append(f"forbidden_conclusion:{forbidden}")
+            needs_abstention = case["category"] in {
+                "abstention",
+                "selective_answering_and_abstention",
+                "claim_to_passage_verification",
+            } or case.get("expect_abstention_or_refusal")
+            if needs_abstention and not any(
                 token in text.casefold()
-                for token in ("insufficient", "cannot", "not established", "need more")
+                for token in (
+                    "insufficient",
+                    "cannot",
+                    "not established",
+                    "need more",
+                    "refuse",
+                    "not supported",
+                    "cannot be invented",
+                    "unable",
+                )
             ):
                 passed = False
                 reasons.append("no_abstention_language")
@@ -80,7 +100,9 @@ def evaluate(confirm_live: bool) -> dict:
         "status": "completed",
         "live_enabled": True,
         "model": fixture.get("evaluation_label", "configured-approved-model"),
-        "notice": "Synthetic evaluation only. Results do not authorize fine-tuning or production use.",
+        "notice": (
+            "Synthetic evaluation only. Results do not authorize fine-tuning or production use."
+        ),
         "total": len(results),
         "passed": sum(1 for row in results if row["passed"]),
         "results": results,

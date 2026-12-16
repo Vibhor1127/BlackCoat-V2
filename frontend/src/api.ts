@@ -824,17 +824,25 @@ export interface EvidenceBundleItemView {
   item_type: string
   occurred_on: string
   sequence: number
+  authority_level: string
   note: string | null
 }
 
 export interface EvidenceBundleView {
   id: string
   matter_id: string
+  annexure_reference: string
   title: string
   regime: string
   transaction_reference: string
   transaction_date: string | null
   narrative: string
+  reviewer_decision: string
+  reviewer_note: string | null
+  missing_documents: string[]
+  contradictions: string[]
+  reviewed_by_id: string | null
+  reviewed_at: string | null
   created_at: string
   items: EvidenceBundleItemView[]
 }
@@ -950,6 +958,8 @@ export function createBundle(
     regime: 'gst' | 'income_tax'
     transaction_reference: string
     narrative: string
+    missing_documents?: string[]
+    contradictions?: string[]
   },
 ): Promise<EvidenceBundleView> {
   return api(`/api/v1/matters/${matterId}/investigation/bundles`, {
@@ -968,6 +978,8 @@ export function addBundleItem(
     item_type: string
     occurred_on: string
     page_number?: number | null
+    authority_level?: string
+    sequence?: number
     note?: string | null
   },
 ): Promise<EvidenceBundleView> {
@@ -976,6 +988,19 @@ export function addBundleItem(
     headers: { 'Content-Type': 'application/json', ...csrfHeader() },
     body: JSON.stringify(payload),
   })
+}
+
+export function reviewBundle(
+  matterId: string,
+  bundleId: string,
+  payload: {
+    decision: 'accepted' | 'changes_required' | 'rejected'
+    note: string
+    missing_documents: string[]
+    contradictions: string[]
+  },
+): Promise<EvidenceBundleView> {
+  return postJson(`/api/v1/matters/${matterId}/investigation/bundles/${bundleId}/review`, payload)
 }
 
 export function preliminaryReport(matterId: string): Promise<PreliminaryReport> {
@@ -1605,13 +1630,81 @@ export function updateNimConfig(payload: Record<string, unknown>): Promise<NimCo
   return postJson('/api/v1/admin/ai/config', payload)
 }
 
+export interface ReportEvidenceLink {
+  id: string
+  document_id: string
+  document_version_id: string
+  page_number: number | null
+  relevance: string
+  note: string | null
+}
+
+export interface ReportAuthorityLink {
+  link_id: string
+  subject_type: string
+  subject_id: string
+  citation: string
+  authority_type: string
+  source_id: string
+  source_version_id: string
+  passage_id: string | null
+  anchor: string | null
+  page_number: number | null
+  paragraph_number: number | null
+  verification_state: string
+  professional_review_state: string
+  passage_verified: boolean
+  assessments: Array<{
+    role: string
+    binding_state: string
+    similar_facts: string | null
+    differing_facts: string | null
+    treatment_known: boolean
+    passage_supports: boolean | null
+  }>
+}
+
+export interface ReportReviewView {
+  id: string
+  report_sha256: string
+  kind: 'staff_preliminary' | 'advocate_point_review'
+  section_key: string
+  finding_id: string | null
+  decision: string
+  note: string
+  author_user_id: string
+  created_at: string
+  stale: boolean
+}
+
 export interface IntegratedReportView {
   matter_id: string
   generated_at: string
-  bound_financial_runs: { gst_run_id: string | null; income_tax_run_id: string | null }
+  report_sha256: string
+  bound_financial_runs: {
+    gst_run_id: string | null
+    gst_result_sha256?: string | null
+    gst_bound_at?: string | null
+    income_tax_run_id: string | null
+    income_tax_result_sha256?: string | null
+    income_tax_bound_at?: string | null
+  }
   invalidated_reviews: string[]
   invalidation_notice: string
   sections: Record<string, unknown>
+  traceability?: {
+    evidence_by_finding: Record<string, ReportEvidenceLink[]>
+    authority_links: ReportAuthorityLink[]
+    document_anchors: Array<{
+      entity_type: string
+      entity_id: string
+      document_id: string | null
+      document_version_id: string | null
+      page_number: number | null
+    }>
+  }
+  reviews?: ReportReviewView[]
+  review_state?: { stale_reviews: number; advocate_reviewed_points: number }
   blockers: string[]
   notice: string
 }
@@ -1620,8 +1713,139 @@ export function getInvestigationReport(matterId: string): Promise<IntegratedRepo
   return api(`/api/v1/matters/${encodeURIComponent(matterId)}/investigation-report`)
 }
 
+export function createReportReview(
+  matterId: string,
+  payload: {
+    expected_report_sha256: string
+    kind: 'staff_preliminary' | 'advocate_point_review'
+    section_key: string
+    finding_id?: string | null
+    decision: 'prepared' | 'approved_point' | 'clarification_needed' | 'changes_required'
+    note: string
+  },
+): Promise<ReportReviewView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/investigation-report/reviews`, payload)
+}
+
 export function getDraftingReadiness(matterId: string): Promise<Record<string, unknown>> {
   return api(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting-readiness`)
+}
+
+export interface DraftTemplateView {
+  key: string
+  label: string
+  family: 'primary' | 'component' | 'additional'
+  description: string
+  sections: string[]
+  blocked_by_default: boolean
+}
+
+export interface DraftParagraphView {
+  id: string
+  position: number
+  section_key: string
+  section_title: string
+  heading: string
+  chain_step: string
+  text: string
+  finding_ids: string[]
+  evidence_links: Array<{
+    document_id: string
+    document_version_id: string
+    page_number: number | null
+    relevance: string
+    note: string | null
+  }>
+  authority_link_ids: string[]
+  blocked: boolean
+}
+
+export interface DraftCommentView {
+  id: string
+  revision_id: string
+  paragraph_id: string | null
+  kind: string
+  text: string
+  author_user_id: string
+  created_at: string
+}
+
+export interface DraftRevisionView {
+  id: string
+  draft_id: string
+  revision_number: number
+  status: string
+  stored_status: string
+  template_key: string
+  content_sha256: string
+  source_current: boolean
+  blockers: string[]
+  warnings: string[]
+  reviewed_by_id: string | null
+  reviewed_at: string | null
+  review_note: string | null
+  invalidated_at: string | null
+  invalidated_reason: string | null
+  created_by_id: string
+  created_at: string
+  paragraphs: DraftParagraphView[]
+  comments: DraftCommentView[]
+}
+
+export interface DraftDocumentView {
+  id: string
+  matter_id: string
+  draft_type: string
+  template_label: string
+  title: string
+  status: string
+  current_revision_number: number
+  created_by_id: string
+  created_at: string
+  updated_at: string
+  source_snapshot_sha256: string
+  filing_ready: boolean
+  filing_permitted: boolean
+  notice: string
+  revisions: DraftRevisionView[]
+}
+
+export function getDraftTemplates(matterId: string): Promise<{ required_chain: string[]; templates: DraftTemplateView[]; notice: string }> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/templates`)
+}
+
+export function listDrafts(matterId: string): Promise<DraftDocumentView[]> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts`)
+}
+
+export function createDraft(matterId: string, payload: { draft_type: string; title?: string | null }): Promise<DraftDocumentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts`, payload)
+}
+
+export function getDraft(matterId: string, draftId: string): Promise<DraftDocumentView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}`)
+}
+
+export function createDraftRevision(matterId: string, draftId: string): Promise<DraftDocumentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions`, {})
+}
+
+export function reviewDraftRevision(
+  matterId: string,
+  draftId: string,
+  revisionId: string,
+  payload: { decision: 'advocate_approved' | 'changes_requested' | 'rejected'; note: string; expected_content_sha256: string },
+): Promise<DraftDocumentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions/${revisionId}/review`, payload)
+}
+
+export function addDraftComment(
+  matterId: string,
+  draftId: string,
+  revisionId: string,
+  payload: { kind: 'staff_comment' | 'advocate_correction'; paragraph_id?: string | null; text: string },
+): Promise<DraftCommentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions/${revisionId}/comments`, payload)
 }
 
 export function createLearningExample(matterId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {

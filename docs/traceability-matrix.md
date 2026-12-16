@@ -106,9 +106,9 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 34 | Interconnected 11-part drafting structure | Partial | Six drafting guidelines and extractive answers; no draft generator | M7 |
-| 35 | Document generation with placeholders | Partial | Documents can be stored and downloaded; nothing is generated | M7 |
-| 36 | Independent review that challenges the draft | Partial | `verify_answer` re-resolves citations independently; no statutory, temporal or factual review | M7 |
+| 34 | Interconnected 11-part drafting structure | Implemented (deterministic skeletons) | `drafting.py` builds connected paragraphs from reviewed facts, evidence, issues, verified provisions/authorities, adverse-authority analysis and remedies with the exact 8-step chain; blockers replace unresolved law; ADR 0030 | M7 |
+| 35 | Document generation with placeholders | Implemented (governed drafts) | Primary and component templates produce paragraph-level drafts with finding/evidence/authority links; append-only hashed revisions; nothing is filed or sent | M7 |
+| 36 | Independent review that challenges the draft | Partial | Exact-version advocate approval, staff comments, advocate corrections, blocker enforcement and source-change invalidation exist; independent statutory/temporal review is still missing | M7 |
 
 ## Part VII — workflow and roles
 
@@ -143,8 +143,8 @@ this batch, 90% coverage, 1633 searchable passages, 49-case retrieval benchmark.
 
 | § | Requirement | State | Evidence or gap | Milestone |
 | --- | --- | --- | --- | --- |
-| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Login, dashboard, matters, documents, legal research, workflow, interview and investigation screens; light/dark; browser-checked at 1440 px and 390 px; no drafting or learning screens | M2/M7 |
-| 52 | Matter workspace with source-level traceability | Partial | Interview evidence and the finding chain cite an exact document version and page; the report aggregates the record but is not a drafting workspace | M2 |
+| 51 | Professional workspaces, light/dark, evidence and risk indicators | Partial | Added Report and Drafting workspaces with annexure tab, blockers, hashes and role gates; light/dark; browser-checked at 1440 px and 390 px with no horizontal overflow; learning screen still missing | M2/M7 |
+| 52 | Matter workspace with source-level traceability | Implemented (report and drafts) | Report traceability maps findings to exact document versions/pages and governed authority passages; draft paragraphs carry finding/evidence/authority ids; browser navigation verified | M2 |
 
 ## Part XI — delivery and quality
 
@@ -186,4 +186,7 @@ transmission, no model training, advocate approval before any external act.
 | 62 | GST workspace edge cases | Implemented | Payments, ITC reversals, amendment lineage, cancelled invoice, GSTIN candidates, overlaps, unallocated differences; browser-verified | M2 |
 | 63 | Judicial knowledge import workspace | Implemented (API + UI) | Upload/fetch/queue/review/inspection, SSRF resolved-address checks, scanner quarantine path; no authentic judgment acquired | M3 |
 | 64 | NIM configuration and evaluation | Controlled readiness | Admin config, secret never returned, emergency disable, approved-model gate, synthetic evaluation script; live inference blocked | M5 |
-| 65 | Integrated report, drafting readiness, learning foundation | Backend foundations | Bound 15-section report with invalidation; drafting chain/blockers; learning capture with authorization; no report/draft UI, no training | M6/M7 |
+| 65 | Integrated report, drafting readiness, learning foundation | Implemented (UI + backend foundations) | Hashed 15-section report with evidence/authority traceability and point-wise reviews; deterministic drafting and annexure workspaces with exact-hash approval and invalidation; learning capture with authorization/anonymization; no training | M6/M7 |
+| 66 | PostgreSQL verification and security hardening | Implemented | PostgreSQL 17.12 + pgvector verification, single head 0022, concurrency locking, quarantine gates, redirect SSRF checks, import limits and formula guards; ADR 0029 | M4 |
+| 67 | Professional drafting methodology and annexure engine | Implemented (deterministic) | Papa baseline chain enforced in draft paragraphs; stable annexure references, chronology ordering, evidence authority levels, missing/contradicted documents and reviewer decisions; no generative draft or filing | M7 |
+| 68 | NIM retrieval evaluation and governed learning | Controlled readiness | 13 synthetic cases across 12 categories with abstention/citation/conclusion checks; learning categories and authorization/anonymization gates; no live inference or training | M8/M9 |

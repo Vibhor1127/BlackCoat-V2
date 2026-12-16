@@ -111,6 +111,38 @@ def _audit(
     )
 
 
+def _invalidate_argument_approval(
+    db: DbDependency,
+    user: CurrentUser,
+    matter_id: str,
+    argument_id: str,
+    reason: str,
+) -> int:
+    """Withdraw an active argument approval while keeping its history for audit."""
+    rows = db.scalars(
+        select(LegalArgument)
+        .where(
+            LegalArgument.id == argument_id,
+            LegalArgument.matter_id == matter_id,
+            LegalArgument.status.in_(("verified", "advocate_approved")),
+        )
+        .with_for_update()
+    ).all()
+    for row in rows:
+        previous = row.status
+        row.status = "potential"
+        _audit(
+            db,
+            user,
+            matter_id,
+            "reasoning.argument_approval_invalidated",
+            "legal_argument",
+            row.id,
+            {"previous_status": previous, "reason": reason},
+        )
+    return len(rows)
+
+
 def _finding(db: DbDependency, matter_id: str, finding_id: str) -> InvestigationFinding:
     row = db.scalar(
         select(InvestigationFinding).where(
@@ -347,6 +379,14 @@ def link_authority(
         subject_id=payload.subject_id,
         broad=payload.link_role == "contradicts",
     )
+    if payload.subject_type == "argument" and payload.link_role == "contradicts":
+        _invalidate_argument_approval(
+            db,
+            user,
+            matter_id,
+            payload.subject_id,
+            "A contrary authority was linked after the argument review",
+        )
     db.commit()
     return _link_view(db, link)
 
@@ -485,6 +525,21 @@ def assess_authority(
         assessment.id,
         {"link": link.id, "role": payload.role, "binding": payload.binding_state},
     )
+    if link.subject_type == "argument" and payload.role in {"adverse", "distinguishable"}:
+        invalidate_approvals(
+            db,
+            matter_id,
+            "An adverse or distinguishable authority assessment was recorded",
+            user.id,
+            broad=True,
+        )
+        _invalidate_argument_approval(
+            db,
+            user,
+            matter_id,
+            link.subject_id,
+            "An adverse or distinguishable authority assessment was recorded",
+        )
     db.commit()
     return _assessment_view(assessment)
 
@@ -1085,6 +1140,9 @@ def review_argument(
             status.HTTP_403_FORBIDDEN,
             "Professional authority is required to approve an argument",
         )
+    # Serialise with authority links and other material changes: the same
+    # matter row is locked before the contrary-authority check and held to commit.
+    db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
     row = db.scalar(
         select(LegalArgument).where(
             LegalArgument.id == argument_id, LegalArgument.matter_id == matter_id

@@ -781,3 +781,59 @@ GST edge-case scenario. Temporary servers and database removed.
 
 **Still blocked.** No official judgment PDF supplied or downloaded. No NIM API
 key or approved model. Priority 6–8 have backend foundations only; no training.
+
+## 16 December 2026 — PostgreSQL verification, report workspace, governed drafting and annexures
+
+**Priority 0 PostgreSQL and hardening (ADR 0029).** Verified PostgreSQL 17.12 and
+pgvector 1.0.0 on isolated test databases. Upgrade, downgrade to base, re-upgrade,
+schema drift, upgrade from `0020` with data preserved, constraints, FTS and
+concurrent job claims passed. The migration chain has one head,
+`20261216_0020 -> 0021 -> 0022`; no duplicate `0021` exists. Five real PostgreSQL
+concurrency tests passed. Argument-review locking and contrary-authority
+invalidation were fixed; new financial runs and confirmed imports now withdraw
+dependent approvals. Judgment redirects are validated before connection on
+HTTPS port 443, quarantined sources cannot be reviewed or downloaded, and CSV/XLSX
+imports enforce strict parsing, row/column/decompression limits and formula guards.
+
+**Priority 1 report workspace (ADR 0030).** The 15-section report now returns a
+report hash, exact run/result hashes, evidence-by-finding traceability with exact
+document version and page, governed authority passages with assessment roles and
+findings, and point-wise reviews. Staff record preliminary findings; an authorised
+advocate records point-wise approval bound to the report hash. Material changes
+make earlier reviews stale. The Report screen shows all sections, blockers,
+stale-review state and finding-to-evidence navigation.
+
+**Priorities 2–4 governed drafting and annexures (ADR 0030).** Deterministic
+templates cover GST/Income Tax replies and appeals, preliminary objections,
+statement of facts, grounds, written submissions, annexure index and prayer.
+Rectification, condonation, stay, early fixation and additional submissions are
+structural templates with jurisdiction conclusions blocked. Every ground uses
+FACT → EVIDENCE → LEGAL_ISSUE → STATUTORY_PROVISION → VERIFIED_AUTHORITY →
+APPLICATION_TO_FACTS → COUNTERARGUMENT → REMEDY. Revisions carry content and
+source hashes, block approval while blockers remain, require exact-version
+professional approval and are invalidated by material record or annexure changes.
+Annexures carry a stable reference, exact versions/pages, transaction dates,
+authority levels, missing documents, contradictions and reviewer decisions.
+
+**Priorities 5–7 knowledge, NIM and learning (ADR 0030).** Research categories and
+official ITAT/Income Tax hosts were added without inventing judgments. NIM
+readiness covers embeddings, semantic/FTS/hybrid retrieval, reranking,
+claim-to-passage checks, abstention and adversarial authority cases (13 synthetic
+cases, 12 categories); live inference stays disabled. Learning examples now
+capture staff findings, advocate corrections, rejected arguments, missing
+evidentiary links, structure, citation and reasoning corrections, preferences and
+counterarguments; training eligibility requires authorization and anonymization.
+
+**Checked.** Backend: 243 collected; 238 passed and 5 PostgreSQL concurrency tests
+skipped without the URL; with the URL all 5 passed. Coverage 91.07% (85% gate);
+Ruff format/check clean for changed backend and migration code. Migration 0022
+passed SQLite and real PostgreSQL verification. Frontend lint, typecheck, 17
+Vitest tests and production build passed. Browser verification on a temporary
+SQLite database (desktop 1440 px and mobile 390 px) covered report sections,
+evidence/authority navigation, staff preliminary review, advocate point review,
+draft creation, exact-hash approval, annexure item addition and dependent draft
+invalidation, revision recreation, and contributor/viewer permissions. Temporary
+servers and database were removed.
+
+**Still blocked.** No official judgment PDF was acquired. No authorized NIM key or
+approved model exists, so live inference and embeddings remain disabled.

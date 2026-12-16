@@ -684,6 +684,14 @@ class EvidenceBundle(Base):
         DateTime(timezone=True), nullable=True
     )
     narrative: Mapped[str] = mapped_column(Text, default="")
+    reviewer_decision: Mapped[str] = mapped_column(String(30), default="pending")
+    reviewer_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    missing_documents_json: Mapped[str] = mapped_column(Text, default="[]")
+    contradictions_json: Mapped[str] = mapped_column(Text, default="[]")
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
@@ -706,6 +714,7 @@ class EvidenceBundleItem(Base):
     item_type: Mapped[str] = mapped_column(String(60))
     occurred_on: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     sequence: Mapped[int] = mapped_column(Integer, default=0)
+    authority_level: Mapped[str] = mapped_column(String(40), default="staff_listed")
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     added_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
@@ -1188,8 +1197,137 @@ class LearningExample(Base):
     accepted_argument: Mapped[bool | None] = mapped_column(nullable=True)
     rejected_argument: Mapped[bool | None] = mapped_column(nullable=True)
     correctness_kind: Mapped[str] = mapped_column(String(40), default="factual_correctness")
+    learning_category: Mapped[str] = mapped_column(String(40), default="professional_preference")
+    staff_preliminary_finding: Mapped[str] = mapped_column(Text, default="")
+    missing_evidentiary_link: Mapped[str] = mapped_column(Text, default="")
+    structure_improvement: Mapped[str] = mapped_column(Text, default="")
+    citation_error: Mapped[str] = mapped_column(Text, default="")
+    reasoning_improvement: Mapped[str] = mapped_column(Text, default="")
+    professional_preference: Mapped[str] = mapped_column(Text, default="")
+    counterargument_note: Mapped[str] = mapped_column(Text, default="")
+    anonymized: Mapped[bool] = mapped_column(default=False)
+    example_version: Mapped[int] = mapped_column(Integer, default=1)
     training_eligible: Mapped[bool] = mapped_column(default=False)
     data_authorization: Mapped[bool] = mapped_column(default=False)
     data_authorization_note: Mapped[str] = mapped_column(String(500), default="")
     created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class InvestigationReportReview(Base):
+    """Point-wise staff preparation or advocate review bound to one report snapshot."""
+
+    __tablename__ = "investigation_report_reviews"
+    __table_args__ = (Index("ix_report_reviews_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    report_sha256: Mapped[str] = mapped_column(String(64))
+    kind: Mapped[str] = mapped_column(String(30), default="staff_preliminary")
+    section_key: Mapped[str] = mapped_column(String(80), default="")
+    finding_id: Mapped[str | None] = mapped_column(
+        ForeignKey("investigation_findings.id", ondelete="SET NULL"), nullable=True
+    )
+    decision: Mapped[str] = mapped_column(String(30), default="prepared")
+    note: Mapped[str] = mapped_column(Text)
+    author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DraftDocument(Base):
+    """One governed draft container; every revision is append-only."""
+
+    __tablename__ = "draft_documents"
+    __table_args__ = (Index("ix_draft_documents_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    draft_type: Mapped[str] = mapped_column(String(60))
+    template_label: Mapped[str] = mapped_column(String(200), default="")
+    title: Mapped[str] = mapped_column(String(240))
+    status: Mapped[str] = mapped_column(String(30), default="preliminary_skeleton")
+    current_revision_number: Mapped[int] = mapped_column(Integer, default=0)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )
+
+
+class DraftRevision(Base):
+    """Immutable draft revision bound to one source snapshot and content hash."""
+
+    __tablename__ = "draft_revisions"
+    __table_args__ = (
+        UniqueConstraint("draft_id", "revision_number", name="uq_draft_revision_number"),
+        Index("ix_draft_revisions_draft", "draft_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    draft_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_documents.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    revision_number: Mapped[int] = mapped_column(Integer)
+    status: Mapped[str] = mapped_column(String(30), default="preliminary_skeleton")
+    template_key: Mapped[str] = mapped_column(String(60))
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    source_snapshot_json: Mapped[str] = mapped_column(Text, default="{}")
+    blockers_json: Mapped[str] = mapped_column(Text, default="[]")
+    warnings_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    reviewed_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    invalidated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    invalidated_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DraftParagraph(Base):
+    """One paragraph with explicit finding, evidence and authority links."""
+
+    __tablename__ = "draft_paragraphs"
+    __table_args__ = (Index("ix_draft_paragraphs_revision", "revision_id", "position"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_revisions.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    section_key: Mapped[str] = mapped_column(String(60))
+    section_title: Mapped[str] = mapped_column(String(200))
+    heading: Mapped[str] = mapped_column(String(200), default="")
+    chain_step: Mapped[str] = mapped_column(String(40), default="")
+    text: Mapped[str] = mapped_column(Text)
+    finding_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    evidence_links_json: Mapped[str] = mapped_column(Text, default="[]")
+    authority_link_ids_json: Mapped[str] = mapped_column(Text, default="[]")
+    blocked: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DraftComment(Base):
+    """Append-only staff comment or advocate correction on a draft revision."""
+
+    __tablename__ = "draft_comments"
+    __table_args__ = (Index("ix_draft_comments_revision", "revision_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    draft_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_documents.id", ondelete="CASCADE"), index=True
+    )
+    revision_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_revisions.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    paragraph_id: Mapped[str | None] = mapped_column(
+        ForeignKey("draft_paragraphs.id", ondelete="SET NULL"), nullable=True
+    )
+    kind: Mapped[str] = mapped_column(String(30), default="staff_comment")
+    text: Mapped[str] = mapped_column(Text)
+    author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

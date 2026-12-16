@@ -22,6 +22,11 @@ from zipfile import ZipFile
 
 MAX_IMPORT_BYTES = 10 * 1024 * 1024
 MAX_IMPORT_ROWS = 5000
+MAX_XLSX_MEMBERS = 64
+MAX_XLSX_MEMBER_BYTES = 8 * 1024 * 1024
+MAX_XLSX_UNCOMPRESSED_BYTES = 20 * 1024 * 1024
+MAX_XLSX_COLUMNS = 200
+MAX_SHARED_STRINGS = 100_000
 MONEY = Decimal("0.01")
 
 
@@ -176,7 +181,15 @@ def _parse_amount(value: str, field: str) -> str:
 
 def _read_csv(data: bytes) -> list[list[str]]:
     text = data.decode("utf-8-sig", errors="strict")
-    return [list(row) for row in csv.reader(io.StringIO(text))]
+    rows: list[list[str]] = []
+    try:
+        for row in csv.reader(io.StringIO(text), strict=True):
+            rows.append(list(row))
+            if len(rows) > MAX_IMPORT_ROWS + 1:
+                raise ValueError("Import file exceeds the 5,000 row limit")
+    except csv.Error as exc:
+        raise ValueError("CSV file could not be parsed; check the quoting and field size") from exc
+    return rows
 
 
 def _xlsx_cell_value(cell: ElementTree.Element, shared: list[str]) -> str:
@@ -188,7 +201,13 @@ def _xlsx_cell_value(cell: ElementTree.Element, shared: list[str]) -> str:
     if value_node is None or value_node.text is None:
         return ""
     if cell_type == "s":
-        return shared[int(value_node.text)]
+        try:
+            index = int(value_node.text)
+        except ValueError as exc:
+            raise ValueError("Excel shared string reference is invalid") from exc
+        if index < 0 or index >= len(shared):
+            raise ValueError("Excel shared string reference is out of range")
+        return shared[index]
     return value_node.text
 
 
@@ -196,14 +215,31 @@ def _read_xlsx(data: bytes) -> list[list[str]]:
     namespace = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
     try:
         with ZipFile(io.BytesIO(data)) as archive:
+            infos = archive.infolist()
+            if len(infos) > MAX_XLSX_MEMBERS:
+                raise ValueError("Excel workbook contains too many archive members")
+            total_size = 0
+            names: set[str] = set()
+            for info in infos:
+                if info.flag_bits & 0x1:
+                    raise ValueError("Encrypted Excel workbooks are not supported")
+                if info.file_size > MAX_XLSX_MEMBER_BYTES:
+                    raise ValueError("Excel workbook member exceeds the decompression limit")
+                total_size += info.file_size
+                if total_size > MAX_XLSX_UNCOMPRESSED_BYTES:
+                    raise ValueError("Excel workbook exceeds the total decompression limit")
+                names.add(info.filename)
             shared: list[str] = []
-            if "xl/sharedStrings.xml" in archive.namelist():
-                # noqa: S314 - size is capped before parsing; workbook XML is only read in memory.
+            if "xl/sharedStrings.xml" in names:
+                # noqa: S314 - archive sizes are capped above before parsing in memory.
                 root = ElementTree.fromstring(archive.read("xl/sharedStrings.xml"))  # noqa: S314
-                for item in root.findall(f"{namespace}si"):
+                items = root.findall(f"{namespace}si")
+                if len(items) > MAX_SHARED_STRINGS:
+                    raise ValueError("Excel shared string table is too large")
+                for item in items:
                     shared.append("".join(node.text or "" for node in item.iter(f"{namespace}t")))
             sheet_name = "xl/worksheets/sheet1.xml"
-            if sheet_name not in archive.namelist():
+            if sheet_name not in names:
                 raise ValueError("Workbook has no first worksheet")
             root = ElementTree.fromstring(archive.read(sheet_name))  # noqa: S314
     except (ValueError, KeyError):
@@ -212,17 +248,26 @@ def _read_xlsx(data: bytes) -> list[list[str]]:
         raise ValueError("Excel workbook could not be read") from exc
     rows: list[list[str]] = []
     for row in root.iter(f"{namespace}row"):
+        if len(rows) > MAX_IMPORT_ROWS:
+            raise ValueError("Import file exceeds the 5,000 row limit")
+        cells = row.findall(f"{namespace}c")
+        if len(cells) > MAX_XLSX_COLUMNS:
+            raise ValueError("Excel worksheet row has too many columns")
         values: list[str] = []
-        for cell in row.findall(f"{namespace}c"):
+        for cell in cells:
             reference = cell.get("r", "")
             letters = "".join(ch for ch in reference if ch.isalpha())
             column_index = 0
             for letter in letters:
                 column_index = column_index * 26 + (ord(letter.upper()) - 64)
+            if column_index > MAX_XLSX_COLUMNS:
+                raise ValueError("Excel worksheet column is above the supported limit")
             while len(values) < max(column_index - 1, 0):
                 values.append("")
             values.append(_xlsx_cell_value(cell, shared))
         rows.append(values)
+    if len(rows) > MAX_IMPORT_ROWS + 1:
+        raise ValueError("Import file exceeds the 5,000 row limit")
     return rows
 
 

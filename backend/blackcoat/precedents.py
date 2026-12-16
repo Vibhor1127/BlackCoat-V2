@@ -308,6 +308,15 @@ def review_decision(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "A synthetic scenario can never be approved as a legal precedent",
         )
+    version = db.get(LegalSourceVersion, row.source_version_id)
+    if version is None or version.verification_state not in (
+        "source_authentic",
+        "professionally_verified",
+    ):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Judgment source is quarantined or has not passed authenticity verification",
+        )
     row.professional_review_state = payload.decision
     row.verification_state = (
         "professionally_reviewed" if payload.decision == "approved" else "rejected"

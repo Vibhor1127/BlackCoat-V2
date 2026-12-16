@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -13,16 +14,19 @@ from sqlalchemy import select
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .config import Settings, get_settings
-from .matters import require_matter_access
+from .matters import has_professional_authority, require_matter_access
 from .models import (
     AuditEvent,
     AuthorityAssessment,
+    FindingEvidence,
     GstReconciliationRun,
     IncomeTaxNote,
     IncomeTaxRun,
     InvestigationFinding,
+    InvestigationReportReview,
     LegalAuthorityLink,
     LegalCondition,
+    LegalPassage,
     MatterAllegation,
     ModelConfiguration,
     UserRole,
@@ -278,6 +282,86 @@ def integrated_investigation_report(
         for note in notes
         if note.kind.startswith("advocate") and note.run_id != latest_run_id
     ]
+    evidence_rows = db.scalars(
+        select(FindingEvidence).where(FindingEvidence.finding_id.in_([row.id for row in findings]))
+    ).all()
+    evidence_index: dict[str, list[dict[str, Any]]] = {}
+    for link in evidence_rows:
+        evidence_index.setdefault(link.finding_id, []).append(
+            {
+                "id": link.id,
+                "document_id": link.document_id,
+                "document_version_id": link.document_version_id,
+                "page_number": link.page_number,
+                "relevance": link.relevance,
+                "note": link.note,
+            }
+        )
+    passage_ids = [link.passage_id for link in links if link.passage_id]
+    passages = {
+        passage.id: passage
+        for passage in db.scalars(
+            select(LegalPassage).where(LegalPassage.id.in_(passage_ids))
+        ).all()
+    }
+    authority_index = []
+    for link in links:
+        passage = passages.get(link.passage_id) if link.passage_id else None
+        authority_index.append(
+            {
+                "link_id": link.id,
+                "subject_type": link.subject_type,
+                "subject_id": link.subject_id,
+                "citation": link.citation,
+                "authority_type": link.authority_type,
+                "source_id": link.source_id,
+                "source_version_id": link.source_version_id,
+                "passage_id": link.passage_id,
+                "anchor": link.anchor,
+                "page_number": link.page_number,
+                "paragraph_number": link.paragraph_number,
+                "verification_state": link.verification_state,
+                "professional_review_state": link.professional_review_state,
+                "passage_verified": bool(
+                    passage and passage.source_verified and passage.source_authenticated
+                ),
+                "assessments": [
+                    {
+                        "role": assessment.role,
+                        "binding_state": assessment.binding_state,
+                        "similar_facts": assessment.similar_facts,
+                        "differing_facts": assessment.differing_facts,
+                        "treatment_known": assessment.treatment_known,
+                        "passage_supports": assessment.passage_supports,
+                    }
+                    for assessment in assessments
+                    if assessment.authority_link_id == link.id
+                ],
+            }
+        )
+    document_index = []
+    for row in validity:
+        if row.document_id or row.document_version_id:
+            document_index.append(
+                {
+                    "entity_type": "validity_check",
+                    "entity_id": row.id,
+                    "document_id": row.document_id,
+                    "document_version_id": row.document_version_id,
+                    "page_number": row.page_number,
+                }
+            )
+    for row in allegations:
+        if row.document_id or row.document_version_id:
+            document_index.append(
+                {
+                    "entity_type": "allegation",
+                    "entity_id": row.id,
+                    "document_id": row.document_id,
+                    "document_version_id": row.document_version_id,
+                    "page_number": row.page_number,
+                }
+            )
 
     reviewed_facts = [row for row in findings if row.review_state == "reviewed"]
     unreviewed_facts = [row for row in findings if row.review_state != "reviewed"]
@@ -455,21 +539,78 @@ def integrated_investigation_report(
         assessment.role == "adverse" and assessment.treatment_known for assessment in assessments
     ):
         blockers.append("Adverse authorities are not yet addressed")
+    bound_runs = {
+        "gst_run_id": gst_run.id if gst_run else None,
+        "gst_result_sha256": (
+            hashlib.sha256(gst_run.result_json.encode("utf-8")).hexdigest() if gst_run else None
+        ),
+        "gst_bound_at": gst_run.created_at.isoformat() if gst_run else None,
+        "income_tax_run_id": income_run.id if income_run else None,
+        "income_tax_result_sha256": (
+            hashlib.sha256(income_run.result_json.encode("utf-8")).hexdigest()
+            if income_run
+            else None
+        ),
+        "income_tax_bound_at": income_run.created_at.isoformat() if income_run else None,
+    }
+    report_sha256 = hashlib.sha256(
+        json.dumps(
+            {"sections": sections, "bound_financial_runs": bound_runs, "blockers": blockers},
+            sort_keys=True,
+            separators=(",", ":"),
+            default=str,
+        ).encode("utf-8")
+    ).hexdigest()
+    review_rows = db.scalars(
+        select(InvestigationReportReview)
+        .where(InvestigationReportReview.matter_id == matter_id)
+        .order_by(InvestigationReportReview.created_at)
+    ).all()
+    reviews = [
+        {
+            "id": row.id,
+            "report_sha256": row.report_sha256,
+            "kind": row.kind,
+            "section_key": row.section_key,
+            "finding_id": row.finding_id,
+            "decision": row.decision,
+            "note": row.note,
+            "author_user_id": row.author_user_id,
+            "created_at": row.created_at,
+            "stale": row.report_sha256 != report_sha256,
+        }
+        for row in review_rows
+    ]
     return {
         "matter_id": matter_id,
         "report_type": "integrated_professional_investigation_report",
         "generated_at": datetime.now(UTC).isoformat(),
-        "bound_financial_runs": {
-            "gst_run_id": gst_run.id if gst_run else None,
-            "gst_result_sha256": None,
-            "income_tax_run_id": income_run.id if income_run else None,
-        },
+        "report_sha256": report_sha256,
+        "bound_financial_runs": bound_runs,
         "invalidated_reviews": invalidated,
         "invalidation_notice": (
             "Advocate notes bound to an older Income Tax run are invalidated when a newer "
             "financial run materially changes the record."
         ),
         "sections": sections,
+        "traceability": {
+            "evidence_by_finding": evidence_index,
+            "authority_links": authority_index,
+            "document_anchors": document_index,
+        },
+        "reviews": reviews,
+        "review_state": {
+            "stale_reviews": sum(1 for row in reviews if row["stale"]),
+            "advocate_reviewed_points": len(
+                [
+                    row
+                    for row in reviews
+                    if row["kind"] == "advocate_point_review"
+                    and row["decision"] == "approved_point"
+                    and not row["stale"]
+                ]
+            ),
+        },
         "blockers": blockers,
         "liability_admitted": False,
         "professional_review_required": True,
@@ -478,6 +619,117 @@ def integrated_investigation_report(
             "conclusions to the exact recorded evidence and run versions. It is not a reply, "
             "appeal or filing and admits no liability."
         ),
+    }
+
+
+REPORT_SECTION_KEYS = {
+    "1_notice_authenticity_and_validity",
+    "2_jurisdiction_and_limitation",
+    "3_departmental_allegations",
+    "4_client_explanations",
+    "5_verified_and_unverified_facts",
+    "6_documentary_evidence",
+    "7_reconciliation",
+    "8_financial_discrepancies",
+    "9_statutory_provisions",
+    "10_supporting_judicial_authorities",
+    "11_adverse_judicial_authorities",
+    "12_potential_grounds",
+    "13_available_remedies",
+    "14_missing_information",
+    "15_questions_for_advocate_discussion",
+}
+
+
+class ReportReviewCreate(BaseModel):
+    expected_report_sha256: str = Field(min_length=64, max_length=64)
+    kind: Literal["staff_preliminary", "advocate_point_review"] = "staff_preliminary"
+    section_key: str = Field(min_length=1, max_length=80)
+    finding_id: str | None = Field(default=None, max_length=36)
+    decision: Literal["prepared", "approved_point", "clarification_needed", "changes_required"] = (
+        "prepared"
+    )
+    note: str = Field(min_length=5, max_length=8000)
+
+
+@router.post(
+    "/matters/{matter_id}/investigation-report/reviews",
+    status_code=status.HTTP_201_CREATED,
+)
+def create_report_review(
+    matter_id: str,
+    payload: ReportReviewCreate,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> dict[str, Any]:
+    require_matter_access(db, user, matter_id, MatterAction.FINDING_WRITE)
+    if payload.kind == "advocate_point_review" or payload.decision != "prepared":
+        require_matter_access(db, user, matter_id, MatterAction.FINDING_REVIEW)
+        if not has_professional_authority(db, user, matter_id):
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "Professional authority is required for an advocate report review",
+            )
+    if payload.section_key not in REPORT_SECTION_KEYS:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Unknown report section")
+    if payload.finding_id:
+        finding = db.scalar(
+            select(InvestigationFinding).where(
+                InvestigationFinding.id == payload.finding_id,
+                InvestigationFinding.matter_id == matter_id,
+            )
+        )
+        if finding is None:
+            raise HTTPException(
+                status.HTTP_422_UNPROCESSABLE_ENTITY, "Finding does not belong to this matter"
+            )
+    current = integrated_investigation_report(matter_id, db, user)
+    if current["report_sha256"] != payload.expected_report_sha256.casefold():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The investigation report changed after it was read; reload before reviewing",
+        )
+    review = InvestigationReportReview(
+        matter_id=matter_id,
+        report_sha256=current["report_sha256"],
+        kind=payload.kind,
+        section_key=payload.section_key,
+        finding_id=payload.finding_id,
+        decision=payload.decision,
+        note=payload.note.strip(),
+        author_user_id=user.id,
+    )
+    db.add(review)
+    db.flush()
+    _audit(
+        db,
+        user,
+        matter_id,
+        "report.review_recorded",
+        "investigation_report_review",
+        review.id,
+        {
+            "kind": review.kind,
+            "section_key": review.section_key,
+            "finding_id": review.finding_id,
+            "decision": review.decision,
+            "report_sha256": review.report_sha256,
+        },
+    )
+    db.commit()
+    return {
+        "id": review.id,
+        "matter_id": review.matter_id,
+        "report_sha256": review.report_sha256,
+        "kind": review.kind,
+        "section_key": review.section_key,
+        "finding_id": review.finding_id,
+        "decision": review.decision,
+        "note": review.note,
+        "author_user_id": review.author_user_id,
+        "created_at": review.created_at,
+        "stale": False,
     }
 
 
@@ -555,25 +807,35 @@ def drafting_readiness(matter_id: str, db: DbDependency, user: CurrentUser) -> d
             "step": "STATUTORY_PROVISION",
             "note": "Provision text and version are taken from the governed source link.",
             "authority_links": [
-                {"link_id": link.id, "citation": link.citation}
+                {
+                    "link_id": link.id,
+                    "citation": link.citation,
+                    "verification_state": link.verification_state,
+                    "professional_review_state": link.professional_review_state,
+                }
                 for link in links
                 if link.subject_type == "finding"
             ],
         },
         {
-            "step": "JUDICIAL_AUTHORITY",
+            "step": "VERIFIED_AUTHORITY",
             "authority_links": [
                 {
                     "link_id": link.id,
                     "citation": link.citation,
                     "source_version_id": link.source_version_id,
                     "passage_id": link.passage_id,
+                    "verification_state": link.verification_state,
+                    "professional_review_state": link.professional_review_state,
                 }
                 for link in links
+                if link.passage_id
+                and link.verification_state in {"source_authentic", "professionally_verified"}
+                and link.professional_review_state in {"approved", "professionally_verified"}
             ],
         },
         {
-            "step": "APPLICATION",
+            "step": "APPLICATION_TO_FACTS",
             "grounds": [{"finding_id": row.id, "text": row.text} for row in grounds],
         },
         {
@@ -584,7 +846,7 @@ def drafting_readiness(matter_id: str, db: DbDependency, user: CurrentUser) -> d
             "addressed": adverse_addressed,
         },
         {
-            "step": "RELIEF",
+            "step": "REMEDY",
             "items": [
                 {"finding_id": row.id, "text": row.text} for row in findings if row.kind == "remedy"
             ],
@@ -605,10 +867,10 @@ def drafting_readiness(matter_id: str, db: DbDependency, user: CurrentUser) -> d
             "EVIDENCE",
             "LEGAL_ISSUE",
             "STATUTORY_PROVISION",
-            "JUDICIAL_AUTHORITY",
-            "LEGAL_APPLICATION",
+            "VERIFIED_AUTHORITY",
+            "APPLICATION_TO_FACTS",
             "COUNTERARGUMENT",
-            "RELIEF",
+            "REMEDY",
         ],
         "skeletons": {
             "statement_of_facts": [row.text for row in facts],

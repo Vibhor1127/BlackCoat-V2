@@ -16,6 +16,7 @@ from .gst_reconciliation import DemandInput, GstRecord, reconcile_gst
 from .matters import has_professional_authority, require_matter_access
 from .models import AuditEvent, GstReconciliationNote, GstReconciliationRun
 from .permissions import MatterAction
+from .workflow import invalidate_approvals
 
 router = APIRouter(prefix="/matters/{matter_id}/reconciliation", tags=["gst-reconciliation"])
 
@@ -95,6 +96,13 @@ def create_run(
                 separators=(",", ":"),
             ),
         )
+    )
+    invalidate_approvals(
+        db,
+        matter_id,
+        "A new GST financial reconciliation run changed the financial record",
+        user.id,
+        broad=True,
     )
     db.commit()
     return _view(row)

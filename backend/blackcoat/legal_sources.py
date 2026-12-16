@@ -709,6 +709,11 @@ def inspect_source(version_id: str, db: DbDependency, _user: CurrentUser) -> Res
     version = db.get(LegalSourceVersion, version_id)
     if version is None or not version.storage_key:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Source document not found")
+    if version.verification_state not in ("source_authentic", "professionally_verified"):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Source document is quarantined pending a clean malware scan",
+        )
     try:
         data = get_storage().get(version.storage_key)
     except (StorageError, OSError) as exc:

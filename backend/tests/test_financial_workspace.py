@@ -486,6 +486,7 @@ def test_learning_examples_need_authorization_and_advocate_authority() -> None:
     unauthorized = client.post(endpoint, json=body, headers=headers)
     assert unauthorized.status_code == 422
     body["data_authorization"] = True
+    body["anonymized"] = True
     body["data_authorization_note"] = "Synthetic fixture cleared for evaluation only."
     saved = client.post(endpoint, json=body, headers=headers)
     assert saved.status_code == 201, saved.text
@@ -573,10 +574,10 @@ def test_integrated_report_binds_reconciliation_versions_and_drafting_stays_bloc
         "EVIDENCE",
         "LEGAL_ISSUE",
         "STATUTORY_PROVISION",
-        "JUDICIAL_AUTHORITY",
-        "APPLICATION",
+        "VERIFIED_AUTHORITY",
+        "APPLICATION_TO_FACTS",
         "COUNTERARGUMENT",
-        "RELIEF",
+        "REMEDY",
     ]
     assert skeleton["unresolved_finding_ids"]
 
@@ -586,3 +587,116 @@ def test_integrated_report_binds_reconciliation_versions_and_drafting_stays_bloc
         f"{BASE}/matters/{ids['other']}/investigation-report", headers=headers
     )
     assert other_matter.status_code == 404
+
+
+def _scenario_body() -> dict:
+    scenario = load_scenario()
+    return {
+        key: scenario[key]
+        for key in (
+            "taxpayer_label",
+            "assessment_year",
+            "financial_year",
+            "declared_income",
+            "bank_transactions",
+            "account_statements",
+        )
+    }
+
+
+def test_import_limits_reject_zip_bomb_oversize_rows_and_bad_columns() -> None:
+    adapter = "bank_statement_csv"
+    mapping = {
+        "transaction_date": "Date",
+        "narration": "Narration",
+        "debit": "Debit",
+        "credit": "Credit",
+        "account_identity": "Account",
+    }
+    with pytest.raises(ValueError, match="5,000 row limit"):
+        preview_import(
+            b"Date,Narration,Debit,Credit,Account\n" + b"2024-04-01,Sale,0,1,A\n" * 5001,
+            filename="too_many.csv",
+            adapter_key=adapter,
+            column_mapping=mapping,
+        )
+    with pytest.raises(ValueError, match="CSV file could not be parsed"):
+        preview_import(
+            b'Date,Narration,Debit,Credit,Account\n"2024-04-01"x,Sale,0,1,A\n',
+            filename="bad_quote.csv",
+            adapter_key=adapter,
+            column_mapping=mapping,
+        )
+
+    buffer = io.BytesIO()
+    with ZipFile(buffer, "w") as archive:
+        archive.writestr("xl/worksheets/sheet1.xml", b"A" * (9 * 1024 * 1024))
+    with pytest.raises(ValueError, match="decompression limit"):
+        preview_import(
+            buffer.getvalue(),
+            filename="bomb.xlsx",
+            adapter_key="bank_statement_xlsx",
+            column_mapping=mapping,
+        )
+
+    narrow = io.BytesIO()
+    with ZipFile(narrow, "w") as archive:
+        archive.writestr(
+            "xl/worksheets/sheet1.xml",
+            b'<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+            b'<sheetData><row r="1"><c r="A1" t="inlineStr"><is><t>Date</t></is></c>'
+            b'<c r="XFD1" t="inlineStr"><is><t>Far</t></is></c></row></sheetData></worksheet>',
+        )
+    with pytest.raises(ValueError, match="column"):
+        preview_import(
+            narrow.getvalue(),
+            filename="wide.xlsx",
+            adapter_key="bank_statement_xlsx",
+            column_mapping=mapping,
+        )
+
+
+def test_new_financial_run_invalidates_workflow_approval_and_run_is_immutable() -> None:
+    ids = seed()
+    client, headers = session("owner-fw@example.test")
+    base = f"{BASE}/matters/{ids['matter']}"
+    for item in ("identify_proceedings", "verify_authenticity"):
+        marked = client.put(
+            f"{base}/workflow/checklist/{item}",
+            json={"status": "done", "evidence": "Initial review complete."},
+            headers=headers,
+        )
+        assert marked.status_code == 200, marked.text
+    approved = client.post(
+        f"{base}/workflow/approvals",
+        json={"decision": "approved", "note": "Approved before the new financial run."},
+        headers=headers,
+    )
+    assert approved.status_code == 201, approved.text
+    approval_id = approved.json()["id"]
+
+    run = client.post(f"{base}/income-tax/runs", json=_scenario_body(), headers=headers)
+    assert run.status_code == 201, run.text
+    run_id = run.json()["id"]
+
+    workflow = client.get(f"{base}/workflow", headers=headers)
+    assert workflow.status_code == 200
+    row = next(item for item in workflow.json()["approvals"] if item["id"] == approval_id)
+    assert row["invalidated_at"] is not None
+    assert "financial" in row["invalidated_reason"].lower()
+
+    run_endpoint = f"{base}/income-tax/runs/{run_id}"
+    assert client.put(run_endpoint, json={}, headers=headers).status_code == 405
+    assert client.delete(run_endpoint, headers=headers).status_code == 405
+    outsider, outsider_headers = session("outsider-fw@example.test")
+    assert outsider.get(run_endpoint, headers=outsider_headers).status_code == 404
+    assert outsider.get(f"{base}/financial-imports", headers=outsider_headers).status_code == 404
+    assert (
+        outsider.post(
+            f"{base}/financial-imports/preview",
+            headers=outsider_headers,
+            data={"adapter": "bank_statement_csv", "column_mapping": "{}"},
+            files={"file": ("a.csv", b"Date,Narration\n", "text/csv")},
+        ).status_code
+        == 404
+    )

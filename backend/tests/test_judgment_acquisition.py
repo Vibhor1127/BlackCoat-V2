@@ -9,7 +9,12 @@ from pathlib import Path
 import pytest
 from blackcoat.config import Settings, get_settings
 from blackcoat.database import get_db
-from blackcoat.judgments import extract_judgment, fetch_official_pdf
+from blackcoat.judgments import (
+    OFFICIAL_COURT_HOSTS,
+    _ValidatedRedirectHandler,
+    extract_judgment,
+    fetch_official_pdf,
+)
 from blackcoat.main import app
 from blackcoat.models import (
     Base,
@@ -153,9 +158,10 @@ def test_manual_import_preserves_pdf_hash_and_stays_in_review_queue() -> None:
         passages = db.scalars(
             select(LegalPassage).where(LegalPassage.source_version_id == version.id)
         ).all()
-        assert source is not None and source.verification_state == "source_authentic"
+        assert source is not None
+        assert source.verification_state == "quarantined_scanner_unavailable"
         assert version is not None and version.storage_key
-        assert version.verification_state == "source_authentic"
+        assert version.verification_state == "quarantined_scanner_unavailable"
         assert version.professional_review_state == "pending"
         assert decision is not None
         assert decision.professional_review_state == "pending"
@@ -163,7 +169,7 @@ def test_manual_import_preserves_pdf_hash_and_stays_in_review_queue() -> None:
         assert len(passages) == 1
         assert passages[0].review_state == "pending"
         assert passages[0].professional_reviewed is False
-        assert passages[0].source_authenticated is True
+        assert passages[0].source_authenticated is False
         storage = app.dependency_overrides[get_storage]()
         assert isinstance(storage, LocalStorage)
         assert storage.get(version.storage_key) == pdf
@@ -258,7 +264,9 @@ def test_official_fetch_refuses_unknown_hosts_and_preserves_provenance(
         def read(self, limit: int = -1) -> bytes:
             return judgment_pdf()[:limit] if limit >= 0 else judgment_pdf()
 
-    monkeypatch.setattr("blackcoat.judgments.urlopen", lambda *a, **k: FakeResponse())
+    monkeypatch.setattr(
+        "blackcoat.judgments._open_request", lambda request, timeout, handler: FakeResponse()
+    )
     monkeypatch.setattr("blackcoat.judgments._resolve_host", lambda host: ["93.184.216.34"])
     client, headers = sign_in("reviewer@example.test", "legal_reviewer")
     response = client.post(
@@ -304,3 +312,56 @@ def test_official_fetch_refuses_unknown_hosts_and_preserves_provenance(
     )
     assert ssrf.status_code == 422
     assert "non-public" in ssrf.json()["detail"]
+
+
+def test_quarantined_judgment_cannot_be_approved_or_downloaded_until_scanned(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    client, headers = sign_in("reviewer-q@example.test", "legal_reviewer")
+    imported = client.post(
+        f"{BASE}/import",
+        headers=headers,
+        data=import_form(case_name="Quarantine Case v. State", acquisition_method="manual_upload"),
+        files={"file": ("judgment.pdf", judgment_pdf(), "application/pdf")},
+    )
+    assert imported.status_code == 201, imported.text
+    body = imported.json()
+    assert body["malware_scan_state"] == "quarantined_scanner_unavailable"
+    assert body["quarantine_required"] is True
+
+    admin, admin_headers = sign_in("admin-q@example.test", "admin")
+    blocked = admin.post(
+        f"/api/v1/legal/decisions/{body['decision_id']}/review",
+        json={"decision": "approved", "note": "Checked against the PDF."},
+        headers=admin_headers,
+    )
+    assert blocked.status_code == 409
+    assert "quarantined" in blocked.json()["detail"]
+    source = client.get(
+        f"/api/v1/legal/versions/{body['source_version_id']}/source", headers=headers
+    )
+    assert source.status_code == 409
+    version_review = client.post(
+        f"/api/v1/legal/versions/{body['source_version_id']}/review",
+        json={
+            "decision": "approved",
+            "expected_sha256": body["sha256"],
+            "note": "Reviewed.",
+            "correction_reason": None,
+        },
+        headers=headers,
+    )
+    assert version_review.status_code == 409
+
+    # Redirect checker blocks an unlisted host and a private resolved address
+    # before urllib can connect to the redirect destination.
+    handler = _ValidatedRedirectHandler(OFFICIAL_COURT_HOSTS)
+    with pytest.raises(ValueError, match="allowlist"):
+        handler.redirect_request(None, None, 302, "Found", {}, "https://example.com/x.pdf")  # type: ignore[arg-type]
+    monkeypatch.setattr("blackcoat.judgments._resolve_host", lambda host: ["127.0.0.1"])
+    with pytest.raises(ValueError, match="non-public"):
+        handler.redirect_request(  # type: ignore[arg-type]
+            None, None, 302, "Found", {}, "https://www.allahabadhighcourt.in/x.pdf"
+        )
+    with pytest.raises(ValueError, match="port 443"):
+        fetch_official_pdf("https://www.allahabadhighcourt.in:8443/x.pdf")

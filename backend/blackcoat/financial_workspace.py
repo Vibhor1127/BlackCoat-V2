@@ -29,6 +29,7 @@ from .models import (
 )
 from .permissions import MatterAction
 from .storage import Storage, get_storage
+from .workflow import invalidate_approvals
 
 router = APIRouter(prefix="/matters/{matter_id}", tags=["financial-workspace"])
 StorageDependency = Depends(get_storage)
@@ -149,6 +150,13 @@ def create_income_tax_run(
             "bank_credit_total": result["summary"]["bank_credit_total"],
             "unexplained_credit_total": result["summary"]["unexplained_credit_total"],
         },
+    )
+    invalidate_approvals(
+        db,
+        matter_id,
+        "A new Income Tax financial run changed the financial record",
+        user.id,
+        broad=True,
     )
     db.commit()
     return _income_run_view(row)
@@ -481,6 +489,13 @@ async def confirm_financial_import(
                 "row_count": preview["row_count"],
             },
         )
+        invalidate_approvals(
+            db,
+            matter_id,
+            "A confirmed financial import changed the financial record",
+            user.id,
+            broad=True,
+        )
         db.commit()
     except Exception:
         db.rollback()
@@ -557,6 +572,19 @@ def list_financial_imports(
     ]
 
 
+LEARNING_CATEGORIES = {
+    "staff_preliminary_finding",
+    "advocate_correction",
+    "rejected_argument",
+    "missing_evidentiary_link",
+    "drafting_structure",
+    "citation_error",
+    "reasoning_improvement",
+    "professional_preference",
+    "counterargument",
+}
+
+
 class LearningExampleCreate(BaseModel):
     regime: Literal["gst", "income_tax", "general"] = "income_tax"
     subject_type: str = Field(default="transaction", max_length=40)
@@ -577,6 +605,26 @@ class LearningExampleCreate(BaseModel):
         "professional_preference",
         "drafting_style",
     ] = "factual_correctness"
+    learning_category: Literal[
+        "staff_preliminary_finding",
+        "advocate_correction",
+        "rejected_argument",
+        "missing_evidentiary_link",
+        "drafting_structure",
+        "citation_error",
+        "reasoning_improvement",
+        "professional_preference",
+        "counterargument",
+    ] = "professional_preference"
+    staff_preliminary_finding: str = Field(default="", max_length=4000)
+    missing_evidentiary_link: str = Field(default="", max_length=4000)
+    structure_improvement: str = Field(default="", max_length=4000)
+    citation_error: str = Field(default="", max_length=4000)
+    reasoning_improvement: str = Field(default="", max_length=4000)
+    professional_preference: str = Field(default="", max_length=4000)
+    counterargument_note: str = Field(default="", max_length=4000)
+    anonymized: bool = False
+    example_version: int = Field(default=1, ge=1, le=1000)
     training_eligible: bool = False
     data_authorization: bool = False
     data_authorization_note: str = Field(default="", max_length=500)
@@ -615,6 +663,11 @@ def create_learning_example(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Training eligibility requires explicit data authorization",
         )
+    if payload.training_eligible and not payload.anonymized:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Training eligibility requires an anonymized example",
+        )
     row = LearningExample(
         matter_id=matter_id,
         regime=payload.regime,
@@ -631,7 +684,19 @@ def create_learning_example(
         accepted_argument=payload.accepted_argument,
         rejected_argument=payload.rejected_argument,
         correctness_kind=payload.correctness_kind,
-        training_eligible=payload.training_eligible and payload.data_authorization,
+        learning_category=payload.learning_category,
+        staff_preliminary_finding=payload.staff_preliminary_finding,
+        missing_evidentiary_link=payload.missing_evidentiary_link,
+        structure_improvement=payload.structure_improvement,
+        citation_error=payload.citation_error,
+        reasoning_improvement=payload.reasoning_improvement,
+        professional_preference=payload.professional_preference,
+        counterargument_note=payload.counterargument_note,
+        anonymized=payload.anonymized,
+        example_version=payload.example_version,
+        training_eligible=payload.training_eligible
+        and payload.data_authorization
+        and payload.anonymized,
         data_authorization=payload.data_authorization,
         data_authorization_note=payload.data_authorization_note,
         created_by_id=user.id,
@@ -648,7 +713,10 @@ def create_learning_example(
         {
             "regime": payload.regime,
             "correctness_kind": payload.correctness_kind,
+            "learning_category": payload.learning_category,
             "training_eligible": row.training_eligible,
+            "anonymized": payload.anonymized,
+            "example_version": payload.example_version,
         },
     )
     db.commit()
@@ -690,6 +758,16 @@ def list_learning_examples(
             accepted_argument=row.accepted_argument,
             rejected_argument=row.rejected_argument,
             correctness_kind=row.correctness_kind,
+            learning_category=row.learning_category,
+            staff_preliminary_finding=row.staff_preliminary_finding,
+            missing_evidentiary_link=row.missing_evidentiary_link,
+            structure_improvement=row.structure_improvement,
+            citation_error=row.citation_error,
+            reasoning_improvement=row.reasoning_improvement,
+            professional_preference=row.professional_preference,
+            counterargument_note=row.counterargument_note,
+            anonymized=row.anonymized,
+            example_version=row.example_version,
             training_eligible=row.training_eligible,
             data_authorization=row.data_authorization,
             data_authorization_note=row.data_authorization_note,

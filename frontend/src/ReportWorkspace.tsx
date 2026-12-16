@@ -1,0 +1,354 @@
+import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, FileSearch, RefreshCw, ShieldAlert } from 'lucide-react'
+
+import {
+  createReportReview,
+  getInvestigationReport,
+  type IntegratedReportView,
+  type MatterView,
+  type ReportEvidenceLink,
+  type UserView,
+} from './api'
+import { REPORT_SECTIONS, collectSectionFindings } from './reportUtils'
+import './report-drafting.css'
+
+function GenericValue({ value }: { value: unknown }): ReactNode {
+  if (value === null || value === undefined) return <span className="rd-muted">Not recorded</span>
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+    return <span>{String(value)}</span>
+  }
+  if (Array.isArray(value)) {
+    if (value.length === 0) return <span className="rd-muted">None recorded</span>
+    return (
+      <ul className="rd-generic-list">
+        {value.map((item, index) => (
+          <li key={index}>
+            <GenericValue value={item} />
+          </li>
+        ))}
+      </ul>
+    )
+  }
+  if (typeof value === 'object') {
+    return (
+      <dl className="rd-generic-dl">
+        {Object.entries(value as Record<string, unknown>).map(([key, child]) => (
+          <div key={key}>
+            <dt>{key.replace(/_/g, ' ')}</dt>
+            <dd><GenericValue value={child} /></dd>
+          </div>
+        ))}
+      </dl>
+    )
+  }
+  return <span>{String(value)}</span>
+}
+
+function when(value: string | null | undefined): string {
+  if (!value) return '—'
+  return new Date(value).toLocaleString(undefined, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  })
+}
+
+export function ReportWorkspace({ matter, user }: { matter: MatterView; user: UserView }) {
+  const [report, setReport] = useState<IntegratedReportView | null>(null)
+  const [section, setSection] = useState(REPORT_SECTIONS[0].key)
+  const [traceFindingId, setTraceFindingId] = useState<string | null>(null)
+  const [showAllTrace, setShowAllTrace] = useState(false)
+  const [loading, setLoading] = useState(true)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [reviewNote, setReviewNote] = useState('')
+  const [reviewDecision, setReviewDecision] = useState<'approved_point' | 'clarification_needed' | 'changes_required'>('approved_point')
+  const [reviewFindingId, setReviewFindingId] = useState('')
+  const [staffNote, setStaffNote] = useState('')
+  const [staffFindingId, setStaffFindingId] = useState('')
+
+  const isViewer = matter.matter_role === 'viewer'
+  const canPrepare = !isViewer
+  const canAdvocate = Boolean(matter.professional_authority) && !isViewer
+
+  async function load() {
+    setLoading(true)
+    setError(null)
+    try {
+      setReport(await getInvestigationReport(matter.id))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not load the investigation report')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let active = true
+    getInvestigationReport(matter.id)
+      .then((data) => { if (active) { setReport(data); setError(null) } })
+      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load the investigation report') })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [matter.id])
+
+  const sectionFindings = useMemo(() => {
+    if (!report) return []
+    return collectSectionFindings(report.sections[section])
+  }, [report, section])
+  const allFindings = useMemo(() => {
+    if (!report) return []
+    const merged = new Map<string, { id: string; label: string; text: string }>()
+    Object.values(report.sections).forEach((value) => {
+      collectSectionFindings(value).forEach((item) => merged.set(item.id, item))
+    })
+    return [...merged.values()]
+  }, [report])
+  const activeTraceFindings = showAllTrace ? allFindings : sectionFindings
+  const traceTarget = traceFindingId ?? sectionFindings[0]?.id ?? null
+  const traceEvidence: ReportEvidenceLink[] = traceTarget ? report?.traceability?.evidence_by_finding[traceTarget] ?? [] : []
+  const traceAuthorities = traceTarget
+    ? (report?.traceability?.authority_links ?? []).filter((row) => row.subject_id === traceTarget)
+    : []
+  const sectionReviews = report?.reviews?.filter((row) => row.section_key === section) ?? []
+  const selectedFinding = allFindings.find((row) => row.id === traceFindingId)
+
+  async function submitStaff(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!report) return
+    if (staffNote.trim().length < 5) {
+      setError('Write a preliminary finding of at least five characters.')
+      return
+    }
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      await createReportReview(matter.id, {
+        expected_report_sha256: report.report_sha256,
+        kind: 'staff_preliminary',
+        section_key: section,
+        finding_id: staffFindingId || null,
+        decision: 'prepared',
+        note: staffNote.trim(),
+      })
+      setStaffNote('')
+      setNotice('Staff preliminary finding recorded against the current report snapshot.')
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not record the preliminary finding')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submitAdvocate(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!report) return
+    if (reviewNote.trim().length < 5) {
+      setError('Record an advocate review note of at least five characters.')
+      return
+    }
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      await createReportReview(matter.id, {
+        expected_report_sha256: report.report_sha256,
+        kind: 'advocate_point_review',
+        section_key: section,
+        finding_id: reviewFindingId || null,
+        decision: reviewDecision,
+        note: reviewNote.trim(),
+      })
+      setReviewNote('')
+      setNotice('Advocate point-wise review recorded against the exact report hash.')
+      await load()
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not record the advocate review')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  function jumpToEvidence(findingId: string) {
+    setTraceFindingId(findingId)
+    window.setTimeout(() => document.getElementById('report-trace')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0)
+  }
+
+  function jumpToFinding(findingId: string) {
+    setShowAllTrace(true)
+    window.setTimeout(() => document.getElementById(`finding-anchor-${findingId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 0)
+  }
+
+  if (loading && !report) return <section className="workspace rd-workspace"><div className="loading-state" role="status">Loading the integrated investigation report…</div></section>
+  if (!report) return <section className="workspace rd-workspace"><div className="error-state" role="alert"><strong>Report unavailable</strong><p>{error}</p></div></section>
+
+  const runs = report.bound_financial_runs
+  const staleCount = report.review_state?.stale_reviews ?? 0
+
+  return (
+    <section className="workspace rd-workspace">
+      <div className="rd-head">
+        <div>
+          <span className="eyebrow"><FileSearch size={14}/>Integrated investigation report</span>
+          <h1>Findings with their<br/><em>sources in sight.</em></h1>
+          <p>{report.notice}</p>
+        </div>
+        <div className="rd-head-actions">
+          <button type="button" className="rd-secondary" onClick={() => { void load() }} disabled={busy}><RefreshCw size={15}/>Refresh report</button>
+        </div>
+      </div>
+
+      <div className="rd-meta-grid">
+        <article><span>Report hash</span><code title={report.report_sha256}>{report.report_sha256.slice(0, 16)}…</code><small>Generated {when(report.generated_at)}</small></article>
+        <article><span>GST reconciliation run</span><strong>{runs.gst_run_id ? runs.gst_run_id.slice(0, 12) + '…' : 'Not recorded'}</strong><small>{runs.gst_result_sha256 ? 'Result ' + runs.gst_result_sha256.slice(0, 12) + '…' : 'No bound run'}</small></article>
+        <article><span>Income Tax run</span><strong>{runs.income_tax_run_id ? runs.income_tax_run_id.slice(0, 12) + '…' : 'Not recorded'}</strong><small>{runs.income_tax_result_sha256 ? 'Result ' + runs.income_tax_result_sha256.slice(0, 12) + '…' : 'No bound run'}</small></article>
+        <article><span>Review state</span><strong>{report.review_state?.advocate_reviewed_points ?? 0} approved points</strong><small>{staleCount} stale review(s) · {report.invalidated_reviews.length} invalidated run note(s)</small></article>
+      </div>
+
+      {report.blockers.length > 0 && (
+        <div className="rd-alert blocked" role="alert"><AlertTriangle size={17}/><div><strong>Report blockers</strong><ul>{report.blockers.map((item) => <li key={item}>{item}</li>)}</ul></div></div>
+      )}
+      {report.invalidated_reviews.length > 0 && (
+        <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Run-bound notes invalidated</strong><p>{report.invalidation_notice} Invalidated note ids: {report.invalidated_reviews.join(', ')}.</p></div></div>
+      )}
+      {error && <div className="error-state" role="alert"><strong>Request failed</strong><p>{error}</p></div>}
+      {notice && <div className="rd-notice" role="status"><CheckCircle2 size={15}/>{notice}</div>}
+
+      <div className="rd-layout">
+        <nav className="rd-section-nav" aria-label="Report sections">
+          {REPORT_SECTIONS.map((item, index) => {
+            const count = report.reviews?.filter((row) => row.section_key === item.key).length ?? 0
+            return (
+              <button key={item.key} type="button" className={section === item.key ? 'active' : ''} onClick={() => { setSection(item.key); setTraceFindingId(null); setReviewFindingId(''); setStaffFindingId(''); setNotice(null); setError(null) }}>
+                <span className="rd-index">{index + 1}</span>
+                <span><strong>{item.label}</strong><small>{item.hint}</small></span>
+                {count > 0 && <i>{count}</i>}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="rd-content">
+          <article className="rd-card">
+            <div className="rd-card-head">
+              <div><span className="rd-kicker">{REPORT_SECTIONS.find((row) => row.key === section)?.hint}</span><h2>{REPORT_SECTIONS.find((row) => row.key === section)?.label}</h2></div>
+              <span className="rd-pill">{sectionFindings.length} finding(s)</span>
+            </div>
+            <div className="rd-section-body"><GenericValue value={report.sections[section]} /></div>
+          </article>
+
+          <article className="rd-card">
+            <div className="rd-card-head"><div><span className="rd-kicker">Evidence navigation</span><h2>Findings and original evidence</h2></div>
+              <label className="rd-check"><input type="checkbox" checked={showAllTrace} onChange={(event) => { setShowAllTrace(event.target.checked); setTraceFindingId(null) }}/>Show all report findings</label>
+            </div>
+            {activeTraceFindings.length === 0 ? <p className="rd-muted">This section has no finding records with a traceable id. Add reviewed findings in the Investigation workspace.</p> : (
+              <div className="rd-finding-list">
+                {activeTraceFindings.map((item) => {
+                  const links = report.traceability?.evidence_by_finding[item.id] ?? []
+                  const authorities = (report.traceability?.authority_links ?? []).filter((row) => row.subject_id === item.id)
+                  return (
+                    <div key={item.id} id={`finding-anchor-${item.id}`} className={`rd-finding ${traceTarget === item.id ? 'selected' : ''}`}>
+                      <div>
+                        <span className="rd-tag">{item.label}</span>
+                        <p>{item.text}</p>
+                        <small>Finding id {item.id.slice(0, 8)}… · {links.length} evidence link(s) · {authorities.length} authority link(s)</small>
+                      </div>
+                      <button type="button" className="rd-secondary" onClick={() => jumpToEvidence(item.id)}><Eye size={14}/>Open evidence</button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </article>
+
+          <article className="rd-card" id="report-trace">
+            <div className="rd-card-head"><div><span className="rd-kicker">Traceability</span><h2>{selectedFinding ? `Source detail · ${selectedFinding.label}` : 'Select a finding to inspect its sources'}</h2></div>
+              {selectedFinding && <button type="button" className="rd-secondary" onClick={() => jumpToFinding(selectedFinding.id)}><ArrowLeft size={14}/>Back to finding</button>}
+            </div>
+            {selectedFinding ? <p className="rd-quote">{selectedFinding.text}</p> : <p className="rd-muted">Use “Open evidence” on a finding to inspect its exact document version, page, authority passage and adverse-treatment assessment.</p>}
+            {selectedFinding && (
+              <div className="rd-trace-grid">
+                <div>
+                  <h3>Document evidence</h3>
+                  {traceEvidence.length === 0 ? <p className="rd-muted">No documentary evidence is linked to this finding.</p> : (
+                    <ul className="rd-trace-list">
+                      {traceEvidence.map((row) => (
+                        <li key={row.id}>
+                          <strong>Document {row.document_id.slice(0, 10)}… · version {row.document_version_id.slice(0, 10)}…</strong>
+                          <span>Page {row.page_number ?? 'not stated'} · {row.relevance}</span>
+                          {row.note && <p>{row.note}</p>}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+                <div>
+                  <h3>Governed authorities</h3>
+                  {traceAuthorities.length === 0 ? <p className="rd-muted">No authority link is attached to this finding.</p> : (
+                    <ul className="rd-trace-list">
+                      {traceAuthorities.map((row) => (
+                        <li key={row.link_id}>
+                          <strong>{row.citation || row.link_id}</strong>
+                          <span>{row.authority_type} · passage {row.passage_id ? row.passage_id.slice(0, 8) + '…' : 'none'} · {row.passage_verified ? 'source verified' : 'source not verified'}</span>
+                          <span>{row.verification_state} · {row.professional_review_state}</span>
+                          {row.assessments.map((assessment, index) => (
+                            <p key={index}>
+                              {assessment.role} · binding {assessment.binding_state}
+                              {assessment.differing_facts ? ` · distinguishes: ${assessment.differing_facts}` : ''}
+                              {!assessment.treatment_known ? ' · treatment not known' : ''}
+                            </p>
+                          ))}
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              </div>
+            )}
+          </article>
+
+          <article className="rd-card">
+            <div className="rd-card-head"><div><span className="rd-kicker">Point-wise review</span><h2>Recorded report reviews</h2></div><span className="rd-pill">{sectionReviews.length} on this section</span></div>
+            {sectionReviews.length === 0 ? <p className="rd-muted">No staff preparation or advocate point review has been recorded for this section.</p> : (
+              <ul className="rd-review-list">
+                {sectionReviews.map((row) => (
+                  <li key={row.id} className={row.stale ? 'stale' : ''}>
+                    <div><span className="rd-tag">{row.kind.replace(/_/g, ' ')}</span><strong>{row.decision.replace(/_/g, ' ')}</strong>{row.stale && <span className="rd-stale">Stale · report changed</span>}</div>
+                    <p>{row.note}</p>
+                    <small>{when(row.created_at)} · hash {row.report_sha256.slice(0, 12)}…</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </article>
+
+          {isViewer && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Read-only access</strong><p>Viewer accounts can read the report and its traceability but cannot prepare or review findings.</p></div></div>}
+
+          {canPrepare && (
+            <form className="rd-card rd-form" onSubmit={submitStaff}>
+              <div className="rd-card-head"><div><span className="rd-kicker">Staff preparation</span><h2>Record a preliminary finding</h2></div></div>
+              <label>Linked finding (optional)<select value={staffFindingId} onChange={(event) => setStaffFindingId(event.target.value)}><option value="">Section-level note</option>{allFindings.map((row) => <option key={row.id} value={row.id}>{row.label} · {row.text.slice(0, 70)}</option>)}</select></label>
+              <label>Preliminary finding<textarea value={staffNote} onChange={(event) => setStaffNote(event.target.value)} placeholder="State the preliminary finding and the exact evidence still needed…" maxLength={8000}/></label>
+              <button type="submit" disabled={busy}>Record staff preliminary finding</button>
+            </form>
+          )}
+
+          {canAdvocate ? (
+            <form className="rd-card rd-form" onSubmit={submitAdvocate}>
+              <div className="rd-card-head"><div><span className="rd-kicker">Advocate authority</span><h2>Point-wise advocate review</h2></div><span className="rd-pill">Exact report hash</span></div>
+              <div className="rd-form-row">
+                <label>Decision<select value={reviewDecision} onChange={(event) => setReviewDecision(event.target.value as typeof reviewDecision)}><option value="approved_point">Approve point</option><option value="clarification_needed">Clarification needed</option><option value="changes_required">Changes required</option></select></label>
+                <label>Finding (optional)<select value={reviewFindingId} onChange={(event) => setReviewFindingId(event.target.value)}><option value="">Section-level review</option>{allFindings.map((row) => <option key={row.id} value={row.id}>{row.label} · {row.text.slice(0, 70)}</option>)}</select></label>
+              </div>
+              <label>Advocate note<textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Record the professional reason for this point-wise decision…" maxLength={8000}/></label>
+              <button type="submit" disabled={busy}>Record advocate review</button>
+              <small>Review is bound to hash {report.report_sha256.slice(0, 16)}…. Any material record change makes it stale.</small>
+            </form>
+          ) : !isViewer && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Advocate review locked</strong><p>Your membership does not carry professional authority. Staff can prepare findings; an authorised advocate must record point-wise approval.</p></div></div>}
+        </div>
+      </div>
+      <p className="rd-footnote">Liability is not admitted. This report is an investigation aid for {user.display_name}; it is not a reply, appeal or filing and does not create an advocate–client communication.</p>
+    </section>
+  )
+}

@@ -252,12 +252,25 @@ class ReviewCreate(BaseModel):
     corrected_text: str | None = Field(default=None, max_length=20000)
 
 
+AUTHORITY_LEVELS = {
+    "staff_listed",
+    "party_record",
+    "third_party_record",
+    "government_record",
+    "statutory_filing",
+    "bank_record",
+    "unverified_copy",
+}
+
+
 class BundleCreate(BaseModel):
     title: str = Field(min_length=3, max_length=240)
     regime: Literal["gst", "income_tax"] = "gst"
     transaction_reference: str = Field(default="", max_length=120)
     transaction_date: datetime | None = None
     narrative: str = Field(default="", max_length=8000)
+    missing_documents: list[str] = Field(default_factory=list, max_length=50)
+    contradictions: list[str] = Field(default_factory=list, max_length=50)
 
 
 class BundleItemCreate(BaseModel):
@@ -267,7 +280,15 @@ class BundleItemCreate(BaseModel):
     item_type: str = Field(min_length=3, max_length=60)
     occurred_on: datetime
     sequence: int = Field(default=0, ge=0, le=1000)
+    authority_level: str = Field(default="staff_listed", max_length=40)
     note: str | None = Field(default=None, max_length=2000)
+
+
+class BundleReviewCreate(BaseModel):
+    decision: Literal["accepted", "changes_required", "rejected"]
+    note: str = Field(min_length=5, max_length=8000)
+    missing_documents: list[str] = Field(default_factory=list, max_length=50)
+    contradictions: list[str] = Field(default_factory=list, max_length=50)
 
 
 class BundleItemView(BaseModel):
@@ -278,17 +299,25 @@ class BundleItemView(BaseModel):
     item_type: str
     occurred_on: datetime
     sequence: int
+    authority_level: str
     note: str | None
 
 
 class BundleView(BaseModel):
     id: str
     matter_id: str
+    annexure_reference: str
     title: str
     regime: str
     transaction_reference: str
     transaction_date: datetime | None
     narrative: str
+    reviewer_decision: str
+    reviewer_note: str | None
+    missing_documents: list[str]
+    contradictions: list[str]
+    reviewed_by_id: str | None
+    reviewed_at: datetime | None
     created_at: datetime
     items: list[BundleItemView]
 
@@ -927,6 +956,11 @@ def _bundle(db: DbDependency, matter_id: str, bundle_id: str) -> EvidenceBundle:
     return row
 
 
+def annexure_reference(bundle: EvidenceBundle) -> str:
+    digest = hashlib.sha256(bundle.id.encode("utf-8")).hexdigest()[:8].upper()
+    return f"ANN-{bundle.regime[:3].upper()}-{digest}"
+
+
 def _bundle_view(db: DbDependency, bundle: EvidenceBundle) -> BundleView:
     items = db.scalars(
         select(EvidenceBundleItem)
@@ -936,11 +970,18 @@ def _bundle_view(db: DbDependency, bundle: EvidenceBundle) -> BundleView:
     return BundleView(
         id=bundle.id,
         matter_id=bundle.matter_id,
+        annexure_reference=annexure_reference(bundle),
         title=bundle.title,
         regime=bundle.regime,
         transaction_reference=bundle.transaction_reference,
         transaction_date=bundle.transaction_date,
         narrative=bundle.narrative,
+        reviewer_decision=bundle.reviewer_decision,
+        reviewer_note=bundle.reviewer_note,
+        missing_documents=json.loads(bundle.missing_documents_json),
+        contradictions=json.loads(bundle.contradictions_json),
+        reviewed_by_id=bundle.reviewed_by_id,
+        reviewed_at=bundle.reviewed_at,
         created_at=bundle.created_at,
         items=[
             BundleItemView(
@@ -951,6 +992,7 @@ def _bundle_view(db: DbDependency, bundle: EvidenceBundle) -> BundleView:
                 item_type=item.item_type,
                 occurred_on=item.occurred_on,
                 sequence=item.sequence,
+                authority_level=item.authority_level,
                 note=item.note,
             )
             for item in items
@@ -967,6 +1009,8 @@ def create_bundle(
     _csrf: CsrfProtection,
 ) -> BundleView:
     require_matter_access(db, user, matter_id, MatterAction.FINDING_WRITE)
+    clean_missing = [row.strip()[:500] for row in payload.missing_documents if row.strip()]
+    clean_contradictions = [row.strip()[:500] for row in payload.contradictions if row.strip()]
     bundle = EvidenceBundle(
         matter_id=matter_id,
         title=payload.title.strip(),
@@ -974,6 +1018,8 @@ def create_bundle(
         transaction_reference=payload.transaction_reference.strip(),
         transaction_date=payload.transaction_date,
         narrative=payload.narrative.strip(),
+        missing_documents_json=json.dumps(clean_missing),
+        contradictions_json=json.dumps(clean_contradictions),
         created_by_id=user.id,
     )
     db.add(bundle)
@@ -1018,6 +1064,11 @@ def add_bundle_item(
             status.HTTP_422_UNPROCESSABLE_ENTITY,
             "Unknown item type: " + ", ".join(sorted(BUNDLE_ITEM_TYPES)),
         )
+    if payload.authority_level not in AUTHORITY_LEVELS:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Unknown authority level: " + ", ".join(sorted(AUTHORITY_LEVELS)),
+        )
     document, version = _document_version(
         db, matter_id, payload.document_id, payload.document_version_id
     )
@@ -1029,6 +1080,7 @@ def add_bundle_item(
         item_type=payload.item_type,
         occurred_on=payload.occurred_on,
         sequence=payload.sequence,
+        authority_level=payload.authority_level,
         note=payload.note,
         added_by_id=user.id,
     )
@@ -1043,10 +1095,75 @@ def add_bundle_item(
         item.id,
         {
             "bundle": bundle.id,
+            "annexure_reference": annexure_reference(bundle),
             "document": document.id,
             "version": version.version_number,
             "item_type": item.item_type,
+            "authority_level": item.authority_level,
         },
+    )
+    invalidate_approvals(
+        db,
+        matter_id,
+        f"Annexure {annexure_reference(bundle)} was modified by adding an item",
+        user.id,
+        subject_type="evidence_bundle",
+        subject_id=bundle.id,
+        broad=True,
+    )
+    db.commit()
+    return _bundle_view(db, bundle)
+
+
+@router.post("/bundles/{bundle_id}/review", response_model=BundleView)
+def review_bundle(
+    matter_id: str,
+    bundle_id: str,
+    payload: BundleReviewCreate,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> BundleView:
+    """Professional decision on one annexure bundle, bound to its current items."""
+    require_matter_access(db, user, matter_id, MatterAction.FINDING_REVIEW)
+    if not has_professional_authority(db, user, matter_id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Professional authority is required to review an annexure bundle",
+        )
+    bundle = _bundle(db, matter_id, bundle_id)
+    clean_missing = [row.strip()[:500] for row in payload.missing_documents if row.strip()]
+    clean_contradictions = [row.strip()[:500] for row in payload.contradictions if row.strip()]
+    previous = bundle.reviewer_decision
+    bundle.reviewer_decision = payload.decision
+    bundle.reviewer_note = payload.note.strip()
+    bundle.missing_documents_json = json.dumps(clean_missing)
+    bundle.contradictions_json = json.dumps(clean_contradictions)
+    bundle.reviewed_by_id = user.id
+    bundle.reviewed_at = datetime.now(UTC)
+    _audit(
+        db,
+        user,
+        matter_id,
+        "investigation.bundle_reviewed",
+        "evidence_bundle",
+        bundle.id,
+        {
+            "annexure_reference": annexure_reference(bundle),
+            "decision": payload.decision,
+            "previous_decision": previous,
+            "missing_count": len(clean_missing),
+            "contradiction_count": len(clean_contradictions),
+        },
+    )
+    invalidate_approvals(
+        db,
+        matter_id,
+        f"Annexure {annexure_reference(bundle)} reviewer decision changed",
+        user.id,
+        subject_type="evidence_bundle",
+        subject_id=bundle.id,
+        broad=True,
     )
     db.commit()
     return _bundle_view(db, bundle)
