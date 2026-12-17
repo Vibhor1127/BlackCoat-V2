@@ -1,13 +1,10 @@
 """Versioned embedding model registry for legal passage retrieval.
 
-This module stays fail-closed. It records embedding model identities that were
-verified against the official NVIDIA NIM catalog, but no model is approved for
-retrieval until its revision and dimension are pinned and it has been measured
-on the fixture benchmark.
-
-pgvector is now verified on PostgreSQL 17 (separate instance). A vector column
-still requires an approved embedding model, so no production vector store is
-opened by this module.
+Model identity includes provider, revision, native dimension and input strategy.
+A changed vector space invalidates every stored vector. The live-verified
+nvidia/nemotron-3.5-embed-1b model returns 2048 dimensions. Its smaller sibling
+returns 4096. The existing 1024-dimension table is preserved; new vectors use the
+native 2048-dimension versioned table.
 """
 
 from __future__ import annotations
@@ -15,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
-ModelStatus = Literal["unverified", "catalog_verified", "approved", "deprecated"]
+ModelStatus = Literal["unverified", "catalog_verified", "live_verified", "approved", "deprecated"]
 
 
 class EmbeddingError(ValueError):
@@ -36,18 +33,48 @@ class EmbeddingModel:
     dimension: int
     max_input_tokens: int
     status: ModelStatus
+    strategy: str = "canonical_citation_text_v1"
+    endpoint: str = "/embeddings"
+    trial_enabled: bool = False
 
     def fingerprint(self) -> str:
         return f"{self.key}@{self.revision}:{self.dimension}"
 
 
-# Verified against build.nvidia.com on 2026-12-13. Status stays
-# "catalog_verified" until a revision is pinned and the model is benchmarked.
+# Checked against docs.api.nvidia.com on 2026-12-17 and the live bounded probe in
+# data/evaluation/nim_live_probe.json. Only embed-1b returns a native dimension
+# supported by the versioned storage and has passed the trial benchmark.
 REGISTRY: dict[str, EmbeddingModel] = {
+    "nvidia/nemotron-3.5-embed-1b": EmbeddingModel(
+        key="nvidia/nemotron-3.5-embed-1b",
+        provider="nvidia_nim",
+        revision="preview-api-2026-10-20",
+        dimension=2048,
+        max_input_tokens=10240,
+        status="approved",
+        trial_enabled=True,
+    ),
+    "nvidia/nemotron-3.5-embed-8b": EmbeddingModel(
+        key="nvidia/nemotron-3.5-embed-8b",
+        provider="nvidia_nim",
+        revision="preview-api-2026-10-20",
+        dimension=4096,
+        max_input_tokens=10240,
+        status="live_verified",
+    ),
+    "nvidia/llama-3.2-nv-embedqa-1b-v1": EmbeddingModel(
+        key="nvidia/llama-3.2-nv-embedqa-1b-v1",
+        provider="nvidia_nim",
+        revision="catalog-listed-endpoint-404",
+        dimension=0,
+        max_input_tokens=512,
+        status="deprecated",
+    ),
+    # Legacy entries stay for migration history. They are not active.
     "nvidia/nv-embedqa-e5-v5": EmbeddingModel(
         key="nvidia/nv-embedqa-e5-v5",
         provider="nvidia_nim",
-        revision="unpinned",
+        revision="legacy-2026-12-13",
         dimension=1024,
         max_input_tokens=512,
         status="catalog_verified",
@@ -55,8 +82,8 @@ REGISTRY: dict[str, EmbeddingModel] = {
     "nvidia/llama-3.2-nv-embedqa-1b-v2": EmbeddingModel(
         key="nvidia/llama-3.2-nv-embedqa-1b-v2",
         provider="nvidia_nim",
-        revision="unpinned",
-        dimension=1024,
+        revision="legacy-2026-12-13",
+        dimension=2048,
         max_input_tokens=8192,
         status="catalog_verified",
     ),
@@ -89,5 +116,4 @@ def build_embedding_text(citation: str, text: str) -> str:
 
 
 def semantic_retrieval_ready() -> bool:
-    """Report whether any semantic path can run. It cannot, until approval."""
     return any(model.status == "approved" for model in REGISTRY.values())

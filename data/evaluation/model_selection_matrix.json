@@ -1,0 +1,124 @@
+{
+  "checked_at": "2026-12-17",
+  "phase": "NVIDIA API Catalog free prototyping trial; public and synthetic data only",
+  "selection_basis": [
+    "Measured endpoint support and latency from scripts/verify_nim_capabilities.py",
+    "Official NVIDIA build model cards reviewed on 2026-12-17",
+    "Task accuracy and privacy suitability; deterministic rules remain authoritative",
+    "Do not activate all models simultaneously; unmeasured models stay disabled"
+  ],
+  "data_policy": {
+    "trial_allowed_classes": ["public_legal", "synthetic"],
+    "confidential_client": "denied for all external AI operations",
+    "restricted_financial_identity": "denied for all external AI operations",
+    "authorized_anonymized": "requires explicit approved_anonymized_external and separate approval"
+  },
+  "candidates": [
+    {
+      "model_id": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "role": "primary reasoning and document intelligence; optional wording assistance",
+      "official_card": "https://build.nvidia.com/nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "card_notes": "120B total / 12B active vision-language MoE; up to 1M token context; configurable thinking mode; text, image and video input.",
+      "endpoint": {
+        "listed": true,
+        "post_status": 200,
+        "returned_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+        "measured_latency_ms": {
+          "text": 531.0,
+          "vision_ocr_synthetic": 806.0,
+          "reasoning_low": 763.2
+        },
+        "json_schema_supported": true,
+        "reasoning_toggle_supported": true,
+        "vision_supported": true
+      },
+      "decision": "approved_opt_in_for_trial",
+      "routing": "Use only for public/synthetic matter wording assistance behind the privacy gateway. Deterministic drafting, authorization and calculations remain default. Not a legal authority."
+    },
+    {
+      "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+      "role": "complex reasoning research candidate",
+      "official_card": "https://build.nvidia.com/qc69jvmznzxy/nemotron-3-ultra-550b-a55b.md",
+      "card_notes": "Large hybrid Mamba-Transformer MoE listed with long context for agentic and planning tasks.",
+      "endpoint": {"listed": true, "post_status": 200, "measured_latency_ms": null},
+      "decision": "not_activated",
+      "routing": "Keep disabled until a task-specific benchmark shows a measurable gain over Super VL for an approved public/synthetic task."
+    },
+    {
+      "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "role": "efficient routine reasoning candidate",
+      "official_card": "https://build.nvidia.com/models?q=nvidia",
+      "card_notes": "Small active-parameter routine reasoning candidate from the API catalog; card lookup recorded from the model list.",
+      "endpoint": {"listed": true, "post_status": 200, "measured_latency_ms": null},
+      "decision": "not_activated",
+      "routing": "Keep disabled until latency and quality are measured against Super VL on the same synthetic tasks."
+    },
+    {
+      "model_id": "nvidia/nemotron-3.5-embed-1b",
+      "role": "semantic retrieval embeddings",
+      "official_card": "https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b",
+      "card_notes": "Multilingual multimodal retrieval bi-encoder hosted as BF16 preview on the API Catalog; fixed-size vectors.",
+      "endpoint": {
+        "listed": true,
+        "post_status": 200,
+        "dimension": 2048,
+        "l2_normalized": true,
+        "measured_latency_ms": 542.0
+      },
+      "decision": "approved_opt_in_for_trial",
+      "routing": "Store native vector(2048) in legal_passage_embeddings_v2. Semantic and hybrid retrieval are opt-in; lexical FTS remains default because semantic had more misleading-authority hits and higher latency."
+    },
+    {
+      "model_id": "nvidia/nemotron-3.5-embed-8b",
+      "role": "higher-capacity embedding research candidate",
+      "official_card": "https://build.nvidia.com/nvidia/nemotron-3_5-embed-8b",
+      "card_notes": "8B BF16 multimodal retrieval bi-encoder preview.",
+      "endpoint": {
+        "listed": true,
+        "post_status": 200,
+        "dimension": 4096,
+        "l2_normalized": true,
+        "measured_latency_ms": 814.0
+      },
+      "decision": "not_activated",
+      "routing": "Not stored or mixed with 2048-dimensional index. Evaluate only if embed-1b shows a retrieval quality gap on a reviewed corpus."
+    },
+    {
+      "model_id": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+      "role": "legacy embedding candidate",
+      "official_card": "https://build.nvidia.com/models?q=nvidia",
+      "card_notes": "Listed in the model-list response but the inference endpoint returned 404 during the controlled probe.",
+      "endpoint": {"listed": true, "post_status": 404, "dimension": null},
+      "decision": "unsupported_do_not_route",
+      "routing": "Never route to this endpoint. Retained in registry as an unsupported legacy entry only."
+    },
+    {
+      "model_id": "fastino/gliner2-pii",
+      "role": "external PII research candidate",
+      "official_card": "https://build.nvidia.com/models?q=nvidia",
+      "card_notes": "Listed in the model list, but endpoint compatibility was not verified. External PII detection is not allowed for confidential data because determining confidentiality would itself transmit confidential data.",
+      "endpoint": {"listed": true, "post_status": null, "verified": false},
+      "decision": "not_activated",
+      "routing": "Deterministic local detection is primary. Any future local model must run locally and never require an external PII API."
+    },
+    {
+      "model_id": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "role": "supplementary external safety classifier",
+      "official_card": "https://build.nvidia.com/nvidia/llama-3_1-nemotron-safety-guard-8b-v3",
+      "card_notes": "Multilingual content safety model; listed in the catalog, but the inference POST returned 404 in the controlled probe.",
+      "endpoint": {"listed": true, "post_status": 404},
+      "decision": "unsupported_do_not_route",
+      "routing": "Never a replacement for deterministic BlackCoat Guard. Endpoint unusable and external safety calls remain blocked for confidential data."
+    },
+    {
+      "model_id": "nvidia/riva-translate-4b-instruct-v2",
+      "role": "translation research candidate",
+      "official_card": "https://build.nvidia.com/models?q=nvidia",
+      "card_notes": "Translation candidate listed and endpoint returned 200 in the probe; no legal translation quality benchmark yet.",
+      "endpoint": {"listed": true, "post_status": 200, "measured_latency_ms": null},
+      "decision": "not_activated",
+      "routing": "Keep disabled until a public/synthetic translation evaluation shows need and quality. Any translation must pass the same privacy gateway."
+    }
+  ],
+  "authority_boundary": "The model output never authorizes, calculates binding amounts, approves, files, settles, pays or admits liability. Those remain deterministic rules and professional advocate decisions."
+}

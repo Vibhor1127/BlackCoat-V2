@@ -838,3 +838,92 @@ commit `2fde035` and completed successfully.
 
 **Still blocked.** No official judgment PDF was acquired. No authorized NIM key or
 approved model exists, so live inference and embeddings remain disabled.
+
+## 17 December 2026 — NVIDIA NIM trial, privacy gateway, semantic retrieval, grounded answers and drafting assistance
+
+**Priority 0 live capability verification (ADR 0031).** Bounded live probe on
+public/synthetic inputs recorded in `data/evaluation/nim_live_probe.json`: 33
+listed models, 13 requests, 643 tokens, no raw reasoning stored. Text returned
+`pong`; synthetic image OCR returned `742`; JSON schema returned
+`{"status":"ok","count":3}`; reasoning low used 64 reasoning tokens with 67
+completion tokens; embeddings returned L2-normalized 2048 and 4096 dimensions.
+`llama-3.2-nv-embedqa-1b-v1` and the safety guard endpoint returned 404;
+GLiNER2 PII is listed but its endpoint was not verified. This proves
+connectivity and bounded controls, not multimodal legal accuracy. Usage is
+limited to the free prototyping allowance; no paid usage was incurred.
+
+**Priority 1 privacy gateway (ADR 0031).** Deterministic local detection and
+sanitization for PAN, GSTIN, Aadhaar, bank accounts, names, businesses, phones,
+emails, addresses, financial identifiers and property/doc metadata. Matter-scoped
+placeholders use encrypted local mappings in `privacy_placeholder_mappings`.
+Guard default-denies confidential and restricted data for all external AI
+operations, permits public/synthetic in trial, and requires explicit approval
+for authorized anonymized data. Existing matters default to
+`confidential_client`. Pseudonymization is not treated as guaranteed anonymity.
+
+**Priority 2 model selection (ADR 0032).** `data/evaluation/model_selection_matrix.json`
+records official model cards, endpoint status, measured latency and decisions.
+Only Super VL (trial wording assistance) and embed-1b (opt-in retrieval
+embedding) are enabled for public/synthetic evaluation. Ultra, Lightning,
+embed-8b and translate remain off until measured need. 404 endpoints are marked
+unsupported. No external PII API is used; deterministic rules keep
+authorization, financial calculation and professional approval.
+
+**Priority 3 semantic and hybrid retrieval (ADR 0032).** New versioned
+`legal_passage_embeddings_v2` stores native `vector(2048)`, model
+identity/revision/dimension/strategy and content hash with a halfvec expression
+HNSW index; the old 1024 table is preserved. Synthetic benchmark on 21 passages
+and 14 queries (35 live embedding requests, 990 passage tokens, 136 query
+tokens, mean query embedding latency 1258.6 ms): lexical MRR 0.7917,
+semantic 0.9615, hybrid 0.9038; nDCG@10 0.842, 0.9716, 0.9278;
+misleading-authority hits at 10 were 6, 9, 9; recall@10 1.0 for all. At
+threshold 0.25 the unanswerable query abstained with no false abstentions;
+0.40 produced two false abstentions. Lexical FTS remains default. Temporal
+`as_of` and jurisdiction filters passed.
+
+**Priority 4 evidence-grounded answer boundary.** Structured FACT → EVIDENCE →
+LEGAL ISSUE → STATUTORY PROVISION → VERIFIED AUTHORITY → APPLICATION →
+COUNTERARGUMENT → REMEDY output with independent citation verification,
+explicit uncertainty, blockers and abstention. Exposed at
+`GET /api/v1/legal/answers/grounded`. No judicial corpus exists, so no
+conclusion is fabricated or claimed.
+
+**Priority 5 notice intelligence.** Deterministic GST and Income Tax notice
+classification, section/date/amount/authority extraction, prior-submission
+comparison, missing-evidence prompts and limitation review flags. Synthetic
+tests confirm no invalidity declaration and no binding deadline calculation.
+Backend only; no notice-analysis UI was added.
+
+**Priority 6 controlled drafting assistance (ADR 0032).** Drafting workspace and
+backend endpoint accept suggestion-only AI wording help for public/synthetic
+matters. Confidential/restricted matters are refused before any provider call;
+blocked revisions are refused; protected numbers, amounts, dates, citations and
+names are checked; suggestions are not applied or approved and do not change
+exact-hash approvals. Frontend shows suggestion comparison and refusal states.
+No filing, communication, payment, settlement or liability admission.
+
+**Priority 7 advanced ML programme.** `docs/constitution.md` now preserves the
+full research list (supervised/deep, transfer, domain adaptation, active,
+contrastive, self/semi-supervised, multi-task, learning-to-rank, distillation,
+continual, preference learning, LoRA/QLoRA, neuro-symbolic, GNN, RL research,
+Bayesian, conformal/selective prediction, calibration). No training started;
+feedback requires consent, anonymization and reviewer approval.
+
+**Checked.** Backend full suite passed with coverage 89.90% (85% gate); 266
+passed and 5 PostgreSQL tests skipped without the URL. The 5 PostgreSQL
+concurrency tests passed separately against PostgreSQL 17.12. Ruff format and
+check passed for `backend`. Migration `20261217_0023` passed SQLite drift test
+and real PostgreSQL verification: 52 tables, single head, clean downgrade,
+upgrade from 0020 preserving matter data with fail-closed classification,
+constraints, FTS and concurrent job claims. Frontend lint, typecheck, 17 Vitest
+tests and production build passed. Browser verification on a temporary SQLite
+database confirmed login, opening the confidential synthetic drafting matter,
+and the Drafting AI suggestion refusal state after a 409 response. Temporary
+servers and database were removed.
+
+**Still blocked or unverified.** No reviewed real statutory corpus was ingested
+(the earlier India Code download was an error page); the full-corpus benchmark
+and real judgment evaluation cannot run. Synthetic retrieval metrics are not
+legal accuracy claims. No live positive AI suggestion was run in the browser;
+the positive path is covered by a fake-provider backend test, and no paid usage
+or training was authorized.

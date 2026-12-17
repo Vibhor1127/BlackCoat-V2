@@ -48,6 +48,7 @@ class PassageHit:
     professional_reviewed: bool
     source_url: str
     score: float
+    jurisdiction: str = ""
 
 
 @dataclass(frozen=True)
@@ -68,6 +69,8 @@ class RetrievalOutcome:
 class SearchFilters:
     source_id: str | None = None
     version_id: str | None = None
+    source_type: str | None = None
+    jurisdiction: str | None = None
     as_of: date | None = None
     include_historical: bool = False
     review_state: str = "all"
@@ -146,6 +149,7 @@ def _hit(
         and passage.review_state == "accepted",
         source_url=source.canonical_url,
         score=float(score),
+        jurisdiction=source.jurisdiction,
     )
 
 
@@ -215,24 +219,19 @@ def _widen_tokens(query: str) -> list[str]:
     return tokens[:MAX_WIDEN_TOKENS]
 
 
-def search_passages(
-    db: Session,
-    query: str,
-    limit: int = 10,
-    *,
-    filters: SearchFilters | None = None,
-    widen: bool = True,
-) -> list[PassageHit]:
-    filters = filters or SearchFilters(limit=limit)
-    cleaned = query.strip()
-    if not cleaned:
-        return []
+def _filtered_statement(
+    statement: Select[tuple[LegalPassage, LegalSource, LegalSourceVersion]],
+    filters: SearchFilters,
+) -> Select[tuple[LegalPassage, LegalSource, LegalSourceVersion]]:
     moment = at_date(filters.as_of)
-    statement = _base_query()
     if filters.version_id:
         statement = statement.where(LegalSourceVersion.id == filters.version_id)
     if filters.source_id:
         statement = statement.where(LegalSource.id == filters.source_id)
+    if filters.source_type:
+        statement = statement.where(LegalSource.source_type == filters.source_type)
+    if filters.jurisdiction:
+        statement = statement.where(LegalSource.jurisdiction == filters.jurisdiction)
     if filters.as_of is None and not filters.include_historical:
         statement = statement.where(LegalSourceVersion.version_status == "current")
     elif filters.as_of is not None:
@@ -252,6 +251,45 @@ def search_passages(
         statement = statement.where(LegalPassage.review_state != "rejected")
         if filters.review_state in ("pending", "accepted"):
             statement = statement.where(LegalPassage.review_state == filters.review_state)
+    return statement
+
+
+def passages_by_ids(
+    db: Session,
+    passage_ids: list[str],
+    *,
+    filters: SearchFilters | None = None,
+) -> list[PassageHit]:
+    """Resolve ordered passage ids after applying governed retrieval filters."""
+    if not passage_ids:
+        return []
+    filters = filters or SearchFilters()
+    moment = at_date(filters.as_of)
+    statement = _filtered_statement(_base_query(), filters).where(LegalPassage.id.in_(passage_ids))
+    rows = db.execute(statement).all()
+    by_id = {passage.id: (passage, source, version) for passage, source, version in rows}
+    hits: list[PassageHit] = []
+    for passage_id in passage_ids:
+        row = by_id.get(passage_id)
+        if row is not None:
+            hits.append(_hit(row[0], row[1], row[2], moment))
+    return hits
+
+
+def search_passages(
+    db: Session,
+    query: str,
+    limit: int = 10,
+    *,
+    filters: SearchFilters | None = None,
+    widen: bool = True,
+) -> list[PassageHit]:
+    filters = filters or SearchFilters(limit=limit)
+    cleaned = query.strip()
+    if not cleaned:
+        return []
+    moment = at_date(filters.as_of)
+    statement = _filtered_statement(_base_query(), filters)
 
     if db.get_bind().dialect.name == "postgresql" and _tokens(cleaned):
         vector = SEARCH_VECTOR

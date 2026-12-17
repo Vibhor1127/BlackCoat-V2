@@ -6,7 +6,11 @@ client = TestClient(app)
 
 
 def test_health_does_not_expose_secrets() -> None:
-    response = client.get("/api/v1/health")
+    app.dependency_overrides[get_settings] = lambda: Settings(_env_file=None, environment="test")
+    try:
+        response = client.get("/api/v1/health")
+    finally:
+        app.dependency_overrides.pop(get_settings, None)
     assert response.status_code == 200
     assert response.json() == {
         "status": "ok",

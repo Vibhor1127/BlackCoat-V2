@@ -71,6 +71,7 @@ EXPECTED_TABLES = {
     "draft_revisions",
     "draft_paragraphs",
     "draft_comments",
+    "privacy_placeholder_mappings",
 }
 
 
@@ -128,7 +129,10 @@ def main() -> int:
                 return True
             if operation == "remove_index" and names & ignored_indexes:
                 return True
-            return operation == "remove_table" and "legal_passage_embeddings" in names
+            return operation == "remove_table" and any(
+                name is not None and name.startswith("legal_passage_embeddings")
+                for name in names
+            )
 
         diff = [item for item in diff if not _is_generated(item)]
         if diff:
@@ -164,8 +168,13 @@ def main() -> int:
         if preserved != 1:
             fail("upgrade from 0020 did not preserve existing rows")
         version = connection.execute(text("select version_num from alembic_version")).scalar()
-        if version != "20261216_0022":
+        if version != "20261217_0023":
             fail(f"unexpected single head after upgrade: {version}")
+        upgraded_class = connection.execute(
+            text("select data_classification from matters where id = 'upgrade-m1'")
+        ).scalar()
+        if upgraded_class != "confidential_client":
+            fail(f"existing matter classification was not fail-closed: {upgraded_class}")
         for table in (
             "income_tax_runs",
             "income_tax_notes",
@@ -180,7 +189,7 @@ def main() -> int:
         ):
             if table not in set(inspect(connection).get_table_names()):
                 fail(f"table {table} missing after upgrade from 0020")
-        print("upgrade from 0020 with existing data ok; single head 20261216_0022")
+        print("upgrade from 0020 with existing data ok; single head 20261217_0023")
 
         names = {
             constraint["name"]

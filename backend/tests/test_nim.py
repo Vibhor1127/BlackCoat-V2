@@ -12,7 +12,7 @@ from pydantic import SecretStr
 
 
 def test_provider_is_disabled_without_credentials() -> None:
-    provider = NvidiaNimProvider(Settings(environment="test"))
+    provider = NvidiaNimProvider(Settings(_env_file=None, environment="test"))
     assert provider.enabled is False
     with pytest.raises(ProviderDisabledError):
         provider.generate("Research a synthetic legal issue")
@@ -52,7 +52,7 @@ def test_provider_rejects_malformed_contract() -> None:
 
 
 def test_health_reports_readiness_without_network_calls() -> None:
-    provider = NvidiaNimProvider(Settings(environment="test"))
+    provider = NvidiaNimProvider(Settings(_env_file=None, environment="test"))
     health = provider.health()
     assert health["enabled"] is False
     assert health["ready_for_live_inference"] is False

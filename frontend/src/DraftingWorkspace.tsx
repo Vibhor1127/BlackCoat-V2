@@ -12,9 +12,11 @@ import {
   listBundles,
   listDocuments,
   listDrafts,
+  requestDraftAiAssist,
   reviewBundle,
   reviewDraftRevision,
   type DocumentView,
+  type DraftAiSuggestion,
   type DraftDocumentView,
   type DraftParagraphView,
   type DraftTemplateView,
@@ -80,6 +82,9 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [aiSuggestion, setAiSuggestion] = useState<DraftAiSuggestion | null>(null)
+  const [aiError, setAiError] = useState<string | null>(null)
+  const [aiBusy, setAiBusy] = useState(false)
 
   const [draftType, setDraftType] = useState('gst_notice_reply')
   const [draftTitle, setDraftTitle] = useState('')
@@ -230,6 +235,19 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
       setError(caught instanceof Error ? caught.message : 'Could not prepare a new revision')
     } finally {
       setBusy(false)
+    }
+  }
+
+  async function requestAiAssist() {
+    if (!selectedDraft || !selectedRevision) return
+    setAiBusy(true); setAiError(null); setAiSuggestion(null); setNotice(null)
+    try {
+      const result = await requestDraftAiAssist(matter.id, selectedDraft.id, selectedRevision.id)
+      setAiSuggestion(result)
+    } catch (caught) {
+      setAiError(caught instanceof Error ? caught.message : 'AI wording assistance was refused')
+    } finally {
+      setAiBusy(false)
     }
   }
 
@@ -429,7 +447,7 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                 <ul className="rd-draft-list">
                   {drafts.map((row) => (
                     <li key={row.id}>
-                      <button type="button" className={selectedDraftId === row.id ? 'active' : ''} onClick={() => { setSelectedDraftId(row.id); setSelectedRevisionId(row.revisions[row.revisions.length - 1]?.id ?? null); setNotice(null); setError(null) }}>
+                      <button type="button" className={selectedDraftId === row.id ? 'active' : ''} onClick={() => { setSelectedDraftId(row.id); setSelectedRevisionId(row.revisions[row.revisions.length - 1]?.id ?? null); setNotice(null); setError(null); setAiSuggestion(null); setAiError(null) }}>
                         <strong>{row.title}</strong>
                         <small>{row.template_label} · rev {row.current_revision_number}</small>
                         <span className={`rd-status ${row.status}`}>{statusLabel(row.status)}</span>
@@ -458,8 +476,9 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                     <article><span>Review</span><strong>{selectedRevision.reviewed_by_id ? statusLabel(selectedRevision.status) : 'Not reviewed'}</strong><small>{selectedRevision.reviewed_at ? when(selectedRevision.reviewed_at) : 'Awaiting professional decision'}</small></article>
                   </div>
                   <div className="rd-revision-picker">
-                    <label>Revision history<select value={selectedRevision.id} onChange={(event) => { setSelectedRevisionId(event.target.value); setCommentParagraphId(''); setNotice(null); setError(null) }}>{[...selectedDraft.revisions].reverse().map((row) => <option key={row.id} value={row.id}>Rev {row.revision_number} · {statusLabel(row.status)} · {when(row.created_at)}</option>)}</select></label>
+                    <label>Revision history<select value={selectedRevision.id} onChange={(event) => { setSelectedRevisionId(event.target.value); setCommentParagraphId(''); setNotice(null); setError(null); setAiSuggestion(null); setAiError(null) }}>{[...selectedDraft.revisions].reverse().map((row) => <option key={row.id} value={row.id}>Rev {row.revision_number} · {statusLabel(row.status)} · {when(row.created_at)}</option>)}</select></label>
                     {canWrite && <button type="button" className="rd-secondary" onClick={() => { void prepareRevision() }} disabled={busy}>Prepare new revision from current record</button>}
+                    {canWrite && <button type="button" className="rd-secondary" onClick={() => { void requestAiAssist() }} disabled={busy || aiBusy || selectedRevision.blockers.length > 0}>{aiBusy ? 'Checking wording…' : 'Suggest wording (public/synthetic only)'}</button>}
                   </div>
                   {selectedRevision.status === 'preliminary_skeleton' && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Preliminary skeleton — not an approved draft</strong><p>This revision is working material only. An authorised advocate must approve this exact content hash before it is described as an approved professional draft.</p></div></div>}
                   {selectedRevision.status === 'advocate_approved' && <div className="rd-alert ok"><CheckCircle2 size={17}/><div><strong>Advocate-approved professional draft</strong><p>Approved by professional authority for content hash {selectedRevision.content_sha256.slice(0, 16)}… {selectedRevision.review_note ? `Note: ${selectedRevision.review_note}` : ''}</p></div></div>}
@@ -472,6 +491,27 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                 )}
                 {selectedRevision.warnings.length > 0 && (
                   <div className="rd-alert"><AlertTriangle size={17}/><div><strong>Advocate warnings ({selectedRevision.warnings.length})</strong><ul>{selectedRevision.warnings.map((item) => <li key={item}>{item}</li>)}</ul></div></div>
+                )}
+                {aiError && <div className="rd-alert blocked" role="alert"><ShieldAlert size={17}/><div><strong>Wording assistance refused</strong><p>{aiError}</p><p>Nothing was sent for confidential or restricted matters. No draft text was changed.</p></div></div>}
+                {aiSuggestion && (
+                  <article className="rd-card">
+                    <div className="rd-card-head"><div><span className="rd-kicker">Suggestion only · not applied</span><h2>AI wording comparison</h2></div><span className="rd-pill">{aiSuggestion.validated ? 'Fidelity checks passed' : 'Unvalidated'}</span></div>
+                    <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Human review required</strong><p>{aiSuggestion.notice}</p><p>This suggestion was not saved as a revision and did not change any approval. Compare every paragraph with revision hash {aiSuggestion.source_content_sha256.slice(0, 16)}… before preparing a new revision.</p></div></div>
+                    <div className="rd-meta-grid compact">
+                      <article><span>Model</span><strong>{aiSuggestion.model}</strong><small>Requested {aiSuggestion.requested_model}</small></article>
+                      <article><span>Latency</span><strong>{aiSuggestion.latency_ms} ms</strong><small>{aiSuggestion.prompt_tokens ?? '—'} prompt / {aiSuggestion.completion_tokens ?? '—'} completion tokens</small></article>
+                      <article><span>Privacy</span><strong>{aiSuggestion.sanitized ? 'Sanitized' : 'No external call'}</strong><small>{aiSuggestion.privacy_entities.length > 0 ? aiSuggestion.privacy_entities.join(', ') : 'No detected entities in trial text'}</small></article>
+                      <article><span>Suggestion hash</span><code title={aiSuggestion.suggestion_sha256}>{aiSuggestion.suggestion_sha256.slice(0, 16)}…</code><small>Not an approval target</small></article>
+                    </div>
+                    {aiSuggestion.changes.length > 0 && <ul>{aiSuggestion.changes.map((change, index) => <li key={index}>{change}</li>)}</ul>}
+                    {aiSuggestion.paragraphs.map((paragraph) => (
+                      <section key={paragraph.position} className="rd-draft-section">
+                        <h3>Paragraph {paragraph.position} · {paragraph.section.replace(/_/g, ' ')}</h3>
+                        <div className="rd-paragraph"><div className="rd-paragraph-head"><strong>Record paragraph</strong></div><p>{paragraph.original_text}</p></div>
+                        <div className="rd-paragraph"><div className="rd-paragraph-head"><strong>Suggested wording</strong><span className="rd-tag">Not applied</span></div><p>{paragraph.suggested_text}</p></div>
+                      </section>
+                    ))}
+                  </article>
                 )}
 
                 <article className="rd-card">

@@ -20,6 +20,13 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
+from .config import get_settings
+from .drafting_ai import (
+    DraftAssistBlockedError,
+    DraftAssistRejectedError,
+    assist_draft_revision,
+)
+from .guard import DataCategory
 from .matters import has_professional_authority, require_matter_access
 from .models import (
     AuditEvent,
@@ -36,9 +43,12 @@ from .models import (
     InvestigationFinding,
     LegalAuthorityLink,
     LegalPassage,
+    Matter,
     ValidityCheck,
 )
+from .nim import NvidiaNimProvider, derive_privacy_secret
 from .permissions import MatterAction
+from .privacy import DatabaseMappingStore, PrivacyGateway
 
 router = APIRouter(prefix="/matters/{matter_id}/drafting", tags=["drafting"])
 
@@ -1310,3 +1320,102 @@ def add_draft_comment(
         "author_user_id": comment.author_user_id,
         "created_at": comment.created_at,
     }
+
+
+class DraftAssistRequest(BaseModel):
+    approved_anonymized_external: bool = False
+
+
+@router.post("/drafts/{draft_id}/revisions/{revision_id}/ai-assist")
+def draft_ai_assist(
+    matter_id: str,
+    draft_id: str,
+    revision_id: str,
+    payload: DraftAssistRequest,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> dict[str, Any]:
+    """Return a validated wording suggestion only. Never modifies or approves a draft."""
+    require_matter_access(db, user, matter_id, MatterAction.FINDING_WRITE)
+    matter = db.get(Matter, matter_id)
+    if matter is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Matter not found")
+    category_map = {
+        "synthetic": DataCategory.SYNTHETIC,
+        "synthetic_evaluation": DataCategory.SYNTHETIC,
+        "public_legal": DataCategory.PUBLIC_LEGAL,
+        "authorized_anonymized": DataCategory.AUTHORIZED_ANONYMIZED,
+    }
+    data_category = category_map.get(matter.data_classification)
+    if data_category is None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "AI wording assistance is denied: the matter is confidential or restricted in the "
+            "current trial. Only public or synthetic evaluation matters are permitted.",
+        )
+    draft = _draft(db, matter_id, draft_id)
+    revision = db.scalar(
+        select(DraftRevision).where(
+            DraftRevision.id == revision_id,
+            DraftRevision.draft_id == draft.id,
+            DraftRevision.matter_id == matter_id,
+        )
+    )
+    if revision is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Draft revision not found")
+    paragraphs = db.scalars(
+        select(DraftParagraph)
+        .where(DraftParagraph.revision_id == revision.id)
+        .order_by(DraftParagraph.position)
+    ).all()
+    settings = get_settings()
+    if not settings.ai_enabled:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "AI wording assistance is unavailable because the guarded provider is disabled.",
+        )
+    secret = derive_privacy_secret(settings)
+    store = DatabaseMappingStore(db, secret)
+    gateway = PrivacyGateway(secret, store=store)
+    provider = NvidiaNimProvider(settings, privacy_gateway=gateway)
+    try:
+        result = assist_draft_revision(
+            provider,
+            revision=revision,
+            paragraphs=list(paragraphs),
+            matter_id=matter_id,
+            data_category=data_category,
+            gateway=gateway,
+            approved_anonymized_external=payload.approved_anonymized_external,
+        )
+    except DraftAssistBlockedError as exc:
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc)) from exc
+    except DraftAssistRejectedError as exc:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
+    except Exception as exc:  # provider policy/budget/contract failures fail closed
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, f"AI wording assistance refused: {type(exc).__name__}"
+        ) from exc
+    _audit(
+        db,
+        user,
+        matter_id,
+        "drafting.ai_suggestion_created",
+        "draft_revision",
+        revision.id,
+        {
+            "draft": draft.id,
+            "revision_number": revision.revision_number,
+            "source_content_sha256": revision.content_sha256,
+            "suggestion_sha256": result["suggestion_sha256"],
+            "applied": False,
+            "approved": False,
+            "requested_model": result.get("requested_model"),
+            "privacy_entities": result.get("privacy_entities", []),
+            "prompt_tokens": result.get("prompt_tokens"),
+            "completion_tokens": result.get("completion_tokens"),
+        },
+    )
+    db.commit()
+    return result

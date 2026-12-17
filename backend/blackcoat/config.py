@@ -28,9 +28,11 @@ class Settings(BaseSettings):
     login_failure_limit: int = 5
     login_lock_minutes: int = 15
     nim_api_key: SecretStr | None = None
+    privacy_mapping_key: SecretStr | None = None
     nim_base_url: str = "https://integrate.api.nvidia.com/v1"
     nim_model: str | None = None
     nim_model_revision: str = ""
+    nim_trial_mode: bool = True
     nim_timeout_seconds: float = 30.0
     nim_max_retries: int = Field(default=2, ge=0, le=5)
     nim_retry_backoff_seconds: float = Field(default=0.5, ge=0, le=10)
@@ -81,7 +83,9 @@ class Settings(BaseSettings):
 
     @property
     def ai_enabled(self) -> bool:
-        return self.nim_api_key is not None and self.nim_model is not None
+        configured = bool((self.nim_model or "").strip())
+        trial = self.nim_trial_mode and self.environment == "development"
+        return self.nim_api_key is not None and (configured or trial)
 
     @property
     def session_cookie_name(self) -> str:

@@ -105,6 +105,7 @@ class Matter(Base):
     jurisdiction: Mapped[str] = mapped_column(String(120))
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     stage: Mapped[str] = mapped_column(String(40), default="notice_received")
+    data_classification: Mapped[str] = mapped_column(String(40), default="confidential_client")
     stage_changed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
@@ -1330,4 +1331,23 @@ class DraftComment(Base):
     kind: Mapped[str] = mapped_column(String(30), default="staff_comment")
     text: Mapped[str] = mapped_column(Text)
     author_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class PrivacyPlaceholderMapping(Base):
+    """Encrypted matter-scoped placeholder mapping. Plain values are not stored."""
+
+    __tablename__ = "privacy_placeholder_mappings"
+    __table_args__ = (
+        UniqueConstraint("matter_id", "placeholder", name="uq_privacy_mapping_placeholder"),
+        UniqueConstraint("matter_id", "entity_kind", "value_hmac", name="uq_privacy_mapping_hmac"),
+        Index("ix_privacy_mapping_matter", "matter_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    placeholder: Mapped[str] = mapped_column(String(80))
+    entity_kind: Mapped[str] = mapped_column(String(40))
+    encrypted_value: Mapped[str] = mapped_column(Text)
+    value_hmac: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

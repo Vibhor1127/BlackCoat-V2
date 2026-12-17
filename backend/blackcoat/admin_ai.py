@@ -6,9 +6,9 @@ import hashlib
 import json
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 
@@ -147,11 +147,14 @@ def _config_view(row: ModelConfiguration, settings: Settings, user: CurrentUser)
 
 @router.get("/admin/ai/config", response_model=NimConfigView)
 def get_nim_config(
-    db: DbDependency, user: CurrentUser, _csrf: CsrfProtection | None = None
+    db: DbDependency,
+    user: CurrentUser,
+    settings: Annotated[Settings, Depends(get_settings)],
+    _csrf: CsrfProtection | None = None,
 ) -> NimConfigView:
     del _csrf
     _require_admin(user)
-    return _config_view(_config(db, user), get_settings(), user)
+    return _config_view(_config(db, user), settings, user)
 
 
 @router.post("/admin/ai/config", response_model=NimConfigView)
@@ -160,10 +163,10 @@ def update_nim_config(
     db: DbDependency,
     user: CurrentUser,
     _csrf: CsrfProtection,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> NimConfigView:
     _require_admin(user)
     row = _config(db, user)
-    settings = get_settings()
     if payload.emergency_disable is True:
         row.emergency_disabled = True
         row.enabled = False

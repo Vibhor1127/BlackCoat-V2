@@ -1,12 +1,11 @@
 """pgvector storage and hybrid ranking primitives.
 
-pgvector is verified on PostgreSQL 17 (extension version 1.0.0). Nothing here
-computes an embedding: a model must be approved and pinned first. The store
-exists so that, once a model is approved, vectors are keyed by model fingerprint
-and passage text hash, and a stale vector can be detected rather than trusted.
-
-Reciprocal rank fusion is model-free and unit-testable. It combines lexical and
-semantic rankings without comparing their scores, which are not comparable.
+Vectors are stored in a schema version that matches their native dimension.
+Model identity, revision, dimension, strategy and content hash travel with every
+vector. The legacy 1024-dimension table remains; native 2048-dimension vectors
+use ``legal_passage_embeddings_v2``. The HNSW index uses the reviewed
+``embedding::halfvec(2048)`` expression because pgvector 1.0.0 cannot index
+vector(2048) directly.
 """
 
 from __future__ import annotations
@@ -21,8 +20,12 @@ from sqlalchemy.orm import Session
 
 from .embeddings import EmbeddingError, EmbeddingModel, require_model
 
-EMBEDDING_TABLE = "legal_passage_embeddings"
+LEGACY_EMBEDDING_TABLE = "legal_passage_embeddings"
+EMBEDDING_TABLE = "legal_passage_embeddings_v2"
+EMBEDDING_TABLE_V2 = EMBEDDING_TABLE
 RRF_K = 60
+EMBEDDING_STRATEGY = "canonical_citation_text_v1"
+TABLE_BY_DIMENSION = {1024: LEGACY_EMBEDDING_TABLE, 2048: EMBEDDING_TABLE}
 
 
 @dataclass(frozen=True)
@@ -32,14 +35,24 @@ class VectorRecord:
 
 
 def vector_storage_available(db: Session) -> bool:
-    """True only on PostgreSQL with the vector extension and the embeddings table."""
+    """True only on PostgreSQL with the vector extension and a versioned table."""
     if db.get_bind().dialect.name != "postgresql":
         return False
     installed = db.execute(text("select 1 from pg_extension where extname = 'vector'")).scalar()
     if not installed:
         return False
-    table = db.execute(text("select to_regclass(:name)"), {"name": EMBEDDING_TABLE}).scalar()
+    table = db.execute(
+        text("select to_regclass(:name)"),
+        {"name": EMBEDDING_TABLE},
+    ).scalar()
     return table is not None
+
+
+def table_for_dimension(dimension: int) -> str:
+    table = TABLE_BY_DIMENSION.get(dimension)
+    if table is None:
+        raise EmbeddingError(f"no reviewed embedding table exists for dimension {dimension}")
+    return table
 
 
 def save_embedding(
@@ -58,25 +71,52 @@ def save_embedding(
         )
     if len(text_sha256) != 64:
         raise EmbeddingError("a passage text hash is required with every vector")
+    table = table_for_dimension(model.dimension)
     record_id = str(uuid4())
-    db.execute(
-        text(
-            f"insert into {EMBEDDING_TABLE} "  # noqa: S608 - module constant, not user input
-            "(id, passage_id, model_fingerprint, text_sha256, embedding, created_at) "
-            "values (:id, :passage_id, :fingerprint, :text_sha256, :embedding, :created_at) "
-            "on conflict (passage_id, model_fingerprint) do update "
-            "set text_sha256 = excluded.text_sha256, embedding = excluded.embedding, "
-            "created_at = excluded.created_at"
-        ),
-        {
-            "id": record_id,
-            "passage_id": passage_id,
-            "fingerprint": model.fingerprint(),
-            "text_sha256": text_sha256,
-            "embedding": _vector_literal(vector),
-            "created_at": datetime.now(UTC),
-        },
-    )
+    if table == EMBEDDING_TABLE:
+        db.execute(
+            text(
+                f"insert into {table} "  # noqa: S608 - reviewed constant, not user input
+                "(id, passage_id, model_fingerprint, model_key, model_revision, dimension, "
+                "embedding_strategy, text_sha256, embedding, created_at) "
+                "values (:id, :passage_id, :fingerprint, :model_key, :model_revision, "
+                ":dimension, :strategy, :text_sha256, :embedding, :created_at) "
+                "on conflict (passage_id, model_fingerprint) do update "
+                "set text_sha256 = excluded.text_sha256, embedding = excluded.embedding, "
+                "created_at = excluded.created_at"
+            ),
+            {
+                "id": record_id,
+                "passage_id": passage_id,
+                "fingerprint": model.fingerprint(),
+                "model_key": model.key,
+                "model_revision": model.revision,
+                "dimension": model.dimension,
+                "strategy": model.strategy,
+                "text_sha256": text_sha256,
+                "embedding": _vector_literal(vector),
+                "created_at": datetime.now(UTC),
+            },
+        )
+    else:
+        db.execute(
+            text(
+                f"insert into {table} "  # noqa: S608 - reviewed constant, not user input
+                "(id, passage_id, model_fingerprint, text_sha256, embedding, created_at) "
+                "values (:id, :passage_id, :fingerprint, :text_sha256, :embedding, :created_at) "
+                "on conflict (passage_id, model_fingerprint) do update "
+                "set text_sha256 = excluded.text_sha256, embedding = excluded.embedding, "
+                "created_at = excluded.created_at"
+            ),
+            {
+                "id": record_id,
+                "passage_id": passage_id,
+                "fingerprint": model.fingerprint(),
+                "text_sha256": text_sha256,
+                "embedding": _vector_literal(vector),
+                "created_at": datetime.now(UTC),
+            },
+        )
     return record_id
 
 
@@ -93,11 +133,16 @@ def nearest_passages(
             f"query vector has {len(query_vector)} dimensions; "
             f"{model.key} expects {model.dimension}"
         )
+    table = table_for_dimension(model.dimension)
+    if table == EMBEDDING_TABLE:
+        distance = "embedding::halfvec(2048) <=> CAST(:query AS halfvec(2048))"
+    else:
+        distance = "embedding <=> CAST(:query AS vector(1024))"
     rows = db.execute(
         text(
-            f"select passage_id, embedding <=> :query as distance from {EMBEDDING_TABLE} "  # noqa: S608
+            f"select passage_id, {distance} as distance from {table} "  # noqa: S608
             "where model_fingerprint = :fingerprint "
-            "order by embedding <=> :query limit :limit"
+            f"order by {distance} limit :limit"
         ),
         {
             "query": _vector_literal(query_vector),

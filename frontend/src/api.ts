@@ -1848,6 +1848,36 @@ export function addDraftComment(
   return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions/${revisionId}/comments`, payload)
 }
 
+export interface DraftAiSuggestionParagraph {
+  position: number
+  section: string
+  original_text: string
+  suggested_text: string
+  fidelity_failures: string[]
+}
+
+export interface DraftAiSuggestion {
+  status: 'suggestion_only_not_applied'
+  validated: boolean
+  revision_id: string
+  source_content_sha256: string
+  suggestion_sha256: string
+  paragraphs: DraftAiSuggestionParagraph[]
+  changes: string[]
+  model: string
+  requested_model: string
+  latency_ms: number
+  prompt_tokens: number | null
+  completion_tokens: number | null
+  sanitized: boolean
+  privacy_entities: string[]
+  notice: string
+}
+
+export function requestDraftAiAssist(matterId: string, draftId: string, revisionId: string): Promise<DraftAiSuggestion> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${encodeURIComponent(draftId)}/revisions/${encodeURIComponent(revisionId)}/ai-assist`, {})
+}
+
 export function createLearningExample(matterId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/learning-examples`, payload)
 }

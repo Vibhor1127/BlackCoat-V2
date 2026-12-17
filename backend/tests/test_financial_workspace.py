@@ -30,7 +30,7 @@ from sqlalchemy.pool import StaticPool
 
 engine = create_engine("sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool)
 TestingSession = sessionmaker(bind=engine, expire_on_commit=False)
-SETTINGS = Settings(environment="test")
+SETTINGS = Settings(_env_file=None, environment="test")
 PASSWORD = "workspace-test-password"  # noqa: S105
 BASE = "/api/v1"
 

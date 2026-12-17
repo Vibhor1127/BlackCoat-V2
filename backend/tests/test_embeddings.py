@@ -10,16 +10,19 @@ from blackcoat.embeddings import (
 )
 
 
-def test_models_are_registered_but_unapproved() -> None:
+def test_legacy_models_are_unapproved_while_live_model_is_approved() -> None:
     assert REGISTRY["nvidia/nv-embedqa-e5-v5"].status == "catalog_verified"
     with pytest.raises(EmbeddingError, match="not approved"):
         require_model("nvidia/nv-embedqa-e5-v5")
     with pytest.raises(EmbeddingError, match="unknown"):
         require_model("local/offline-model")
+    approved = require_model("nvidia/nemotron-3.5-embed-1b")
+    assert approved.dimension == 2048
+    assert approved.fingerprint().endswith(":2048")
 
 
-def test_semantic_path_is_explicitly_disabled() -> None:
-    assert semantic_retrieval_ready() is False
+def test_semantic_path_is_ready_only_for_approved_model() -> None:
+    assert semantic_retrieval_ready() is True
 
 
 def test_embedding_text_carries_citation_and_rejects_empty_text() -> None:

@@ -1,6 +1,7 @@
 """Governed legal sources, historical versions, review workflow and citation checks."""
 
 import json
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from typing import Annotated, Literal
 
@@ -11,6 +12,7 @@ from sqlalchemy import func, select
 from .answers import (
     AnswerClaim,
     StructuredAnswer,
+    build_evidence_grounded_answer,
     draft_answer,
     verify_answer,
 )
@@ -446,6 +448,21 @@ def draft_legal_answer(
     partial match as evidence.
     """
     return _answer_view(draft_answer(db, q, as_of=as_of, limit=limit))
+
+
+@router.get("/answers/grounded")
+def grounded_legal_answer(
+    db: DbDependency,
+    _user: CurrentUser,
+    q: str = Query(min_length=8, max_length=500),
+    as_of: Annotated[date | None, Query()] = None,
+    jurisdiction: str | None = Query(default=None, max_length=120),
+    limit: int = Query(default=5, ge=1, le=5),
+) -> dict:
+    """Return the evidence-grounded FACT-to-REMEDY response or abstain."""
+    return asdict(
+        build_evidence_grounded_answer(db, q, as_of=as_of, jurisdiction=jurisdiction, limit=limit)
+    )
 
 
 @router.post("/answers/verify", response_model=AnswerVerifyView)
