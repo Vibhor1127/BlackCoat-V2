@@ -1,11 +1,13 @@
 """Matter endpoints with server-side resource authorization."""
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 
-from .auth import CurrentUser, DbDependency
-from .models import Matter, MatterMembership, UserRole
+from .auth import CsrfProtection, CurrentUser, DbDependency
+from .models import AuditEvent, Matter, MatterMembership, UserRole
 from .permissions import MatterAction, role_allows
 
 router = APIRouter(prefix="/matters", tags=["matters"])
@@ -20,6 +22,8 @@ class MatterView(BaseModel):
     stage: str
     matter_role: str | None = None
     professional_authority: bool = False
+    data_classification: str = "confidential_client"
+    data_classification_approved: bool = False
 
 
 def require_matter_access(
@@ -76,6 +80,12 @@ def _view(
         stage=matter.stage or "notice_received",
         matter_role=matter_role,
         professional_authority=professional_authority,
+        data_classification=matter.data_classification,
+        data_classification_approved=bool(
+            matter.data_classification_approved_by_id
+            and matter.data_classification_approved_at
+            and matter.data_classification_basis
+        ),
     )
 
 
@@ -103,6 +113,72 @@ def list_matters(db: DbDependency, user: CurrentUser) -> list[MatterView]:
             )
         )
     return views
+
+
+class PrivacyClassificationRequest(BaseModel):
+    classification: str = Field(
+        pattern="^(public_legal|synthetic_evaluation|authorized_anonymized)$"
+    )
+    basis: str = Field(min_length=20, max_length=500)
+    attestation: str = Field(min_length=20, max_length=500)
+
+
+@router.post("/{matter_id}/privacy-classification", response_model=MatterView)
+def set_privacy_classification(
+    matter_id: str,
+    payload: PrivacyClassificationRequest,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> MatterView:
+    """Approve a non-confidential classification with an explicit audited basis.
+
+    Only a matter owner with professional authority or an administrator may
+    approve this change. A false declaration cannot be made through a normal
+    matter or draft request.
+    """
+    matter = require_matter_access(db, user, matter_id, MatterAction.MATTER_READ)
+    is_admin = user.role == UserRole.ADMIN
+    membership = db.scalar(
+        select(MatterMembership).where(
+            MatterMembership.matter_id == matter_id,
+            MatterMembership.user_id == user.id,
+        )
+    )
+    if not is_admin and not (
+        membership is not None
+        and membership.matter_role == "owner"
+        and membership.professional_authority
+    ):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Only a professionally authorised matter owner or administrator may approve "
+            "a privacy classification.",
+        )
+    basis = f"{payload.basis.strip()} | attestation: {payload.attestation.strip()}"
+    matter.data_classification = payload.classification
+    matter.data_classification_basis = basis[:500]
+    matter.data_classification_approved_by_id = user.id
+    matter.data_classification_approved_at = datetime.now(UTC)
+    db.add(
+        AuditEvent(
+            matter_id=matter.id,
+            actor_user_id=user.id,
+            event_type="matter.privacy_classification_approved",
+            subject_type="matter",
+            subject_id=matter.id,
+            detail_json=(
+                '{"classification":"' + payload.classification + '","external_confidential":false}'
+            ),
+        )
+    )
+    db.commit()
+    db.refresh(matter)
+    return _view(
+        matter,
+        membership.matter_role if membership else "admin",
+        bool(membership.professional_authority) if membership else True,
+    )
 
 
 @router.get("/{matter_id}", response_model=MatterView)

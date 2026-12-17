@@ -14,6 +14,8 @@ cannot present the output as verified legal advice.
 
 from __future__ import annotations
 
+import re
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
 
@@ -243,7 +245,76 @@ class EvidenceGroundedAnswer:
     citation_verified: bool
     blockers: tuple[str, ...]
     limitations: tuple[str, ...]
+    proposition_checks: tuple[dict[str, object], ...] = ()
+    unsupported_propositions: tuple[str, ...] = ()
+    propositions_verified: bool = False
     generated_by: str = "deterministic_evidence_boundary"
+
+
+def verify_grounded_propositions(
+    db: Session,
+    propositions: Sequence[dict[str, str]],
+    *,
+    allowed_passages: tuple[dict[str, object], ...],
+    as_of: date | None = None,
+) -> tuple[tuple[dict[str, object], ...], tuple[str, ...]]:
+    """Reject legal propositions not tied to an exact, verified passage in the answer.
+
+    A proposition must cite a passage returned by the grounded boundary, the
+    citation must verify independently, and any statutory section or number in
+    the proposition must appear in that exact passage. This is a conservative
+    support check, not a merits conclusion.
+    """
+    allowed = {str(row.get("passage_id")): row for row in allowed_passages}
+    checks: list[dict[str, object]] = []
+    rejected: list[str] = []
+    citation_pattern = re.compile(r"(?i)\b(?:section|sec\.?|rule|s\.)\s*\d{1,3}[A-Z]?")
+    number_pattern = re.compile(r"\d+(?:\.\d+)?")
+    for item in propositions:
+        text = " ".join(str(item.get("text", "")).split())
+        citation = " ".join(str(item.get("citation", "")).split())
+        reason = "proposition_supported_by_exact_passage"
+        passage_id: str | None = None
+        supported = False
+        if not text or not citation:
+            reason = "proposition_or_citation_missing"
+        else:
+            found = verify_citation(db, citation, as_of=as_of)
+            passage_id = found.passage_id
+            passage = allowed.get(str(passage_id)) if passage_id else None
+            exact_text = str(passage.get("exact_text", "")) if passage else ""
+            if passage_id is None or not found.source_authenticated:
+                reason = "citation_not_authenticated"
+            elif passage is None:
+                reason = "passage_not_in_grounded_answer"
+            elif not exact_text.strip():
+                reason = "exact_passage_missing"
+            else:
+                prop_refs = {match.group(0).casefold() for match in citation_pattern.finditer(text)}
+                passage_refs = {
+                    match.group(0).casefold()
+                    for match in citation_pattern.finditer(citation + " " + exact_text)
+                }
+                prop_numbers = set(number_pattern.findall(text))
+                passage_numbers = set(number_pattern.findall(exact_text))
+                if prop_refs - passage_refs:
+                    reason = "proposition_adds_uncited_statutory_reference"
+                elif prop_numbers - passage_numbers:
+                    reason = "proposition_adds_number_not_in_exact_passage"
+                else:
+                    supported = True
+        checks.append(
+            {
+                "proposition": text,
+                "citation": citation,
+                "passage_id": passage_id,
+                "supported": supported,
+                "reason": reason,
+            }
+        )
+        if not supported:
+            rejected.append(text or citation or "empty proposition")
+    return tuple(checks), tuple(rejected)
 
 
 def build_evidence_grounded_answer(
@@ -253,6 +324,8 @@ def build_evidence_grounded_answer(
     as_of: date | None = None,
     jurisdiction: str | None = None,
     limit: int = MAX_CLAIMS,
+    propositions: Sequence[dict[str, str]] = (),
+    matter_context: dict[str, object] | None = None,
 ) -> EvidenceGroundedAnswer:
     """Build the FACT-to-REMEDY boundary from governed passages only.
 
@@ -263,16 +336,28 @@ def build_evidence_grounded_answer(
     cleaned = " ".join(question.split())
     if len(cleaned) < 8:
         raise AnswerError("question must contain at least 8 characters")
+    context = matter_context or {}
+    established_facts = tuple(str(item) for item in context.get("established_facts", ()))
+    disputed_facts = tuple(str(item) for item in context.get("disputed_facts", ()))
+    relevant_evidence = tuple(context.get("relevant_evidence", ()))
+    legal_issues = tuple(str(item) for item in context.get("legal_issues", ()))
+    missing_context = tuple(str(item) for item in context.get("missing_information", ()))
+    context_supporting = tuple(context.get("supporting_authorities", ()))
+    context_adverse = tuple(context.get("adverse_authorities", ()))
+    legal_issue = "; ".join(legal_issues) if legal_issues else cleaned
     filters = SearchFilters(as_of=as_of, jurisdiction=jurisdiction, limit=min(limit, MAX_CLAIMS))
     outcome = search_with_abstention(db, cleaned, min(limit, MAX_CLAIMS), filters=filters)
     if outcome.abstained or not outcome.hits:
+        prop_checks, rejected = verify_grounded_propositions(
+            db, propositions, allowed_passages=(), as_of=as_of
+        )
         return EvidenceGroundedAnswer(
             question=cleaned,
             answer_state="abstained",
-            legal_issue=cleaned,
-            established_facts=(),
-            disputed_facts=(),
-            relevant_evidence=(),
+            legal_issue=legal_issue,
+            established_facts=established_facts,
+            disputed_facts=disputed_facts,
+            relevant_evidence=relevant_evidence,
             exact_passages=(),
             applicable_legal_period={
                 "as_of": as_of.isoformat() if as_of else None,
@@ -280,15 +365,21 @@ def build_evidence_grounded_answer(
                 "note": "No passage was returned, so no applicable period is asserted.",
             },
             jurisdictional_considerations=(jurisdiction,) if jurisdiction else (),
-            supporting_authorities=(),
-            adverse_authorities=(),
+            supporting_authorities=context_supporting,
+            adverse_authorities=context_adverse,
             statutory_chain=(),
-            missing_information=("No governed provision matched the question.",),
-            uncertainty=("Abstained because no supporting passage was found.",),
+            missing_information=("No governed provision matched the question.", *missing_context),
+            uncertainty=(
+                "Abstained because no supporting passage was found.",
+                "Matter facts and evidence do not cure missing governed authority.",
+            ),
             professional_review_required=True,
             citation_verified=False,
             blockers=("INSUFFICIENT_GOVERNED_EVIDENCE",),
             limitations=LIMITATIONS,
+            proposition_checks=prop_checks,
+            unsupported_propositions=rejected,
+            propositions_verified=False,
         )
 
     exact_passages: list[dict[str, object]] = []
@@ -350,10 +441,22 @@ def build_evidence_grounded_answer(
             "FACTS_NOT_ESTABLISHED_FOR_APPLICATION",
         ]
     )
+    if disputed_facts:
+        blockers.append("MATTER_FACTS_PARTLY_UNREVIEWED")
+    missing.extend(missing_context)
+    if not matter_context:
+        missing.extend(
+            [
+                "Matter-specific established and disputed facts are not supplied to this boundary.",
+                "Documentary evidence linked to the matter is not supplied to this boundary.",
+            ]
+        )
+    elif not established_facts:
+        missing.append("No professionally reviewed fact is recorded for this matter.")
+    if not relevant_evidence:
+        missing.append("No linked documentary evidence is recorded for the selected facts.")
     missing.extend(
         [
-            "Matter-specific established and disputed facts are not supplied to this boundary.",
-            "Documentary evidence linked to the matter is not supplied to this boundary.",
             "A professionally reviewed adversarial authority search is not complete.",
             "The judicial corpus remains incomplete; no judgment or conclusion is invented.",
         ]
@@ -368,15 +471,23 @@ def build_evidence_grounded_answer(
     chain = (
         {
             "step": "FACT",
-            "state": "blocked",
-            "value": "No matter-specific established or disputed facts were supplied.",
+            "state": "reviewed_facts_supplied" if established_facts else "blocked",
+            "value": (
+                f"{len(established_facts)} reviewed fact(s) and {len(disputed_facts)} "
+                "unreviewed fact(s) supplied with matter-record provenance."
+                if matter_context
+                else "No matter-specific established or disputed facts were supplied."
+            ),
         },
         {
             "step": "EVIDENCE",
             "state": "governed_passages_only",
-            "value": f"{len(exact_passages)} exact governed passage(s) with version hashes.",
+            "value": (
+                f"{len(exact_passages)} exact governed passage(s) with version hashes; "
+                f"{len(relevant_evidence)} linked matter evidence record(s)."
+            ),
         },
-        {"step": "LEGAL_ISSUE", "state": "framed", "value": cleaned},
+        {"step": "LEGAL_ISSUE", "state": "framed", "value": legal_issue},
         {
             "step": "STATUTORY_PROVISION",
             "state": "source_authenticated" if verified_all else "verification_failed",
@@ -389,8 +500,13 @@ def build_evidence_grounded_answer(
         },
         {
             "step": "APPLICATION_TO_FACTS",
-            "state": "blocked",
-            "value": "Not performed because established facts are absent.",
+            "state": "awaiting_advocate_application" if established_facts else "blocked",
+            "value": (
+                "Facts and evidence are displayed from the matter record; "
+                "no automated application of law to facts is made."
+                if established_facts
+                else "Not performed because established facts are absent."
+            ),
         },
         {
             "step": "COUNTERARGUMENT",
@@ -408,13 +524,18 @@ def build_evidence_grounded_answer(
         "and authority.",
         "A lawyer must apply the law to verified facts and approve any draft or filing.",
     )
+    prop_checks, rejected = verify_grounded_propositions(
+        db, propositions, allowed_passages=tuple(exact_passages), as_of=as_of
+    )
+    if rejected:
+        blockers.append("UNSUPPORTED_PROPOSITION_REJECTED")
     return EvidenceGroundedAnswer(
         question=cleaned,
         answer_state="evidence_boundary",
-        legal_issue=cleaned,
-        established_facts=(),
-        disputed_facts=(),
-        relevant_evidence=(),
+        legal_issue=legal_issue,
+        established_facts=established_facts,
+        disputed_facts=disputed_facts,
+        relevant_evidence=relevant_evidence,
         exact_passages=tuple(exact_passages),
         applicable_legal_period={
             "as_of": as_of.isoformat() if as_of else None,
@@ -423,8 +544,8 @@ def build_evidence_grounded_answer(
             "note": "Applicability is version- and date-controlled, not a merits conclusion.",
         },
         jurisdictional_considerations=tuple(sorted(jurisdictions)),
-        supporting_authorities=tuple(supporting),
-        adverse_authorities=(),
+        supporting_authorities=tuple([*supporting, *context_supporting]),
+        adverse_authorities=context_adverse,
         statutory_chain=chain,
         missing_information=tuple(dict.fromkeys(missing)),
         uncertainty=tuple(dict.fromkeys(uncertainty)),
@@ -432,4 +553,7 @@ def build_evidence_grounded_answer(
         citation_verified=verified_all and bool(exact_passages),
         blockers=tuple(dict.fromkeys(blockers)),
         limitations=limitations,
+        proposition_checks=prop_checks,
+        unsupported_propositions=rejected,
+        propositions_verified=bool(prop_checks) and not rejected,
     )

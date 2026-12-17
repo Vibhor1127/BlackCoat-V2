@@ -168,8 +168,18 @@ def main() -> int:
         if preserved != 1:
             fail("upgrade from 0020 did not preserve existing rows")
         version = connection.execute(text("select version_num from alembic_version")).scalar()
-        if version != "20261217_0023":
+        if version != "20261217_0024":
             fail(f"unexpected single head after upgrade: {version}")
+        matter_columns = {
+            column["name"] for column in inspect(connection).get_columns("matters")
+        }
+        for expected in (
+            "data_classification_basis",
+            "data_classification_approved_by_id",
+            "data_classification_approved_at",
+        ):
+            if expected not in matter_columns:
+                fail(f"missing matter classification provenance column {expected}")
         upgraded_class = connection.execute(
             text("select data_classification from matters where id = 'upgrade-m1'")
         ).scalar()
@@ -189,7 +199,7 @@ def main() -> int:
         ):
             if table not in set(inspect(connection).get_table_names()):
                 fail(f"table {table} missing after upgrade from 0020")
-        print("upgrade from 0020 with existing data ok; single head 20261217_0023")
+        print("upgrade from 0020 with existing data ok; single head 20261217_0024")
 
         names = {
             constraint["name"]

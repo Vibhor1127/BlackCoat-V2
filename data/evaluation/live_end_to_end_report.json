@@ -1,0 +1,45 @@
+{
+  "status": "completed",
+  "checked_at": "2026-12-17T06:03:44.701996+00:00",
+  "data_class": "synthetic",
+  "model_requested": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "model_returned": "private/nvidia/nemotron-3.5-super-120b-a12b",
+  "usage": {
+    "live_provider_requests": 1,
+    "prompt_tokens": 241,
+    "completion_tokens": 119,
+    "latency_ms": 2514.2,
+    "route_elapsed_ms": 3317.1
+  },
+  "checks": {
+    "authorized_provider_execution": true,
+    "structured_response_validated": true,
+    "privacy_gateway_sanitized": true,
+    "exact_amount_preserved": true,
+    "date_preserved": true,
+    "statutory_reference_preserved": true,
+    "business_name_and_pan_restored": true,
+    "no_raw_key_in_response": true,
+    "confidential_refused_before_network": true,
+    "grounded_boundary_citation_preserved": true,
+    "unsupported_proposition_rejected": true,
+    "correct_abstention": true,
+    "audit_recorded_without_raw_text": true,
+    "encrypted_local_mapping": true
+  },
+  "privacy": {
+    "sanitized": true,
+    "entity_kinds": [
+      "business_name",
+      "pan"
+    ],
+    "confidential_refusal_http": 409,
+    "confidential_network_calls": 0
+  },
+  "hashes": {
+    "source_paragraph_sha256": "cd10f1f6df1c4fcdb5d967136a9361cdbd59156d27016ab8f621f03bb2cd3580",
+    "suggested_paragraph_sha256": "cd10f1f6df1c4fcdb5d967136a9361cdbd59156d27016ab8f621f03bb2cd3580",
+    "suggestion_sha256": "e59c4d607aa199932545e8ac85d6a8bb6d83f52355b7144a6d7baea2477b55bf"
+  },
+  "notice": "Synthetic live verification only. This proves guarded connectivity, structured validation and deterministic boundary behaviour, not legal accuracy."
+}

@@ -47,6 +47,7 @@ class BenchmarkCase:
     category: str = "statutory_lookup"
     misleading: tuple[str, ...] = ()
     unanswerable: bool = False
+    split: str = "dev"
 
     @property
     def relevant_keys(self) -> set[str]:
@@ -236,6 +237,7 @@ def load_cases(path: str | Path) -> list[BenchmarkCase]:
                 category=item.get("category", "statutory_lookup"),
                 misleading=misleading,
                 unanswerable=unanswerable,
+                split=item.get("split", "dev"),
             )
         )
     if not cases:

@@ -1,0 +1,59 @@
+{
+  "version": "2026-12-17",
+  "purpose": "Manual judicial acquisition queue. Entries are research categories, not legal conclusions. Do not fabricate case names, citations, holdings or court outcomes. A decision enters BlackCoat only after a lawful official download, SHA-256 pin, source URL, court, bench, judgment date and passage anchors are recorded and reviewed.",
+  "official_sources": [
+    {
+      "name": "Supreme Court of India",
+      "url": "https://www.sci.gov.in/judgements-judgment-orders/",
+      "use": "Authentic judgment text and orders from the official court website."
+    },
+    {
+      "name": "Allahabad High Court",
+      "url": "https://www.allahabadhighcourt.in/",
+      "use": "Authentic judgment text from the official High Court website."
+    },
+    {
+      "name": "Income Tax Appellate Tribunal",
+      "url": "https://itat.gov.in/",
+      "use": "Authentic tribunal orders from the official ITAT website."
+    },
+    {
+      "name": "CBIC GST portal",
+      "url": "https://cbic-gst.gov.in/",
+      "use": "Official GST notifications, circulars and procedural material; not a substitute for judgment text."
+    }
+  ],
+  "acquisition_status": "not_started_manual_acquisition_required",
+  "queue": [
+    {"id": "JUD-001", "issue": "GSTR-9 clerical discrepancies and bona fide reporting errors", "research_terms": ["GSTR-9", "clerical discrepancy", "transposition", "bona fide error"], "preferred_forums": ["Supreme Court of India", "Allahabad High Court"], "status": "not_acquired"},
+    {"id": "JUD-002", "issue": "Validity of GST notices and orders", "research_terms": ["notice validity", "show cause notice", "jurisdiction", "proper officer"], "preferred_forums": ["Allahabad High Court", "Supreme Court of India"], "status": "not_acquired"},
+    {"id": "JUD-003", "issue": "ITC mismatch and supplier non-compliance", "research_terms": ["input tax credit mismatch", "supplier non-compliance", "GSTR-2A", "actual receipt"], "preferred_forums": ["Allahabad High Court", "Supreme Court of India"], "status": "not_acquired"},
+    {"id": "JUD-004", "issue": "Supplier amendments and revised returns", "research_terms": ["supplier amendment", "revised return", "credit note", "GSTR-1 amendment"], "preferred_forums": ["Allahabad High Court", "Supreme Court of India"], "status": "not_acquired"},
+    {"id": "JUD-005", "issue": "E-way bill disputes", "research_terms": ["e-way bill", "detention", "penalty", "transport document"], "preferred_forums": ["Allahabad High Court", "Supreme Court of India"], "status": "not_acquired"},
+    {"id": "JUD-006", "issue": "Appeal limitation and condonation of delay", "research_terms": ["appeal limitation", "condonation of delay", "sufficient cause"], "preferred_forums": ["Supreme Court of India", "Allahabad High Court"], "status": "not_acquired"},
+    {"id": "JUD-007", "issue": "Reassessment and reopening", "research_terms": ["reassessment", "change of opinion", "full and true disclosure", "notice"], "preferred_forums": ["Supreme Court of India", "Allahabad High Court", "Income Tax Appellate Tribunal"], "status": "not_acquired"},
+    {"id": "JUD-008", "issue": "Natural justice and ex parte orders", "research_terms": ["natural justice", "ex parte order", "opportunity of hearing", "personal hearing"], "preferred_forums": ["Supreme Court of India", "Allahabad High Court"], "status": "not_acquired"},
+    {"id": "JUD-009", "issue": "Rectification of mistakes apparent from the record", "research_terms": ["rectification", "mistake apparent from record", "section 161", "section 154"], "preferred_forums": ["Allahabad High Court", "Supreme Court of India"], "status": "not_acquired"},
+    {"id": "JUD-010", "issue": "Recovery and stay", "research_terms": ["recovery", "stay", "pre-deposit", "garnishee"], "preferred_forums": ["Allahabad High Court", "Supreme Court of India"], "status": "not_acquired"}
+  ],
+  "required_record_fields": [
+    "case_name",
+    "court_or_tribunal",
+    "bench",
+    "judgment_date",
+    "official_citation_if_any",
+    "jurisdiction",
+    "official_source_url",
+    "source_sha256",
+    "statutory_provisions",
+    "material_facts",
+    "questions_of_law",
+    "paragraph_anchors",
+    "reasoning",
+    "ratio_decidendi",
+    "outcome",
+    "subsequent_treatment_with_source",
+    "professional_review_state"
+  ],
+  "access_note": "Official portals are listed for manual acquisition. No judgment text or holding is stored or claimed until an authentic file is acquired and verified."
+}

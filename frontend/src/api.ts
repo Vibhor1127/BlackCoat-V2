@@ -1881,3 +1881,84 @@ export function requestDraftAiAssist(matterId: string, draftId: string, revision
 export function createLearningExample(matterId: string, payload: Record<string, unknown>): Promise<Record<string, unknown>> {
   return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/learning-examples`, payload)
 }
+
+export interface GroundedAuthorityItem {
+  kind?: string
+  citation?: string
+  passage_id?: string
+  source_title?: string
+  anchor?: string
+  version_label?: string
+  verification?: string
+  professional_review_state?: string
+  professional_reviewed?: boolean
+  link_role?: string
+  note?: string | null
+}
+
+export interface GroundedEvidenceItem {
+  evidence_type?: string
+  document_id?: string
+  document_title?: string
+  document_version_id?: string
+  page_number?: number | null
+  relevance?: string
+  note?: string | null
+  verification?: string
+}
+
+export interface GroundedExactPassage {
+  passage_id: string
+  citation: string
+  source_title: string
+  anchor: string
+  version_label: string
+  version_sha256: string
+  exact_text: string
+  citation_verified: boolean
+  professional_reviewed: boolean
+  jurisdiction: string
+}
+
+export interface GroundedAnswerView {
+  question: string
+  answer_state: string
+  legal_issue: string
+  established_facts: string[]
+  disputed_facts: string[]
+  relevant_evidence: GroundedEvidenceItem[]
+  exact_passages: GroundedExactPassage[]
+  applicable_legal_period: {
+    as_of?: string | null
+    version_labels?: string[]
+    jurisdictions?: string[]
+    jurisdiction_filter?: string | null
+    note?: string
+  }
+  jurisdictional_considerations: string[]
+  supporting_authorities: GroundedAuthorityItem[]
+  adverse_authorities: GroundedAuthorityItem[]
+  statutory_chain: Array<{ step: string; state: string; value?: string; citations?: string[] }>
+  missing_information: string[]
+  uncertainty: string[]
+  professional_review_required: boolean
+  citation_verified: boolean
+  blockers: string[]
+  limitations: string[]
+  proposition_checks: Array<{ text: string; citation: string; supported: boolean; reason: string }>
+  unsupported_propositions: string[]
+  propositions_verified: boolean
+  generated_by: string
+}
+
+export interface GroundedAnswerRequest {
+  question: string
+  as_of?: string | null
+  jurisdiction?: string | null
+  matter_id?: string | null
+  propositions?: Array<{ text: string; citation: string }>
+}
+
+export function requestGroundedAnswer(payload: GroundedAnswerRequest): Promise<GroundedAnswerView> {
+  return postJson('/api/v1/legal/answers/grounded', payload)
+}

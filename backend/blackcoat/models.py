@@ -106,6 +106,13 @@ class Matter(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     stage: Mapped[str] = mapped_column(String(40), default="notice_received")
     data_classification: Mapped[str] = mapped_column(String(40), default="confidential_client")
+    data_classification_basis: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    data_classification_approved_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id"), nullable=True
+    )
+    data_classification_approved_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     stage_changed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )

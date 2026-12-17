@@ -44,8 +44,8 @@ from pydantic import SecretStr  # noqa: E402
 from sqlalchemy import create_engine, text  # noqa: E402
 from sqlalchemy.orm import sessionmaker  # noqa: E402
 
-FIXTURE = ROOT / "data" / "evaluation" / "semantic_retrieval_benchmark.json"
-OUTPUT = ROOT / "data" / "evaluation" / "semantic_retrieval_report.json"
+FIXTURE = ROOT / "data" / "evaluation" / "semantic_retrieval_benchmark_v2.json"
+OUTPUT = ROOT / "data" / "evaluation" / "semantic_retrieval_report_v2.json"
 
 
 def _dt(value: str | None) -> datetime | None:
@@ -247,6 +247,42 @@ def main() -> int:
         lexical = evaluate(db, cases, lexical_retriever, depth=10, name="lexical_fts")
         semantic = evaluate(db, cases, semantic_retriever, depth=10, name="semantic_embed_1b")
         hybrid = evaluate(db, cases, hybrid_retriever, depth=10, name="hybrid_rrf_lexical_semantic")
+        split_cases = {
+            name: [case for case in cases if case.split == name]
+            for name in sorted({case.split for case in cases})
+        }
+        split_metrics: dict[str, object] = {}
+        for split_name, split_items in split_cases.items():
+            split_metrics[split_name] = {
+                "queries": len(split_items),
+                "diagnostic_only": split_name != "dev",
+                "lexical": evaluate(
+                    db, split_items, lexical_retriever, depth=10, name="lexical_fts"
+                ).as_dict(),
+                "semantic": evaluate(
+                    db, split_items, semantic_retriever, depth=10, name="semantic_embed_1b"
+                ).as_dict(),
+                "hybrid": evaluate(
+                    db, split_items, hybrid_retriever, depth=10, name="hybrid_rrf_lexical_semantic"
+                ).as_dict(),
+            }
+        misleading_details: list[dict[str, object]] = []
+        for split_name, split_items in split_cases.items():
+            for retriever_name, report_obj in (
+                ("lexical", evaluate(db, split_items, lexical_retriever, depth=10, name="lexical_fts")),
+                ("semantic", evaluate(db, split_items, semantic_retriever, depth=10, name="semantic_embed_1b")),
+                ("hybrid", evaluate(db, split_items, hybrid_retriever, depth=10, name="hybrid_rrf_lexical_semantic")),
+            ):
+                for result in report_obj.results:
+                    if result.misleading_hits(10):
+                        misleading_details.append(
+                            {
+                                "split": split_name,
+                                "retriever": retriever_name,
+                                "query": result.query,
+                                "misleading_hits_at_10": result.misleading_hits(10),
+                            }
+                        )
 
         # Abstention and threshold calibration: report best semantic similarity per case.
         similarities: dict[str, float] = {}
@@ -288,6 +324,44 @@ def main() -> int:
         }
 
         temporal = fixture["temporal_checks"]
+        historical_version_checks = []
+        for check in temporal.get("historical_version_checks", []):
+            check_date = date.fromisoformat(check["historical_date"])
+            hist_hits = search_passages(
+                db,
+                check["query"],
+                10,
+                filters=SearchFilters(
+                    as_of=check_date,
+                    jurisdiction=temporal["jurisdiction"],
+                    limit=10,
+                ),
+            )
+            cur_hits = search_passages(
+                db,
+                check["query"],
+                10,
+                filters=SearchFilters(
+                    as_of=date(2026, 12, 17),
+                    jurisdiction=temporal["jurisdiction"],
+                    limit=10,
+                ),
+            )
+            historical_version_checks.append(
+                {
+                    "query": check["query"],
+                    "historical_date": check["historical_date"],
+                    "historical_hits": [hit.passage_id for hit in hist_hits],
+                    "current_hits": [hit.passage_id for hit in cur_hits],
+                    "historical_filter_passed": bool(hist_hits)
+                    and hist_hits[0].passage_id == check["expected_passage_id"],
+                    "current_filter_passed": bool(cur_hits)
+                    and cur_hits[0].passage_id == check["current_expected_passage_id"],
+                    "no_historical_marked_current": all(
+                        hit.applicability_state == "historical" for hit in hist_hits
+                    ),
+                }
+            )
         jurisdiction_hits = search_passages(
             db,
             "tax invoice particulars and taxable value",
@@ -316,6 +390,7 @@ def main() -> int:
             ),
         )
         metadata_temporal = {
+            "historical_version_checks": historical_version_checks,
             "jurisdiction_filter_excludes_other_jurisdiction": all(
                 hit.jurisdiction == temporal["jurisdiction"] for hit in jurisdiction_hits
             ),
@@ -357,6 +432,19 @@ def main() -> int:
             "lexical": lexical.as_dict(),
             "semantic": semantic.as_dict(),
             "hybrid": hybrid.as_dict(),
+        },
+        "splits": split_metrics,
+        "critical_failures": {
+            "definition": (
+                "Misleading-authority retrieval at depth 10 is a critical evaluation failure. "
+                "Held-out scores are diagnostic and are not used to tune thresholds. "
+                "Unsupported legal conclusions are measured separately by the grounded-answer "
+                "proposition checks, not by this retrieval-only benchmark."
+            ),
+            "misleading_authority_cases": misleading_details,
+            "heldout_misleading_authority_cases": [
+                item for item in misleading_details if item["split"] == "heldout"
+            ],
         },
         "semantic_abstention": semantic_abstention,
         "metadata_temporal": metadata_temporal,

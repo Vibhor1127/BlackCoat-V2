@@ -19,8 +19,13 @@ from .answers import (
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .citations import CitationCheck, verify_citation
 from .legal_versions import current_version, select_version
+from .matters import require_matter_access
 from .models import (
     AuditEvent,
+    Document,
+    FindingEvidence,
+    InvestigationFinding,
+    LegalAuthorityLink,
     LegalPassage,
     LegalPassageReview,
     LegalSource,
@@ -170,6 +175,20 @@ class StructuredAnswerView(BaseModel):
 class AnswerVerifyClaim(BaseModel):
     citation: str = Field(min_length=3, max_length=500)
     passage_id: str = Field(min_length=1, max_length=36)
+
+
+class GroundedPropositionRequest(BaseModel):
+    text: str = Field(min_length=5, max_length=2000)
+    citation: str = Field(min_length=3, max_length=300)
+
+
+class GroundedAnswerRequest(BaseModel):
+    question: str = Field(min_length=8, max_length=500)
+    as_of: date | None = None
+    jurisdiction: str | None = Field(default=None, max_length=120)
+    limit: int = Field(default=5, ge=1, le=5)
+    propositions: list[GroundedPropositionRequest] = Field(default_factory=list, max_length=20)
+    matter_id: str | None = Field(default=None, max_length=36)
 
 
 class AnswerVerifyRequest(BaseModel):
@@ -450,18 +469,122 @@ def draft_legal_answer(
     return _answer_view(draft_answer(db, q, as_of=as_of, limit=limit))
 
 
-@router.get("/answers/grounded")
+def _grounded_matter_context(db, matter_id: str) -> dict[str, object]:
+    """Read matter facts, evidence and authority links without approving them."""
+    findings = list(
+        db.scalars(
+            select(InvestigationFinding)
+            .where(InvestigationFinding.matter_id == matter_id)
+            .order_by(InvestigationFinding.created_at, InvestigationFinding.id)
+            .limit(200)
+        ).all()
+    )
+    established = [
+        row.text
+        for row in findings
+        if row.kind in {"reviewed_fact", "candidate_fact"} and row.review_state == "reviewed"
+    ]
+    disputed = [
+        f"Unreviewed {row.kind.replace('_', ' ')}: {row.text}"
+        for row in findings
+        if row.kind in {"candidate_fact", "reviewed_fact", "contradiction"}
+        and row.review_state != "reviewed"
+    ]
+    issues = [row.text for row in findings if row.kind == "legal_issue"]
+    missing = [row.text for row in findings if row.kind == "missing_document"]
+    evidence = []
+    if findings:
+        finding_ids = [row.id for row in findings]
+        rows = db.execute(
+            select(FindingEvidence, Document)
+            .join(Document, Document.id == FindingEvidence.document_id)
+            .where(FindingEvidence.finding_id.in_(finding_ids))
+            .order_by(FindingEvidence.created_at)
+            .limit(100)
+        ).all()
+        evidence = [
+            {
+                "evidence_type": "matter_document_evidence",
+                "finding_id": item.finding_id,
+                "document_id": item.document_id,
+                "document_title": document.title,
+                "document_version_id": item.document_version_id,
+                "page_number": item.page_number,
+                "relevance": item.relevance,
+                "note": item.note,
+                "verification": "linked_by_staff_not_professionally_approved",
+            }
+            for item, document in rows
+        ]
+    links = list(
+        db.scalars(
+            select(LegalAuthorityLink)
+            .where(LegalAuthorityLink.matter_id == matter_id)
+            .order_by(LegalAuthorityLink.created_at)
+            .limit(100)
+        ).all()
+    )
+    supporting = []
+    adverse = []
+    for link in links:
+        item = {
+            "kind": "matter_authority_link",
+            "citation": link.citation,
+            "source_version_id": link.source_version_id,
+            "passage_id": link.passage_id,
+            "authority_type": link.authority_type,
+            "jurisdiction": link.jurisdiction,
+            "effective_from": link.effective_from.isoformat() if link.effective_from else None,
+            "effective_to": link.effective_to.isoformat() if link.effective_to else None,
+            "applicability_state": link.applicability_state,
+            "verification_state": link.verification_state,
+            "professional_review_state": link.professional_review_state,
+            "note": link.note,
+        }
+        if link.link_role == "adverse":
+            adverse.append(item)
+        else:
+            supporting.append(item)
+    return {
+        "established_facts": established,
+        "disputed_facts": disputed,
+        "legal_issues": issues,
+        "relevant_evidence": evidence,
+        "missing_information": missing,
+        "supporting_authorities": supporting,
+        "adverse_authorities": adverse,
+    }
+
+
+@router.post("/answers/grounded")
 def grounded_legal_answer(
+    payload: GroundedAnswerRequest,
     db: DbDependency,
     _user: CurrentUser,
-    q: str = Query(min_length=8, max_length=500),
-    as_of: Annotated[date | None, Query()] = None,
-    jurisdiction: str | None = Query(default=None, max_length=120),
-    limit: int = Query(default=5, ge=1, le=5),
+    _csrf: CsrfProtection,
 ) -> dict:
-    """Return the evidence-grounded FACT-to-REMEDY response or abstain."""
+    """Return the evidence-grounded FACT-to-REMEDY response or abstain.
+
+    Research questions travel in the request body, not the URL, so they do not
+    enter access logs or browser history. Any supplied proposition must tie to
+    an exact verified passage in the answer or it is rejected. Optional matter
+    context is read only after a matter-access check and is labelled as
+    unreviewed unless a finding carries a recorded professional review.
+    """
+    matter_context = None
+    if payload.matter_id:
+        require_matter_access(db, _user, payload.matter_id)
+        matter_context = _grounded_matter_context(db, payload.matter_id)
     return asdict(
-        build_evidence_grounded_answer(db, q, as_of=as_of, jurisdiction=jurisdiction, limit=limit)
+        build_evidence_grounded_answer(
+            db,
+            payload.question,
+            as_of=payload.as_of,
+            jurisdiction=payload.jurisdiction,
+            limit=payload.limit,
+            propositions=[item.model_dump() for item in payload.propositions],
+            matter_context=matter_context,
+        )
     )
 
 

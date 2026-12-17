@@ -8,6 +8,8 @@ are refused before the HTTP client is opened. No key is printed or logged.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import time
 from dataclasses import dataclass
@@ -361,9 +363,36 @@ class NvidiaNimProvider:
                 "vision requires public or synthetic image attestation; "
                 "confidential document images are denied locally"
             )
-        if not image_data_url.startswith("data:image/"):
+        if data_category not in {
+            DataCategory.SYNTHETIC,
+            DataCategory.PUBLIC_LEGAL,
+        }:
             raise ProviderPolicyError(
-                "vision input must be a local data URL; remote URLs are denied"
+                "vision only permits public or synthetic data categories in the trial"
+            )
+        allowed_prefixes = (
+            "data:image/png;base64,",
+            "data:image/jpeg;base64,",
+            "data:image/webp;base64,",
+        )
+        if not image_data_url.startswith(allowed_prefixes):
+            raise ProviderPolicyError(
+                "vision input must be a local base64 PNG, JPEG or WebP data URL; "
+                "remote URLs, SVG and active content are denied"
+            )
+        try:
+            raw_image = base64.b64decode(image_data_url.split(",", 1)[1], validate=True)
+        except (ValueError, binascii.Error) as exc:
+            raise ProviderPolicyError("vision image data URL is not valid base64") from exc
+        if raw_image.startswith(b"<svg") or b"<!--" in raw_image:
+            raise ProviderPolicyError("vision image contains active markup; external call denied")
+        if (
+            b"Exif" in raw_image
+            or b"<x:xmpmeta" in raw_image
+            or b"http://ns.adobe.com/xap" in raw_image
+        ):
+            raise ProviderPolicyError(
+                "vision image contains embedded metadata; strip metadata before external use"
             )
         operation = Operation.EXTERNAL_VISION
         key, model, prompt_tokens, safe_prompt, sanitized, kinds = self._prepare(

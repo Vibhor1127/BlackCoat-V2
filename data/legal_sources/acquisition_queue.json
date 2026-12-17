@@ -1,0 +1,96 @@
+{
+  "version": "2026-12-17",
+  "purpose": "Governed manual acquisition queue for statutory, subordinate and procedural sources not present in the local registry. Queue entries are work items, not authorities. No entry may be cited or ingested until the official file is downloaded, its SHA-256 is pinned, structure is validated and professional review remains explicitly pending.",
+  "status_meanings": {
+    "acquired_hash_verified_review_pending": "Original file and manifest are recorded; professional review is not complete.",
+    "not_acquired_pending_official_source": "Official source is listed for lawful acquisition; no local file is claimed."
+  },
+  "already_ingested_local": [
+    {
+      "source_key": "in:parliament:cgst-act:2017",
+      "manifest": "data/legal_sources/cgst_act_2017.json",
+      "status": "acquired_hash_verified_review_pending",
+      "note": "Present in var/dev.db with 174-section extraction and original PDF; zero professional reviews recorded."
+    },
+    {
+      "source_key": "in:parliament:igst-act:2017",
+      "manifest": "data/legal_sources/igst_act_2017.json",
+      "status": "acquired_hash_verified_review_pending",
+      "note": "Present in var/dev.db with original PDF; zero professional reviews recorded."
+    },
+    {
+      "source_key": "in:cbic:cgst-rules:2017",
+      "manifest": "data/legal_sources/cgst_rules_2017.json",
+      "status": "acquired_hash_verified_review_pending",
+      "note": "Present in var/dev.db with original PDF; rule 80 layout defect and skipped annexure pages recorded; zero professional reviews recorded."
+    }
+  ],
+  "queue": [
+    {
+      "id": "GST-AMD-001",
+      "title": "CGST Act amendment history and current consolidated version",
+      "regime": "GST",
+      "priority": 1,
+      "official_source": "https://www.indiacode.nic.in/",
+      "authority": "Parliament of India / India Code",
+      "needed": "Official amendment Acts and current consolidated text; preserve each version, effective dates, original file and SHA-256.",
+      "status": "not_acquired_pending_official_source",
+      "review_required": "Advocate confirmation that the extraction matches the official Gazette/India Code version."
+    },
+    {
+      "id": "GST-RULES-001",
+      "title": "IGST Rules, 2017",
+      "regime": "GST",
+      "priority": 1,
+      "official_source": "https://cbic-gst.gov.in/gst-rules.html",
+      "authority": "CBIC / Central Government",
+      "needed": "Official consolidated rules, amendment versions and Gazette provenance.",
+      "status": "not_acquired_pending_official_source",
+      "review_required": "Professional review; consolidated portal copies may lack legal force."
+    },
+    {
+      "id": "GST-UP-001",
+      "title": "Uttar Pradesh Goods and Services Tax Act, 2017 and UP GST Rules, 2017",
+      "regime": "GST",
+      "priority": 1,
+      "official_source": "https://commercialtax.up.nic.in/",
+      "authority": "Government of Uttar Pradesh / Commercial Tax Department",
+      "needed": "Official Act and Rules, amendments, notifications and circulars; jurisdiction is Uttar Pradesh.",
+      "status": "not_acquired_pending_official_source",
+      "review_required": "State-specific professional review and effective-date mapping."
+    },
+    {
+      "id": "GST-NOTIF-001",
+      "title": "Relevant official CGST/IGST/UP GST notifications and circulars",
+      "regime": "GST",
+      "priority": 1,
+      "official_source": "https://cbic-gst.gov.in/",
+      "authority": "CBIC and State GST authorities",
+      "needed": "Rate, due-date, exemption, e-way bill, recovery and procedural notifications and circulars relevant to active issues; preserve numbering, issue date, effective date and Gazette or official PDF URL.",
+      "status": "not_acquired_pending_official_source",
+      "review_required": "Professional review of applicability by period and jurisdiction."
+    },
+    {
+      "id": "IT-ACT-001",
+      "title": "Income-tax Act, 1961 current and historical versions",
+      "regime": "Income Tax",
+      "priority": 2,
+      "official_source": "https://www.incometax.gov.in/",
+      "authority": "Parliament of India / Central Board of Direct Taxes",
+      "needed": "Official Act text and Finance Act amendments for the assessment years in scope; effective dates and version hashes.",
+      "status": "not_acquired_pending_official_source",
+      "review_required": "Professional review of assessment-year applicability."
+    },
+    {
+      "id": "IT-RULES-001",
+      "title": "Income-tax Rules, 1962 and procedural instructions",
+      "regime": "Income Tax",
+      "priority": 2,
+      "official_source": "https://www.incometax.gov.in/",
+      "authority": "Central Board of Direct Taxes",
+      "needed": "Official rules, CBDT circulars and procedural instructions relevant to bank-credit investigation, reassessment, rectification and appeals.",
+      "status": "not_acquired_pending_official_source",
+      "review_required": "Professional review; version by assessment year."
+    }
+  ]
+}

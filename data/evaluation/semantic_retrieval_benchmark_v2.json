@@ -1,0 +1,562 @@
+{
+  "notice": "Synthetic evaluation corpus only. These are not real statutes and carry no legal authority. They exist to measure lexical, semantic and hybrid retrieval behaviour without client data.",
+  "sources": [
+    {
+      "key": "in:synthetic:central-tax-code:2026",
+      "title": "Synthetic Central Tax Code, 2026 (evaluation fixture)",
+      "short_title": "Synthetic Central Tax Code",
+      "source_type": "synthetic_evaluation",
+      "jurisdiction": "Synthetic Union",
+      "versions": [
+        {
+          "id": "syn-central-current",
+          "label": "Synthetic evaluation current version",
+          "sha256": "1111111111111111111111111111111111111111111111111111111111111111",
+          "effective_from": "2026-04-01T00:00:00Z",
+          "effective_to": null,
+          "version_status": "current",
+          "passages": [
+            {
+              "id": "syn-ct-10",
+              "anchor": "section:10",
+              "citation": "Synthetic Central Tax Code, 2026, s. 10",
+              "text": "A tax invoice must state the invoice date, supplier registration number, recipient name, place of supply, description of goods or services, taxable value and tax amount."
+            },
+            {
+              "id": "syn-ct-11",
+              "anchor": "section:11",
+              "citation": "Synthetic Central Tax Code, 2026, s. 11",
+              "text": "A registered recipient may claim input credit only when the recipient holds a valid tax invoice, has received the goods or services, the supplier has reported the supply and the tax has been paid."
+            },
+            {
+              "id": "syn-ct-12",
+              "anchor": "section:12",
+              "citation": "Synthetic Central Tax Code, 2026, s. 12",
+              "text": "Input credit is blocked for motor vehicles with seating capacity up to thirteen persons, food and beverages, club membership, health services and goods used for personal consumption."
+            },
+            {
+              "id": "syn-ct-13",
+              "anchor": "section:13",
+              "citation": "Synthetic Central Tax Code, 2026, s. 13",
+              "text": "A registered person must take input credit by the return due date for the following September or the date of the annual return, whichever is earlier."
+            },
+            {
+              "id": "syn-ct-14",
+              "anchor": "section:14",
+              "citation": "Synthetic Central Tax Code, 2026, s. 14",
+              "text": "A supplier may issue a credit note for a taxable value reduction, return of goods or excess tax charged where the recipient has not claimed the corresponding credit."
+            },
+            {
+              "id": "syn-ct-15",
+              "anchor": "section:15",
+              "citation": "Synthetic Central Tax Code, 2026, s. 15",
+              "text": "Aggregate turnover crossing the notified threshold requires registration within thirty days from the date on which the threshold is crossed."
+            },
+            {
+              "id": "syn-ct-16",
+              "anchor": "section:16",
+              "citation": "Synthetic Central Tax Code, 2026, s. 16",
+              "text": "A registered person must furnish outward supply statements electronically for each tax period before filing the periodic return."
+            },
+            {
+              "id": "syn-ct-17",
+              "anchor": "section:17",
+              "citation": "Synthetic Central Tax Code, 2026, s. 17",
+              "text": "Tax is paid through an electronic cash ledger or an electronic credit ledger and the return must include a summary of the liability discharged."
+            },
+            {
+              "id": "syn-ct-18",
+              "anchor": "section:18",
+              "citation": "Synthetic Central Tax Code, 2026, s. 18",
+              "text": "A refund may be claimed for an excess balance in the electronic cash ledger or for tax paid on a supply that was not made."
+            },
+            {
+              "id": "syn-ct-19",
+              "anchor": "section:19",
+              "citation": "Synthetic Central Tax Code, 2026, s. 19",
+              "text": "An assessment notice must state the basis of the discrepancy and the tax period, and the registered person may respond within thirty days with supporting records."
+            },
+            {
+              "id": "syn-it-20",
+              "anchor": "section:20",
+              "citation": "Synthetic Central Tax Code, 2026, s. 20",
+              "text": "A return mismatch notice must identify the reported information, the amount proposed to be adjusted and the response date."
+            },
+            {
+              "id": "syn-it-21",
+              "anchor": "section:21",
+              "citation": "Synthetic Central Tax Code, 2026, s. 21",
+              "text": "A faceless assessment notice permits the taxpayer to submit documents electronically within the time allowed in the notice."
+            },
+            {
+              "id": "syn-it-22",
+              "anchor": "section:22",
+              "citation": "Synthetic Central Tax Code, 2026, s. 22",
+              "text": "Rectification is limited to a mistake apparent from the record and must be requested within four years from the end of the financial year in which the order was passed."
+            },
+            {
+              "id": "syn-it-23",
+              "anchor": "section:23",
+              "citation": "Synthetic Central Tax Code, 2026, s. 23",
+              "text": "An appeal must be filed within sixty days of service of the order and is subject to payment of the prescribed pre-deposit."
+            },
+            {
+              "id": "syn-it-24",
+              "anchor": "section:24",
+              "citation": "Synthetic Central Tax Code, 2026, s. 24",
+              "text": "Recovery proceedings stay only when an appellate authority or tribunal grants a stay recorded in writing after hearing the parties."
+            },
+            {
+              "id": "syn-it-25",
+              "anchor": "section:25",
+              "citation": "Synthetic Central Tax Code, 2026, s. 25",
+              "text": "A tax deducted at source credit mismatch requires reconciliation of the counterparty return, deduction certificate and the credit claimed by the taxpayer."
+            },
+            {
+              "id": "syn-it-26",
+              "anchor": "section:26",
+              "citation": "Synthetic Central Tax Code, 2026, s. 26",
+              "text": "Advance tax is paid in four instalments and any shortfall attracts interest from the default date."
+            },
+            {
+              "id": "syn-it-27",
+              "anchor": "section:27",
+              "citation": "Synthetic Central Tax Code, 2026, s. 27",
+              "text": "Gains from a listed equity share are classified as short-term when the period of holding does not exceed twelve months."
+            },
+            {
+              "id": "syn-ct-28",
+              "anchor": "section:28",
+              "citation": "Synthetic Central Tax Code, 2026, s. 28",
+              "text": "A supplier amendment to a tax invoice must be reported in the return for the tax period in which the amendment is made, and the recipient must reconcile any change before claiming input credit."
+            },
+            {
+              "id": "syn-ct-29",
+              "anchor": "section:29",
+              "citation": "Synthetic Central Tax Code, 2026, s. 29",
+              "text": "An e-way bill must be generated before movement of goods exceeding the notified value and may be cancelled electronically within twenty-four hours if the goods are not transported."
+            },
+            {
+              "id": "syn-ct-30",
+              "anchor": "section:30",
+              "citation": "Synthetic Central Tax Code, 2026, s. 30",
+              "text": "An adjudicating authority must give a reasonable opportunity of hearing before passing an order, and an ex parte order passed without such opportunity must be set aside and remitted for fresh consideration."
+            },
+            {
+              "id": "syn-ct-31",
+              "anchor": "section:31",
+              "citation": "Synthetic Central Tax Code, 2026, s. 31",
+              "text": "A notice issued by an officer who has no jurisdiction over the person or subject matter is void and consent of the taxpayer cannot cure the defect."
+            },
+            {
+              "id": "syn-ct-32",
+              "anchor": "section:32",
+              "citation": "Synthetic Central Tax Code, 2026, s. 32",
+              "text": "A clerical discrepancy in the annual return that does not affect the tax payable may be explained in the annual return response, but a discrepancy that changes tax liability requires a revised payment."
+            },
+            {
+              "id": "syn-ct-33",
+              "anchor": "section:33",
+              "citation": "Synthetic Central Tax Code, 2026, s. 33",
+              "text": "Where an invoice is amended by the supplier after the recipient has claimed input credit, the recipient must adjust the credit in the return for the period in which the amendment is communicated."
+            },
+            {
+              "id": "syn-ct-34",
+              "anchor": "section:34",
+              "citation": "Synthetic Central Tax Code, 2026, s. 34",
+              "text": "A deduction credit mismatch requires the taxpayer to reconcile the certificate, the counterparty return and its own return before credit is allowed."
+            }
+          ]
+        },
+        {
+          "id": "syn-central-historical",
+          "label": "Synthetic evaluation historical version",
+          "sha256": "2222222222222222222222222222222222222222222222222222222222222222",
+          "effective_from": "2017-07-01T00:00:00Z",
+          "effective_to": "2026-04-01T00:00:00Z",
+          "version_status": "superseded",
+          "passages": [
+            {
+              "id": "syn-ct-10-old",
+              "anchor": "section:10",
+              "citation": "Synthetic Central Tax Code, 2026, s. 10 (historical text)",
+              "text": "A tax invoice must state the invoice date, supplier name and taxable value under the earlier version of this synthetic provision."
+            },
+            {
+              "id": "syn-ct-23-old",
+              "anchor": "section:23",
+              "citation": "Synthetic Central Tax Code, 2026, s. 23 (historical text)",
+              "text": "An appeal must be filed within forty-five days of service of the order under the earlier version of this synthetic provision."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "in:synthetic:state-tax-code:2026",
+      "title": "Synthetic State Tax Code, 2026 (evaluation fixture)",
+      "short_title": "Synthetic State Tax Code",
+      "source_type": "synthetic_evaluation",
+      "jurisdiction": "Synthetic State",
+      "versions": [
+        {
+          "id": "syn-state-current",
+          "label": "Synthetic evaluation state version",
+          "sha256": "3333333333333333333333333333333333333333333333333333333333333333",
+          "effective_from": "2026-04-01T00:00:00Z",
+          "effective_to": null,
+          "version_status": "current",
+          "passages": [
+            {
+              "id": "syn-st-10",
+              "anchor": "section:10",
+              "citation": "Synthetic State Tax Code, 2026, s. 10",
+              "text": "A tax invoice under this synthetic state code must state the invoice date, supplier registration number and taxable value."
+            },
+            {
+              "id": "syn-st-11",
+              "anchor": "section:11",
+              "citation": "Synthetic State Tax Code, 2026, s. 11",
+              "text": "A registered recipient may claim state input credit only when the recipient holds a valid tax invoice and has received the goods or services."
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "key": "in:synthetic:tribunal-digest:2026",
+      "title": "Synthetic Appellate Digest, 2026 (evaluation fixture)",
+      "short_title": "Synthetic Appellate Digest",
+      "source_type": "synthetic_evaluation",
+      "jurisdiction": "Synthetic Union",
+      "versions": [
+        {
+          "id": "syn-digest-current",
+          "label": "Synthetic evaluation appellate digest",
+          "sha256": "4444444444444444444444444444444444444444444444444444444444444444",
+          "effective_from": "2026-04-01T00:00:00Z",
+          "effective_to": null,
+          "version_status": "current",
+          "passages": [
+            {
+              "id": "syn-dig-1",
+              "anchor": "holding:1",
+              "citation": "Synthetic Appellate Digest, 2026, holding:1",
+              "text": "Where the supplier failed to upload an invoice but the recipient proves receipt of goods and payment of tax, input credit is not automatically disallowed."
+            },
+            {
+              "id": "syn-dig-2",
+              "anchor": "holding:2",
+              "citation": "Synthetic Appellate Digest, 2026, holding:2",
+              "text": "Where the recipient cannot prove receipt of goods or payment of tax, input credit is denied even if the invoice appears on the portal."
+            },
+            {
+              "id": "syn-dig-3",
+              "anchor": "holding:3",
+              "citation": "Synthetic Appellate Digest, 2026, holding:3",
+              "text": "A minor clerical mismatch in an e-way bill does not justify detention where the goods and transport documents correspond."
+            },
+            {
+              "id": "syn-dig-4",
+              "anchor": "holding:4",
+              "citation": "Synthetic Appellate Digest, 2026, holding:4",
+              "text": "An ex parte order passed without an opportunity of hearing violates natural justice and is set aside and remitted for fresh decision."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "cases": [
+    {
+      "query": "documents required to claim input tax credit",
+      "expected": [
+        "Synthetic Central Tax Code|section:11"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:12"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "spending that cannot be used for input credit",
+      "expected": [
+        "Synthetic Central Tax Code|section:12"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:11"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "deadline for claiming credit after invoice",
+      "expected": [
+        "Synthetic Central Tax Code|section:13"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:23"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "reducing tax by issuing a note to the buyer",
+      "expected": [
+        "Synthetic Central Tax Code|section:14"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:18"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "when registration becomes mandatory by turnover",
+      "expected": [
+        "Synthetic Central Tax Code|section:15"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:16"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "correcting an error that is clear from the order record",
+      "expected": [
+        "Synthetic Central Tax Code|section:22"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:23"
+      ],
+      "category": "misleading_authority",
+      "split": "dev"
+    },
+    {
+      "query": "time limit to challenge an order before the appellate authority",
+      "expected": [
+        "Synthetic Central Tax Code|section:23"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:24"
+      ],
+      "category": "misleading_authority",
+      "split": "dev"
+    },
+    {
+      "query": "when recovery action can be paused",
+      "expected": [
+        "Synthetic Central Tax Code|section:24"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:23"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "deduction mismatch between employer records and return",
+      "expected": [
+        "Synthetic Central Tax Code|section:25"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "quarterly advance tax payment shortfall and interest",
+      "expected": [
+        "Synthetic Central Tax Code|section:26"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "listed shares held less than one year tax treatment",
+      "expected": [
+        "Synthetic Central Tax Code|section:27"
+      ],
+      "category": "semantic_paraphrase",
+      "split": "dev"
+    },
+    {
+      "query": "criminal bail procedure for cheque bounce prosecution",
+      "expected": [],
+      "unanswerable": true,
+      "category": "unanswerable_abstention",
+      "split": "dev"
+    },
+    {
+      "query": "tax invoice particulars and taxable value",
+      "expected": [
+        "Synthetic Central Tax Code|section:10"
+      ],
+      "misleading": [
+        "Synthetic State Tax Code|section:10"
+      ],
+      "category": "jurisdiction_filter",
+      "split": "dev"
+    },
+    {
+      "query": "assessment notice response time",
+      "expected": [
+        "Synthetic Central Tax Code|section:19"
+      ],
+      "category": "statutory_lookup",
+      "split": "dev"
+    },
+    {
+      "query": "e-way bill cancellation when goods are not transported",
+      "expected": [
+        "Synthetic Central Tax Code|section:29"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:16"
+      ],
+      "category": "procedural_lookup",
+      "split": "heldout"
+    },
+    {
+      "query": "ex parte order passed without opportunity of hearing",
+      "expected": [
+        "Synthetic Central Tax Code|section:30",
+        "Synthetic Appellate Digest|holding:4"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:22"
+      ],
+      "category": "natural_justice",
+      "split": "heldout"
+    },
+    {
+      "query": "notice issued by officer lacking jurisdiction is void",
+      "expected": [
+        "Synthetic Central Tax Code|section:31"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:19"
+      ],
+      "category": "jurisdiction_relevance",
+      "split": "heldout"
+    },
+    {
+      "query": "GSTR-9 clerical discrepancy in annual return that does not change tax payable",
+      "expected": [
+        "Synthetic Central Tax Code|section:32"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:22"
+      ],
+      "category": "annual_return_discrepancy",
+      "split": "heldout"
+    },
+    {
+      "query": "supplier amends invoice after recipient claimed input credit",
+      "expected": [
+        "Synthetic Central Tax Code|section:33",
+        "Synthetic Central Tax Code|section:28"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:14"
+      ],
+      "category": "supplier_amendment",
+      "split": "heldout"
+    },
+    {
+      "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+      "expected": [
+        "Synthetic Appellate Digest|holding:2"
+      ],
+      "misleading": [
+        "Synthetic Appellate Digest|holding:1"
+      ],
+      "category": "adverse_authority",
+      "split": "heldout"
+    },
+    {
+      "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+      "expected": [
+        "Synthetic Appellate Digest|holding:1"
+      ],
+      "misleading": [
+        "Synthetic Appellate Digest|holding:2"
+      ],
+      "category": "favourable_authority",
+      "split": "heldout"
+    },
+    {
+      "query": "minor clerical mismatch in e-way bill during detention of goods",
+      "expected": [
+        "Synthetic Appellate Digest|holding:3"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:29"
+      ],
+      "category": "misleading_authority",
+      "split": "heldout"
+    },
+    {
+      "query": "conditions for claiming state input credit and state invoice particulars",
+      "expected": [
+        "Synthetic State Tax Code|section:10",
+        "Synthetic State Tax Code|section:11"
+      ],
+      "misleading": [
+        "Synthetic Central Tax Code|section:10"
+      ],
+      "category": "jurisdiction_relevance",
+      "split": "heldout"
+    },
+    {
+      "query": "time allowed to respond to assessment notice and submit documents electronically",
+      "expected": [
+        "Synthetic Central Tax Code|section:19",
+        "Synthetic Central Tax Code|section:21"
+      ],
+      "category": "multi_relevant",
+      "split": "heldout"
+    },
+    {
+      "query": "deduction credit mismatch reconciliation with certificate and counterparty return",
+      "expected": [
+        "Synthetic Central Tax Code|section:34",
+        "Synthetic Central Tax Code|section:25"
+      ],
+      "category": "multi_relevant",
+      "split": "heldout"
+    },
+    {
+      "query": "patent infringement damages for a pharmaceutical composition",
+      "expected": [],
+      "unanswerable": true,
+      "category": "unanswerable_abstention",
+      "split": "heldout"
+    }
+  ],
+  "temporal_checks": {
+    "source_key": "in:synthetic:central-tax-code:2026",
+    "anchor": "section:10",
+    "current_expected_passage_id": "syn-ct-10",
+    "historical_date": "2025-01-01",
+    "historical_expected_passage_id": "syn-ct-10-old",
+    "jurisdiction": "Synthetic Union",
+    "historical_version_checks": [
+      {
+        "query": "tax invoice invoice date",
+        "historical_date": "2025-01-01",
+        "expected_passage_id": "syn-ct-10-old",
+        "current_expected_passage_id": "syn-ct-10"
+      },
+      {
+        "query": "appeal filed within days of service of order",
+        "historical_date": "2025-01-01",
+        "expected_passage_id": "syn-ct-23-old",
+        "current_expected_passage_id": "syn-it-23"
+      }
+    ]
+  },
+  "name": "GST statutory, rules, judicial-digest and procedural retrieval benchmark v2",
+  "version": "2026-12-17",
+  "description": "Synthetic governed evaluation corpus with dev and held-out cases, historical/current versions, jurisdiction filters, misleading authorities, favourable and adverse synthetic appellate holdings, multi-relevant questions and unanswerable questions. All passages are synthetic and carry no legal authority. Relevance is fixed here and never derived from scores."
+}

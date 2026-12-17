@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import re
+import unicodedata
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from enum import StrEnum
@@ -171,15 +172,17 @@ class DatabaseMappingStore:
             raise PrivacyError("mapping row cannot be decrypted") from exc
 
 
-PAN_RE = re.compile(r"\b[A-Z]{5}[0-9]{4}[A-Z]\b")
-GSTIN_RE = re.compile(r"\b[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][0-9A-Z]Z[0-9A-Z]\b")
+PAN_RE = re.compile(r"(?i)\b[A-Z]{5}[ -]?[0-9]{4}[ -]?[A-Z]\b")
+GSTIN_RE = re.compile(
+    r"(?i)\b[0-9]{2}[ -]?[A-Z]{5}[ -]?[0-9]{4}[ -]?[A-Z][ -]?[0-9A-Z]Z[ -]?[0-9A-Z]\b"
+)
 AADHAAR_RE = re.compile(r"\b[2-9][0-9]{3}[ -]?[0-9]{4}[ -]?[0-9]{4}\b")
-IFSC_RE = re.compile(r"\b[A-Z]{4}0[A-Z0-9]{6}\b")
-TAN_RE = re.compile(r"\b[A-Z]{4}[0-9]{5}[A-Z]\b")
-CIN_RE = re.compile(r"\b[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}\b")
-LLPIN_RE = re.compile(r"\b[A-Z]{3}-[0-9]{4}\b")
-EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
-PHONE_RE = re.compile(r"(?<!\d)(?:\+?91[ -]?)?(?:[6-9]\d{9}|0\d{2,4}[ -]?\d{6,8})(?!\d)")
+IFSC_RE = re.compile(r"(?i)\b[A-Z]{4}0[A-Z0-9]{6}\b")
+TAN_RE = re.compile(r"(?i)\b[A-Z]{4}[0-9]{5}[A-Z]\b")
+CIN_RE = re.compile(r"(?i)\b[LU][0-9]{5}[A-Z]{2}[0-9]{4}[A-Z]{3}[0-9]{6}\b")
+LLPIN_RE = re.compile(r"(?i)\b[A-Z]{3}-[0-9]{4}\b")
+EMAIL_RE = re.compile(r"(?i)\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+PHONE_RE = re.compile(r"(?<!\d)(?:\+?91[ -]?)?(?:[6-9]\d(?:[ -]?\d){8}|0\d{2,4}[ -]?\d{6,8})(?!\d)")
 BANK_ACCOUNT_RE = re.compile(
     r"(?i)\b(?:bank\s+)?(?:a/?c|account)\s*(?:no\.?|number|#)?\s*[:=-]?\s*([0-9]{9,18})\b"
 )
@@ -358,14 +361,29 @@ class PrivacyGateway:
         matter_id: str,
         data_category: DataCategory = DataCategory.CONFIDENTIAL_CLIENT,
     ) -> SanitizedText:
-        if not matter_id.strip():
-            raise PrivacyError("matter_id is required for stable placeholders")
+        if not isinstance(text, str):
+            raise PrivacyError("text must be a string")
+        if not matter_id.strip() or len(matter_id) > 128:
+            raise PrivacyError("matter_id must contain 1 to 128 characters")
         hidden = detect_hidden_content(text)
         if hidden:
             raise PrivacyBlockedError(
                 "hidden or invisible content detected; external sanitization refused: "
                 + ", ".join(hidden)
             )
+        normalized = unicodedata.normalize("NFKC", text)
+        if normalized != text:
+            normalized_hidden = detect_hidden_content(normalized)
+            normalized_entities = detect_sensitive(normalized)
+            if normalized_entities:
+                raise PrivacyBlockedError(
+                    "Unicode-normalized text contains a restricted identifier; "
+                    "submit plain normalized text so it can be sanitized deterministically"
+                )
+            if normalized_hidden:
+                raise PrivacyBlockedError(
+                    "Unicode-normalized text contains hidden content; external call refused"
+                )
         entities = detect_sensitive(text)
         pieces: list[str] = []
         cursor = 0
@@ -416,18 +434,34 @@ class PrivacyGateway:
             data_category=data_category,
         )
 
-    def restore(self, text: str, *, matter_id: str, store: object | None = None) -> str:
+    def restore(
+        self,
+        text: str,
+        *,
+        matter_id: str,
+        store: object | None = None,
+        strict: bool = False,
+    ) -> str:
         active = store or self.store
         if active is None:
             raise PrivacyError("no local mapping store is available for restoration")
+        if not matter_id.strip():
+            raise PrivacyError("matter_id is required for restoration")
         placeholders = sorted(
             {match.group(0) for match in re.finditer(r"\[[A-Z]+_[0-9A-F]{10}\]", text)}
         )
         restored = text
+        unresolved: list[str] = []
         for placeholder in placeholders:
             value = active.restore(matter_id, placeholder)  # type: ignore[attr-defined]
-            if value is not None:
-                restored = restored.replace(placeholder, value)
+            if value is None:
+                unresolved.append(placeholder)
+                continue
+            restored = restored.replace(placeholder, value)
+        if strict and unresolved:
+            raise PrivacyBlockedError(
+                "model output contained a placeholder not owned by this matter"
+            )
         return restored
 
     def external_decision(
@@ -448,6 +482,12 @@ class PrivacyGateway:
         if not guard_decision.allowed:
             raise PrivacyBlockedError(f"{guard_decision.code}: {guard_decision.reason}")
         sanitized = self.sanitize(text, matter_id=matter_id, data_category=data_category)
+        if data_category is DataCategory.PUBLIC_LEGAL and sanitized.entities:
+            # Public legal material should not carry personal identifiers. Do
+            # not silently accept a mixed public/confidential document.
+            raise PrivacyBlockedError(
+                "public legal material contains identifying content; external call refused"
+            )
         if (
             data_category
             in {
@@ -456,8 +496,7 @@ class PrivacyGateway:
             }
             and sanitized.entities
         ):
-            # Trial phase permits only public and synthetic data. Synthetic
-            # fixtures can be sanitized; a real public document should not carry PII.
+            # Synthetic fixtures can be sanitized; residual identifiers fail closed.
             residual_text = sanitized.text
             if detect_sensitive(residual_text):
                 raise PrivacyBlockedError("sensitive identifiers remain after sanitization")

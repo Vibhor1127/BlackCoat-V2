@@ -268,4 +268,27 @@ def test_ai_assist_endpoint_denies_confidential_matter_before_network() -> None:
         headers={"X-CSRF-Token": csrf or ""},
     )
     assert response.status_code == 409
-    assert "confidential or restricted" in response.text
+    assert "confidential, restricted or has no approved privacy classification" in response.text
+
+
+def test_drafting_refuses_forged_synthetic_classification_without_approval() -> None:
+    _seed_confidential_matter()
+    with TestingSession() as db:
+        matter = db.query(Matter).filter(Matter.reference == "AI-1").one()
+        matter.data_classification = "synthetic_evaluation"
+        db.commit()
+        matter_id = matter.id
+    client = TestClient(app)
+    login = client.post(
+        "/api/v1/auth/login",
+        json={"email": "ai-staff@example.test", "password": PASSWORD},
+    )
+    assert login.status_code == 200
+    csrf = client.cookies.get(SETTINGS.csrf_cookie_name)
+    response = client.post(
+        f"/api/v1/matters/{matter_id}/drafting/drafts/draft-api-1/revisions/rev-api-1/ai-assist",
+        json={},
+        headers={"X-CSRF-Token": csrf or ""},
+    )
+    assert response.status_code == 409
+    assert "no approved privacy classification" in response.text

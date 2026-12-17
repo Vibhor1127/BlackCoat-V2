@@ -10,6 +10,7 @@ import {
   type UserView,
 } from './api'
 import { REPORT_SECTIONS, collectSectionFindings } from './reportUtils'
+import { GroundedAnswerWorkspace } from './GroundedAnswerWorkspace'
 import './report-drafting.css'
 
 function GenericValue({ value }: { value: unknown }): ReactNode {
@@ -55,7 +56,7 @@ function when(value: string | null | undefined): string {
   })
 }
 
-export function ReportWorkspace({ matter, user }: { matter: MatterView; user: UserView }) {
+export function ReportWorkspace({ matter, user, onOpenDrafting }: { matter: MatterView; user: UserView; onOpenDrafting?: () => void }) {
   const [report, setReport] = useState<IntegratedReportView | null>(null)
   const [section, setSection] = useState(REPORT_SECTIONS[0].key)
   const [traceFindingId, setTraceFindingId] = useState<string | null>(null)
@@ -214,6 +215,12 @@ export function ReportWorkspace({ matter, user }: { matter: MatterView; user: Us
       )}
       {error && <div className="error-state" role="alert"><strong>Request failed</strong><p>{error}</p></div>}
       {notice && <div className="rd-notice" role="status"><CheckCircle2 size={15}/>{notice}</div>}
+
+      <GroundedAnswerWorkspace
+        matter={matter}
+        initialQuestion={allFindings.find((item) => /legal issue|statutory|ground/i.test(item.label))?.text ?? `Determine the applicable GST provisions for ${matter.title}`}
+        onOpenDrafting={onOpenDrafting ?? (() => undefined)}
+      />
 
       <div className="rd-layout">
         <nav className="rd-section-nav" aria-label="Report sections">

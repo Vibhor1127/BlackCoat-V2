@@ -1348,11 +1348,17 @@ def draft_ai_assist(
         "authorized_anonymized": DataCategory.AUTHORIZED_ANONYMIZED,
     }
     data_category = category_map.get(matter.data_classification)
-    if data_category is None:
+    approved_classification = bool(
+        matter.data_classification_approved_by_id
+        and matter.data_classification_approved_at
+        and matter.data_classification_basis
+    )
+    if data_category is None or not approved_classification:
         raise HTTPException(
             status.HTTP_409_CONFLICT,
-            "AI wording assistance is denied: the matter is confidential or restricted in the "
-            "current trial. Only public or synthetic evaluation matters are permitted.",
+            "AI wording assistance is denied: the matter is confidential, restricted or "
+            "has no approved privacy classification. Only approved public or synthetic "
+            "evaluation matters are permitted in the current trial.",
         )
     draft = _draft(db, matter_id, draft_id)
     revision = db.scalar(
@@ -1394,9 +1400,19 @@ def draft_ai_assist(
     except DraftAssistRejectedError as exc:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, str(exc)) from exc
     except Exception as exc:  # provider policy/budget/contract failures fail closed
-        raise HTTPException(
-            status.HTTP_409_CONFLICT, f"AI wording assistance refused: {type(exc).__name__}"
-        ) from exc
+        if type(exc).__name__ in {
+            "ProviderPolicyError",
+            "ProviderDisabledError",
+            "ProviderBudgetError",
+            "ProviderUnavailableError",
+            "ProviderContractError",
+            "PrivacyError",
+            "PrivacyBlockedError",
+        }:
+            detail = "AI wording assistance refused by provider policy or privacy gateway."
+        else:
+            detail = f"AI wording assistance refused: {type(exc).__name__}"
+        raise HTTPException(status.HTTP_409_CONFLICT, detail) from exc
     _audit(
         db,
         user,

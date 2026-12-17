@@ -92,9 +92,10 @@ def _content_sha(paragraphs: list[dict[str, Any]]) -> str:
 def build_prompt(paragraphs: list[dict[str, Any]]) -> str:
     return (
         "You are assisting a lawyer with wording only. Use the supplied synthetic or "
-        "public paragraphs. Do not add facts, law, conclusions, citations, dates, amounts "
-        "or names. Do not change any number, amount, date, statutory reference, citation "
-        "or proper name. Keep the same legal meaning and the same number of paragraphs. "
+        "public paragraphs. Improve clarity and grammar only; keep the same legal meaning. "
+        "Do not add facts, law, conclusions, citations, dates, amounts or names. Do not "
+        "change any number, amount, date, statutory reference, citation or proper name. "
+        "Keep the same legal meaning and the same number of paragraphs. "
         "Return JSON only with this shape: "
         '{"paragraphs":[{"position":1,"text":"..."}],"changes":["brief note"]}. '
         "Never claim that approval, filing or liability has occurred.\n\n"
@@ -153,7 +154,9 @@ def assist_draft_revision(
         build_prompt(source_rows),
         data_category=data_category,
         matter_id=matter_id,
-        task="routine_reasoning",
+        # Only the Super VL trial model is approved for drafting assistance.
+        # Do not silently route legal wording to an unbenchmarked model.
+        task="legal_document_intelligence",
         reasoning_effort="none",
         response_format={
             "type": "json_schema",
@@ -185,7 +188,12 @@ def assist_draft_revision(
             all_failures.append(f"paragraph {row['position']} has no text")
             continue
         if gateway is not None:
-            text = gateway.restore(text, matter_id=matter_id)
+            try:
+                text = gateway.restore(text, matter_id=matter_id, strict=True)
+            except Exception as exc:
+                raise DraftAssistRejectedError(
+                    "model output contained cross-matter or unknown placeholders"
+                ) from exc
         failures = validate_suggestion(row["text"], text)
         for failure in failures:
             all_failures.append(f"paragraph {row['position']}: {failure}")

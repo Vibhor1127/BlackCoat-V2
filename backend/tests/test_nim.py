@@ -161,3 +161,55 @@ def test_output_usage_budget_is_enforced() -> None:
     )
     with pytest.raises(ProviderContractError):
         NvidiaNimProvider(settings, transport).generate("query")
+
+
+def test_timeout_retries_are_bounded_and_error_does_not_echo_key() -> None:
+    calls = {"count": 0}
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        raise httpx.ReadTimeout("synthetic timeout")
+
+    settings = Settings(
+        environment="test",
+        nim_api_key=SecretStr("test-secret-key-not-for-output"),
+        nim_model="test-model",
+        nim_max_retries=2,
+        nim_retry_backoff_seconds=0,
+        nim_trial_mode=True,
+    )
+    provider = NvidiaNimProvider(settings, httpx.MockTransport(handler))
+    with pytest.raises(ProviderUnavailableError) as error:
+        provider.generate("Synthetic timeout test")
+    assert calls["count"] == 3
+    assert "test-secret-key-not-for-output" not in str(error.value)
+    assert error.value.__cause__ is not None
+    assert "test-secret-key-not-for-output" not in str(error.value.__cause__)
+
+
+def test_provider_5xx_is_bounded_and_4xx_contract_error_is_clear() -> None:
+    calls = {"count": 0}
+
+    def unavailable(request: httpx.Request) -> httpx.Response:
+        calls["count"] += 1
+        return httpx.Response(503, json={"error": "temporary"})
+
+    settings = Settings(
+        environment="test",
+        nim_api_key=SecretStr("test-key"),
+        nim_model="test-model",
+        nim_max_retries=1,
+        nim_retry_backoff_seconds=0,
+        nim_trial_mode=True,
+    )
+    provider = NvidiaNimProvider(settings, httpx.MockTransport(unavailable))
+    with pytest.raises(ProviderUnavailableError, match="HTTP 503"):
+        provider.generate("Synthetic unavailable test")
+    assert calls["count"] == 2
+
+    bad_request = NvidiaNimProvider(
+        settings,
+        httpx.MockTransport(lambda request: httpx.Response(400, json={"error": "bad"})),
+    )
+    with pytest.raises(ProviderContractError, match="HTTP 400"):
+        bad_request.generate("Synthetic bad request test")
