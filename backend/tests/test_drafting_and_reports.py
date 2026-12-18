@@ -693,3 +693,138 @@ def test_report_reviews_are_point_wise_and_stale_after_record_change() -> None:
         ).status_code
         == 409
     )
+
+
+def _add_accepted_bundle(
+    owner: TestClient, headers: dict[str, str], base: str, ids: dict[str, str]
+) -> None:
+    bundle = owner.post(
+        f"{base}/investigation/bundles",
+        json={"title": "Disputed purchase", "regime": "gst"},
+        headers=headers,
+    )
+    assert bundle.status_code == 201, bundle.text
+    bundle_id = bundle.json()["id"]
+    added = owner.post(
+        f"{base}/investigation/bundles/{bundle_id}/items",
+        json={
+            "document_id": ids["document"],
+            "document_version_id": ids["version"],
+            "page_number": 1,
+            "item_type": "supplier_invoice",
+            "occurred_on": datetime(2022, 3, 5, tzinfo=UTC).isoformat(),
+            "authority_level": "party_record",
+        },
+        headers=headers,
+    )
+    assert added.status_code == 201, added.text
+    reviewed = owner.post(
+        f"{base}/investigation/bundles/{bundle_id}/review",
+        json={"decision": "accepted", "note": "Checked against original invoice."},
+        headers=headers,
+    )
+    assert reviewed.status_code == 200, reviewed.text
+
+
+def test_unresolved_authority_claim_blocks_approval_and_approved_export() -> None:
+    ids = seed()
+    record = add_reviewed_record(ids)
+    owner, headers = session("owner-draft@example.test")
+    base = f"{BASE}/matters/{ids['matter']}"
+    _add_accepted_bundle(owner, headers, base, ids)
+    # The linked passage is no longer professionally reviewed. The draft still
+    # exists, but approval must be blocked by independent verification.
+    with TestingSession() as db:
+        link = db.get(LegalAuthorityLink, record["statute"])
+        assert link is not None and link.passage_id is not None
+        passage = db.get(LegalPassage, link.passage_id)
+        assert passage is not None
+        passage.review_state = "pending"
+        passage.professional_reviewed = False
+        db.commit()
+    created = owner.post(
+        f"{base}/drafting/drafts",
+        json={"draft_type": "gst_notice_reply", "title": "Verification bypass check"},
+        headers=headers,
+    )
+    assert created.status_code == 201, created.text
+    draft = created.json()
+    revision = draft["revisions"][0]
+    blocked = owner.post(
+        f"{base}/drafting/drafts/{draft['id']}/revisions/{revision['id']}/review",
+        json={
+            "decision": "advocate_approved",
+            "note": "Unresolved authority must block approval.",
+            "expected_content_sha256": revision["content_sha256"],
+        },
+        headers=headers,
+    )
+    assert blocked.status_code == 409, blocked.text
+    assert "Independent verification blocks approval" in blocked.text
+    assert "professional_review_pending" in blocked.text
+    export_blocked = owner.post(
+        f"{base}/exports/draft",
+        json={
+            "draft_id": draft["id"],
+            "revision_id": revision["id"],
+            "format": "docx",
+            "status": "approved",
+        },
+        headers=headers,
+    )
+    assert export_blocked.status_code == 409
+
+
+def test_source_change_invalidates_approved_export_through_verification() -> None:
+    ids = seed()
+    record = add_reviewed_record(ids)
+    owner, headers = session("owner-draft@example.test")
+    base = f"{BASE}/matters/{ids['matter']}"
+    _add_accepted_bundle(owner, headers, base, ids)
+    created = owner.post(
+        f"{base}/drafting/drafts",
+        json={"draft_type": "gst_notice_reply", "title": "Approved export check"},
+        headers=headers,
+    )
+    draft = created.json()
+    revision = draft["revisions"][0]
+    approved = owner.post(
+        f"{base}/drafting/drafts/{draft['id']}/revisions/{revision['id']}/review",
+        json={
+            "decision": "advocate_approved",
+            "note": "All authorities independently verified.",
+            "expected_content_sha256": revision["content_sha256"],
+        },
+        headers=headers,
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["independent_verification"]["approval_blocked"] is False
+    exported = owner.post(
+        f"{base}/exports/draft",
+        json={
+            "draft_id": draft["id"],
+            "revision_id": revision["id"],
+            "format": "docx",
+            "status": "approved",
+        },
+        headers=headers,
+    )
+    assert exported.status_code == 200, exported.text
+    with TestingSession() as db:
+        link = db.get(LegalAuthorityLink, record["statute"])
+        assert link is not None
+        version = db.get(LegalSourceVersion, link.source_version_id)
+        assert version is not None
+        version.sha256 = "e" * 64
+        db.commit()
+    after_change = owner.post(
+        f"{base}/exports/draft",
+        json={
+            "draft_id": draft["id"],
+            "revision_id": revision["id"],
+            "format": "docx",
+            "status": "approved",
+        },
+        headers=headers,
+    )
+    assert after_change.status_code == 409

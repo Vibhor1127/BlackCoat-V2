@@ -1,0 +1,90 @@
+{
+  "version": "2026-12-18",
+  "purpose": "Exact documents that could not be acquired automatically because the official source was inaccessible, blocked or returned a non-document response. These are requests for lawful manual acquisition. No document in this list is claimed as acquired, ingested or reviewed.",
+  "acquired_local_collection": {
+    "note": "These authentic official documents were already present in the local governed registry before this pass and remain pending professional review. Their manifests and originals are preserved.",
+    "documents": [
+      {
+        "source_key": "in:parliament:cgst-act:2017",
+        "manifest": "data/legal_sources/cgst_act_2017.json",
+        "source_url": "https://www.indiacode.nic.in/bitstream/123456789/15689/1/A2017-12.pdf",
+        "sha256": "c4dbd51f0355360e63d8a25560547f9e7e00b3af349d8666265ab60b4610cf24",
+        "review_status": "professional_review_pending",
+        "coverage": "CGST Act 2017 statutory sections"
+      },
+      {
+        "source_key": "in:parliament:igst-act:2017",
+        "manifest": "data/legal_sources/igst_act_2017.json",
+        "source_url": "https://indiacode.gov.in/server/api/core/bitstreams/c34dadd9-0609-4cd5-89c5-2f6750daa70b/content",
+        "sha256": "a4bf7a7a5068f2f5b76e550f501ce9f0e490a83af14acfb5a286a15daeb79ba9",
+        "review_status": "professional_review_pending",
+        "coverage": "IGST Act 2017 statutory sections"
+      },
+      {
+        "source_key": "in:cbic:cgst-rules:2017",
+        "manifest": "data/legal_sources/cgst_rules_2017.json",
+        "source_url": "https://cbic-gst.gov.in/pdf/01012022-CGST-Rules-2017-amended_Part-A.pdf",
+        "sha256": "9b617a6503706f98bf3e560b5f0e64c45c68df5c6221c1f8b73ba94bfe782aee",
+        "review_status": "professional_review_pending",
+        "coverage": "CGST Rules 2017 (consolidated up to 2022-01-01)"
+      }
+    ]
+  },
+  "manual_acquisition_requests": [
+    {
+      "id": "IT-ACT-1961-CURRENT",
+      "title": "The Income-tax Act, 1961 current consolidated official PDF",
+      "regime": "Income Tax",
+      "priority": 1,
+      "official_urls_attempted": [
+        "https://www.indiacode.nic.in/bitstream/123456789/2435/1/a1961-43.pdf",
+        "https://incometaxindia.gov.in/Documents/income-tax-act-1961-as-amended-by-finance-act-2025.pdf"
+      ],
+      "acquisition_result": "not_acquired",
+      "reason": "India Code returned an HTML challenge page (6.7 KB, not a PDF) and incometaxindia.gov.in returned HTTP 403 to automated download. No access restriction was bypassed.",
+      "manual_steps": [
+        "Download the official PDF from India Code or the Income Tax Department portal through a normal browser session.",
+        "Record the exact source URL, retrieval date, published/effective dates and SHA-256 of the downloaded PDF.",
+        "Parse only by the reviewed statutory extraction process; keep professional review pending until Papa approves."
+      ],
+      "review_status": "professional_review_pending_after_acquisition"
+    },
+    {
+      "id": "GST-NOTIF-CIRCULAR-CURRENT",
+      "title": "CBIC CGST/IGST notifications and circulars relevant to ITC, time limits, recovery and e-way bill issues",
+      "regime": "GST",
+      "priority": 1,
+      "official_source": "https://cbic-gst.gov.in/",
+      "acquisition_result": "not_acquired",
+      "reason": "Exact official notification and circular PDF URLs must be selected manually from the official CBIC portal and verified before download.",
+      "manual_steps": [
+        "Select the exact notification or circular number, issue date, effective date and official PDF URL.",
+        "Download the official PDF and pin its SHA-256 in a new manifest.",
+        "Record applicable period and keep professional review pending."
+      ]
+    },
+    {
+      "id": "GST-PRIORITY-JUDGMENTS",
+      "title": "Official Supreme Court and High Court judgments on priority GST and Income Tax issues",
+      "regime": "GST and Income Tax",
+      "priority": 2,
+      "official_sources": [
+        "https://www.sci.gov.in/",
+        "https://www.allahabadhighcourt.in/"
+      ],
+      "acquisition_result": "not_acquired",
+      "reason": "No judgment has been fabricated. Exact official case records must be selected and downloaded manually.",
+      "manual_steps": [
+        "Identify exact case name, court, citation, judgment date and official PDF URL for each priority issue.",
+        "Download only the official judgment PDF and preserve its hash and provenance.",
+        "Enter judgment metadata and professional review state as pending until Papa approves."
+      ]
+    }
+  ],
+  "governance": {
+    "paywall_or_access_bypass": "never attempted",
+    "professional_review": "all newly acquired material remains pending professional review until authorised approval",
+    "fabricated_documents": 0,
+    "training_triggered": false
+  }
+}

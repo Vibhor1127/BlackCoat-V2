@@ -171,6 +171,7 @@ class StructuredAnswerView(BaseModel):
     professional_reviewed: bool
     generated_by: str
     reason: str
+    independent_verification: dict = Field(default_factory=dict)
 
 
 class AnswerVerifyClaim(BaseModel):
@@ -506,6 +507,7 @@ def _answer_view(answer: StructuredAnswer) -> StructuredAnswerView:
         professional_reviewed=answer.professional_reviewed,
         generated_by=answer.generated_by,
         reason=answer.reason,
+        independent_verification=answer.independent_verification,
     )
 
 

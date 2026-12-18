@@ -16,14 +16,22 @@ from __future__ import annotations
 
 import re
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import date
 
 from sqlalchemy.orm import Session
 
 from .applicability import ApplicabilityContext, assess_candidate, metadata_from_hit
 from .citations import verify_citation
+from .models import LegalPassage, LegalSourceVersion
 from .retrieval import PassageHit, SearchFilters, search_with_abstention
+from .verification_integration import (
+    ENGINE as VERIFIER_ENGINE,
+)
+from .verification_integration import (
+    verify_grounded_passages,
+    verify_structured_claim,
+)
 
 MAX_CLAIMS = 5
 MAX_QUOTE_CHARS = 1600
@@ -75,6 +83,7 @@ class StructuredAnswer:
     professional_reviewed: bool
     generated_by: str
     reason: str
+    independent_verification: dict[str, object] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -181,6 +190,40 @@ def draft_answer(
         )
         for claim, check in zip(answer.claims, report.claims, strict=True)
     )
+    independent_claims = []
+    for claim in answer.claims:
+        check, _meta = verify_structured_claim(
+            db,
+            claim_id=f"claim:{claim.passage_id}",
+            citation=claim.citation,
+            passage_id=claim.passage_id,
+            quoted_text=claim.text,
+            version_sha256=claim.version_sha256,
+            as_of=as_of,
+        )
+        independent_claims.append(check)
+    withheld = [item["claim_id"] for item in independent_claims if item["status"] == "withheld"]
+    independent = {
+        "engine": VERIFIER_ENGINE,
+        "claims": independent_claims,
+        "withheld_claim_ids": withheld,
+        "approval_blocked": bool(withheld),
+        "approval_blockers": [
+            f"{item['claim_id']}:{issue['code']}"
+            for item in independent_claims
+            if item["status"] == "withheld"
+            for issue in item["issues"]
+        ],
+        "dimensions": {
+            "citation_authenticity": {
+                "state": "verified" if not withheld else "failed",
+            },
+            "professional_approval": {
+                "state": "blocked" if withheld else "ready",
+                "required": True,
+            },
+        },
+    }
     return StructuredAnswer(
         question=answer.question,
         answer_state=answer.answer_state,
@@ -192,28 +235,43 @@ def draft_answer(
         professional_reviewed=answer.professional_reviewed,
         generated_by=answer.generated_by,
         reason=answer.reason,
+        independent_verification=independent,
     )
 
 
 def verify_answer(
     db: Session, answer: StructuredAnswer, *, as_of: date | None = None
 ) -> VerificationReport:
-    """Independently re-resolve every claim citation. Never trusts claim fields."""
+    """Independently re-resolve every claim citation and exact text."""
     checks: list[ClaimCheck] = []
     for claim in answer.claims:
         found = verify_citation(db, claim.citation, as_of=as_of)
+        reason = found.reason
         supported = (
             found.passage_id is not None
             and found.passage_id == claim.passage_id
             and found.version_id is not None
         )
+        passage = db.get(LegalPassage, claim.passage_id)
+        version = db.get(LegalSourceVersion, found.version_id) if found.version_id else None
+        if supported and passage is not None and version is not None:
+            if claim.version_sha256 and version.sha256 != claim.version_sha256:
+                supported = False
+                reason = "version_hash_mismatch"
+            elif (
+                claim.text
+                and " ".join(claim.text.split()).casefold()
+                not in " ".join(passage.text.split()).casefold()
+            ):
+                supported = False
+                reason = "quote_not_in_passage"
         checks.append(
             ClaimCheck(
                 citation=claim.citation,
                 passage_id=claim.passage_id,
                 status=found.status,
                 supported=supported,
-                reason=found.reason,
+                reason=reason,
             )
         )
     unsupported = tuple(check.citation for check in checks if not check.supported)
@@ -250,6 +308,9 @@ class EvidenceGroundedAnswer:
     unsupported_propositions: tuple[str, ...] = ()
     propositions_verified: bool = False
     generated_by: str = "deterministic_evidence_boundary"
+    independent_verification: dict[str, object] = field(default_factory=dict)
+    approval_blocked: bool = True
+    approval_blockers: tuple[str, ...] = ()
 
 
 def verify_grounded_propositions(
@@ -381,6 +442,28 @@ def build_evidence_grounded_answer(
             proposition_checks=prop_checks,
             unsupported_propositions=rejected,
             propositions_verified=False,
+            independent_verification={
+                "engine": VERIFIER_ENGINE,
+                "claims": [],
+                "withheld_claim_ids": [],
+                "unresolved_claims": [],
+                "approval_blocked": True,
+                "approval_blockers": ["no_verified_claim"],
+                "dimensions": {
+                    "factual_verification": {
+                        "state": "no_professionally_verified_matter_facts"
+                        if not established_facts
+                        else "verified_facts_present",
+                        "verified_facts": len(established_facts),
+                        "unreviewed_facts": len(disputed_facts),
+                    },
+                    "citation_authenticity": {"state": "not_available_no_passage"},
+                    "legal_applicability": {"state": "abstained_no_governed_passage"},
+                    "professional_approval": {"state": "blocked", "required": True},
+                },
+            },
+            approval_blocked=True,
+            approval_blockers=("INSUFFICIENT_GOVERNED_EVIDENCE",),
         )
 
     exact_passages: list[dict[str, object]] = []
@@ -550,11 +633,48 @@ def build_evidence_grounded_answer(
         "and authority.",
         "A lawyer must apply the law to verified facts and approve any draft or filing.",
     )
+    verification = verify_grounded_passages(
+        db,
+        exact_passages,
+        question=cleaned,
+        as_of=as_of,
+        jurisdiction=jurisdiction,
+        adverse_passage_ids=[
+            str(item["passage_id"]) for item in exact_passages if item.get("adverse_authority")
+        ],
+        established_fact_count=len(established_facts),
+        disputed_fact_count=len(disputed_facts),
+        matter_evidence_count=len(relevant_evidence),
+    )
+    claim_by_passage = {str(claim.get("passage_id")): claim for claim in verification["claims"]}
+    displayable = set(verification["displayable_passage_ids"])
+    if len(displayable) != len(exact_passages):
+        blockers.append("INDEPENDENT_VERIFICATION_WITHHELD_PASSAGE")
+        exact_passages = [item for item in exact_passages if str(item["passage_id"]) in displayable]
+        supporting = [item for item in supporting if str(item["passage_id"]) in displayable]
+        verified_all = verified_all and bool(exact_passages)
+    for item in exact_passages:
+        claim = claim_by_passage.get(str(item["passage_id"]))
+        if claim is not None:
+            item["independent_verification_status"] = claim["status"]
+            item["evidence_binding_sha256"] = claim["evidence_binding_sha256"]
+            item["verification_issues"] = [issue["code"] for issue in claim["issues"]]
+    if verification["withheld_claim_ids"]:
+        blockers.append("UNRESOLVED_LEGAL_CLAIM_BLOCKS_APPROVAL")
     prop_checks, rejected = verify_grounded_propositions(
         db, propositions, allowed_passages=tuple(exact_passages), as_of=as_of
     )
     if rejected:
         blockers.append("UNSUPPORTED_PROPOSITION_REJECTED")
+    approval_blockers = tuple(
+        dict.fromkeys(
+            [
+                *[str(item) for item in verification["approval_blockers"]],
+                *blockers,
+            ]
+        )
+    )
+    approval_blocked = bool(verification["approval_blocked"] or blockers or rejected)
     return EvidenceGroundedAnswer(
         question=cleaned,
         answer_state="evidence_boundary",
@@ -582,4 +702,7 @@ def build_evidence_grounded_answer(
         proposition_checks=prop_checks,
         unsupported_propositions=rejected,
         propositions_verified=bool(prop_checks) and not rejected,
+        independent_verification=verification,
+        approval_blocked=approval_blocked,
+        approval_blockers=approval_blockers,
     )

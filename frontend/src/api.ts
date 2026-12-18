@@ -1977,6 +1977,9 @@ export interface GroundedExactPassage {
   citation_verified: boolean
   professional_reviewed: boolean
   jurisdiction: string
+  independent_verification_status?: string
+  evidence_binding_sha256?: string
+  verification_issues?: string[]
 }
 
 export interface GroundedAnswerView {
@@ -2008,6 +2011,26 @@ export interface GroundedAnswerView {
   unsupported_propositions: string[]
   propositions_verified: boolean
   generated_by: string
+  approval_blocked?: boolean
+  approval_blockers?: string[]
+  independent_verification?: {
+    engine?: string
+    claims?: Array<{
+      claim_id: string
+      status: string
+      citation?: string
+      passage_id?: string
+      checks?: string[]
+      issues?: Array<{ code: string; detail: string }>
+      evidence_binding_sha256?: string
+    }>
+    withheld_claim_ids?: string[]
+    unresolved_claims?: Array<{ claim_id: string; citation?: string; issues: string[] }>
+    adverse_authorities_preserved?: string[]
+    approval_blocked?: boolean
+    approval_blockers?: string[]
+    dimensions?: Record<string, { state?: string; [key: string]: unknown }>
+  }
 }
 
 export interface GroundedAnswerRequest {
@@ -2147,4 +2170,73 @@ export function createProfessionalEvaluation(
     headers: { 'Content-Type': 'application/json', ...csrfHeader() },
     body: JSON.stringify(payload),
   })
+}
+
+export interface LearningReviewItem {
+  example_id: string
+  category: string
+  priority: number
+  reasons: string[]
+  training_eligible: boolean
+  training_blockers: string[]
+  already_reviewed: boolean
+  provenance: string
+  reviewer_note: string
+}
+
+export interface LearningReviewQueueView {
+  matter_id: string
+  candidate_count: number
+  items: LearningReviewItem[]
+  training_enabled: boolean
+  training_triggered: boolean
+  notice: string
+}
+
+export interface LearningReviewView {
+  id: string
+  matter_id: string
+  example_id: string
+  category: string
+  decision: string
+  reviewer_note: string
+  correction: string
+  missing_argument: string
+  consent: boolean
+  anonymized: boolean
+  provenance_note: string
+  training_eligible: boolean
+  training_triggered: boolean
+  created_by_id: string
+  created_at: string
+  authority_effect: string
+  provenance?: string
+  training_blockers?: string[]
+}
+
+export function getLearningReviewQueue(matterId: string): Promise<LearningReviewQueueView> {
+  return api(`/api/v1/matters/${matterId}/learning/review-queue`)
+}
+
+export function listLearningReviews(matterId: string): Promise<LearningReviewView[]> {
+  return api(`/api/v1/matters/${matterId}/learning/reviews`)
+}
+
+export function createLearningReview(
+  matterId: string,
+  payload: {
+    example_id: string
+    category: string
+    decision: 'reviewed_verified' | 'corrected' | 'rejected' | 'additional_evidence_requested'
+    reviewer_note: string
+    correction?: string
+    missing_argument?: string
+    consent?: boolean
+    anonymized?: boolean
+    provenance: string
+    mark_training_eligible?: boolean
+    owner_approved?: boolean
+  },
+): Promise<LearningReviewView> {
+  return postJson(`/api/v1/matters/${matterId}/learning/reviews`, payload)
 }

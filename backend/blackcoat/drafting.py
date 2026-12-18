@@ -43,12 +43,14 @@ from .models import (
     InvestigationFinding,
     LegalAuthorityLink,
     LegalPassage,
+    LegalSourceVersion,
     Matter,
     ValidityCheck,
 )
 from .nim import NvidiaNimProvider, derive_privacy_secret
 from .permissions import MatterAction
 from .privacy import DatabaseMappingStore, PrivacyGateway
+from .verification_integration import verify_draft_revision
 
 router = APIRouter(prefix="/matters/{matter_id}/drafting", tags=["drafting"])
 
@@ -259,6 +261,25 @@ def _sha256(payload: Any) -> str:
     return hashlib.sha256(_canonical(payload).encode("utf-8")).hexdigest()
 
 
+def _source_version_sha256(db: DbDependency, version_id: str | None) -> str | None:
+    version = db.get(LegalSourceVersion, version_id) if version_id else None
+    return version.sha256 if version is not None else None
+
+
+def _passage_evidence_state(db: DbDependency, passage_id: str | None) -> list[object] | None:
+    passage = db.get(LegalPassage, passage_id) if passage_id else None
+    if passage is None:
+        return None
+    return [
+        passage.text_sha256,
+        hashlib.sha256(passage.text.encode("utf-8")).hexdigest(),
+        passage.review_state,
+        passage.professional_reviewed,
+        passage.source_verified,
+        passage.source_authenticated,
+    ]
+
+
 def current_snapshot(db: DbDependency, matter_id: str) -> dict[str, Any]:
     """Deterministic hash of every source a draft may rely on."""
     gst = db.scalar(
@@ -353,6 +374,8 @@ def current_snapshot(db: DbDependency, matter_id: str) -> dict[str, Any]:
                 row.verification_state,
                 row.professional_review_state,
                 row.link_role,
+                _source_version_sha256(db, row.source_version_id),
+                _passage_evidence_state(db, row.passage_id),
             ]
             for row in links
         ],
@@ -1225,6 +1248,19 @@ def review_revision(
                 status.HTTP_409_CONFLICT,
                 "The draft is blocked and cannot be approved: " + "; ".join(blockers),
             )
+        matter = db.get(Matter, matter_id)
+        if matter is None:
+            raise HTTPException(status.HTTP_404_NOT_FOUND, "Matter not found")
+        verification = verify_draft_revision(db, matter, revision)
+        if verification["approval_blocked"]:
+            raise HTTPException(
+                status.HTTP_409_CONFLICT,
+                "Independent verification blocks approval: "
+                + "; ".join(str(item) for item in verification["approval_blockers"]),
+            )
+    else:
+        matter = db.get(Matter, matter_id)
+        verification = verify_draft_revision(db, matter, revision) if matter is not None else {}
     revision.status = payload.decision
     revision.reviewed_by_id = user.id
     revision.reviewed_at = datetime.now(UTC)
@@ -1246,10 +1282,13 @@ def review_revision(
             "decision": payload.decision,
             "revision_number": revision.revision_number,
             "content_sha256": revision.content_sha256,
+            "independent_verification_binding_sha256": verification.get("binding_sha256"),
+            "independent_verification_blocked": verification.get("approval_blocked"),
+            "withheld_claim_ids": verification.get("withheld_claim_ids", []),
         },
     )
     db.commit()
-    return _draft_view(db, draft)
+    return {**_draft_view(db, draft), "independent_verification": verification}
 
 
 @router.post(

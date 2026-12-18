@@ -2,13 +2,18 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, FileSearch, RefreshCw, ShieldAlert } from 'lucide-react'
 
 import {
+  createLearningReview,
   createProfessionalEvaluation,
   createReportReview,
   getInvestigationReport,
+  getLearningReviewQueue,
   listEvaluationScenarios,
+  listLearningReviews,
   listProfessionalEvaluations,
   type EvaluationScenariosView,
   type IntegratedReportView,
+  type LearningReviewQueueView,
+  type LearningReviewView,
   type MatterView,
   type ProfessionalEvaluationView,
   type ReportEvidenceLink,
@@ -360,6 +365,7 @@ export function ReportWorkspace({ matter, user, onOpenDrafting }: { matter: Matt
           ) : !isViewer && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Advocate review locked</strong><p>Your membership does not carry professional authority. Staff can prepare findings; an authorised advocate must record point-wise approval.</p></div></div>}
 
           {canAdvocate && <ProfessionalEvaluationCard matter={matter} />}
+          <LearningReviewQueueCard matter={matter} canReview={canAdvocate} />
         </div>
       </div>
       <p className="rd-footnote">Liability is not admitted. This report is an investigation aid for {user.display_name}; it is not a reply, appeal or filing and does not create an advocate–client communication.</p>
@@ -456,6 +462,151 @@ export function ProfessionalEvaluationCard({ matter }: { matter: MatterView }) {
             </li>
           ))}
         </ul>
+      )}
+    </article>
+  )
+}
+
+export function LearningReviewQueueCard({ matter, canReview }: { matter: MatterView; canReview: boolean }) {
+  const [queue, setQueue] = useState<LearningReviewQueueView | null>(null)
+  const [existing, setExisting] = useState<LearningReviewView[]>([])
+  const [selected, setSelected] = useState('')
+  const [decision, setDecision] = useState<'reviewed_verified' | 'corrected' | 'rejected' | 'additional_evidence_requested'>('corrected')
+  const [note, setNote] = useState('')
+  const [correction, setCorrection] = useState('')
+  const [consent, setConsent] = useState(false)
+  const [anonymized, setAnonymized] = useState(false)
+  const [markEligible, setMarkEligible] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([getLearningReviewQueue(matter.id), listLearningReviews(matter.id)])
+      .then(([loadedQueue, reviews]) => {
+        if (!active) return
+        setQueue(loadedQueue)
+        setExisting(reviews)
+        setSelected(loadedQueue.items[0]?.example_id ?? '')
+      })
+      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load the review queue') })
+    return () => { active = false }
+  }, [matter.id])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const item = queue?.items.find((row) => row.example_id === selected)
+    if (!item) return
+    if (note.trim().length < 5) {
+      setError('Write a reviewer note of at least five characters.')
+      return
+    }
+    if (decision !== 'reviewed_verified' && correction.trim().length < 2) {
+      setError('Record the correction or requested evidence before saving.')
+      return
+    }
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      const created = await createLearningReview(matter.id, {
+        example_id: item.example_id,
+        category: item.category,
+        decision,
+        reviewer_note: note.trim(),
+        correction: correction.trim(),
+        missing_argument: decision === 'additional_evidence_requested' ? correction.trim() : undefined,
+        consent,
+        anonymized,
+        provenance: item.provenance,
+        mark_training_eligible: markEligible,
+        owner_approved: false,
+      })
+      setExisting((rows) => [...rows, created])
+      setQueue((current) => current ? {
+        ...current,
+        items: current.items.map((row) => row.example_id === item.example_id ? { ...row, already_reviewed: true } : row),
+      } : current)
+      setNote(''); setCorrection(''); setConsent(false); setAnonymized(false); setMarkEligible(false)
+      setNotice(
+        `Review recorded. Training eligible: ${created.training_eligible ? 'yes' : 'no'}. Training triggered: no. ` +
+        'Professional feedback is not authoritative law.',
+      )
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not record the learning review')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <article className="rd-card" aria-label="Active-learning review queue">
+      <div className="rd-card-head">
+        <div><span className="rd-kicker">Governed active learning</span><h2>Review priorities from matter records</h2></div>
+        <span className="rd-pill">{queue?.items.length ?? 0} queued</span>
+      </div>
+      {!queue ? <p className="rd-muted">{error ?? 'Loading review priorities…'}</p> : (
+        <>
+          <p className="rd-muted">{queue.notice}</p>
+          {queue.items.length === 0
+            ? <p className="rd-muted">No review candidate is recorded for this matter yet.</p>
+            : (
+              <ul className="rd-review-list">
+                {queue.items.map((row) => (
+                  <li key={row.example_id}>
+                    <div>
+                      <strong>{row.category.replace(/_/g, ' ')}</strong>
+                      <span className="rd-tag">priority {row.priority}</span>
+                      {row.already_reviewed && <span className="rd-tag">reviewed</span>}
+                    </div>
+                    <p>{row.reviewer_note || row.example_id}</p>
+                    <small>Reasons: {row.reasons.join(', ')} · provenance: {row.provenance}</small>
+                  </li>
+                ))}
+              </ul>
+            )}
+          {canReview && queue.items.length > 0 && (
+            <form className="rd-form" onSubmit={submit}>
+              <label>Review candidate
+                <select value={selected} onChange={(event) => setSelected(event.target.value)}>
+                  {queue.items.map((row) => <option key={row.example_id} value={row.example_id}>{row.category} · {row.example_id}</option>)}
+                </select>
+              </label>
+              <label>Decision
+                <select value={decision} onChange={(event) => setDecision(event.target.value as typeof decision)}>
+                  <option value="corrected">Correct</option>
+                  <option value="rejected">Reject</option>
+                  <option value="additional_evidence_requested">Request additional evidence</option>
+                  <option value="reviewed_verified">Mark reviewed and verified</option>
+                </select>
+              </label>
+              <label>Reviewer note
+                <textarea value={note} onChange={(event) => setNote(event.target.value)} placeholder="Explain the professional decision…" maxLength={4000}/>
+              </label>
+              <label>Correction or missing evidence
+                <textarea value={correction} onChange={(event) => setCorrection(event.target.value)} placeholder="Record the correction or the evidence still needed…" maxLength={4000}/>
+              </label>
+              <label className="rd-check"><input type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)}/> Consent to store this feedback</label>
+              <label className="rd-check"><input type="checkbox" checked={anonymized} onChange={(event) => setAnonymized(event.target.checked)}/> Anonymized</label>
+              <label className="rd-check"><input type="checkbox" checked={markEligible} onChange={(event) => setMarkEligible(event.target.checked)}/> Mark for future training review (owner approval still required)</label>
+              {error && <div className="rd-alert blocked" role="alert"><p>{error}</p></div>}
+              {notice && <div className="rd-alert ok" role="status"><p>{notice}</p></div>}
+              <button type="submit" disabled={busy}>Record active-learning review</button>
+              <small>Feedback never changes authoritative law and never starts training.</small>
+            </form>
+          )}
+          {!canReview && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Review locked</strong><p>Your membership does not carry professional authority. Review priorities are visible, but only an authorised advocate can record decisions.</p></div></div>}
+          {existing.length > 0 && (
+            <ul className="rd-review-list">
+              {existing.map((row) => (
+                <li key={row.id}>
+                  <div><strong>{row.category.replace(/_/g, ' ')}</strong><span className="rd-tag">{row.decision.replace(/_/g, ' ')}</span></div>
+                  <p>{row.reviewer_note}</p>
+                  <small>{when(row.created_at)} · training triggered: no · training eligible: {String(row.training_eligible)}</small>
+                </li>
+              ))}
+            </ul>
+          )}
+        </>
       )}
     </article>
   )

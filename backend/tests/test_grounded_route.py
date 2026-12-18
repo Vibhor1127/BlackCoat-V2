@@ -177,6 +177,16 @@ def test_grounded_route_returns_exact_chain_and_rejects_unsupported_propositions
     assert body["proposition_checks"][2]["supported"] is False
     assert "UNSUPPORTED_PROPOSITION_REJECTED" in body["blockers"]
     assert body["exact_passages"][0]["citation"] == citation
+    verification = body["independent_verification"]
+    assert verification["engine"] == "independent_verifier_v2"
+    assert verification["dimensions"]["citation_authenticity"]["state"] == "verified"
+    assert verification["dimensions"]["professional_approval"]["state"] == "blocked"
+    assert verification["claims"][0]["status"] == "withheld"
+    assert "professional_review_pending" in {
+        issue["code"] for issue in verification["claims"][0]["issues"]
+    }
+    assert body["approval_blocked"] is True
+    assert "UNRESOLVED_LEGAL_CLAIM_BLOCKS_APPROVAL" in body["blockers"]
 
 
 def test_grounded_route_abstains_and_rejects_propositions_without_evidence() -> None:

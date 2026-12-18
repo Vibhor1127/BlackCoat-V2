@@ -1,0 +1,300 @@
+{
+  "generated_by": "research_pipelines_v1",
+  "real_training_enabled": false,
+  "experiments": [
+    {
+      "name": "deterministic_ranking_baseline",
+      "status": "functional_baseline_on_curated_dev_records_not_training",
+      "blockers": [
+        "curated statutory relevance is not a professionally reviewed LTR label"
+      ],
+      "notice": "Deterministic feature weights only. Curated statutory relevance is not a trained model result and is not evidence of legal correctness.",
+      "metrics": {
+        "mrr": 1.0,
+        "ndcg_at_k": 1.0,
+        "recall_at_k": 1.0,
+        "misleading_authority_rate": 1.0,
+        "adverse_false_rejection_rate": 0.0,
+        "queries": 45,
+        "dataset": {
+          "present": true,
+          "path": "data\\legal_sources\\retrieval_benchmark.json",
+          "records": 73,
+          "benchmark_version": "2026-12-14",
+          "label_status": "curated_statutory_relevance_not_professional_ltr_labels"
+        }
+      }
+    },
+    {
+      "name": "supervised_learning_to_rank",
+      "status": "blocked",
+      "blockers": [
+        "explicit owner approval is required before training",
+        "('curated-0', 'CGST Act, 2017|section:9'): not professionally reviewed",
+        "('curated-0', 'CGST Act, 2017|section:9'): missing reviewer_id",
+        "('curated-1', 'CGST Act, 2017|section:10'): not professionally reviewed",
+        "('curated-1', 'CGST Act, 2017|section:10'): missing reviewer_id",
+        "('curated-1', 'CGST Act, 2017|section:9'): not professionally reviewed",
+        "('curated-1', 'CGST Act, 2017|section:9'): missing reviewer_id",
+        "('curated-2', 'CGST Act, 2017|section:11'): not professionally reviewed",
+        "('curated-2', 'CGST Act, 2017|section:11'): missing reviewer_id",
+        "('curated-3', 'CGST Act, 2017|section:12'): not professionally reviewed",
+        "('curated-3', 'CGST Act, 2017|section:12'): missing reviewer_id",
+        "('curated-4', 'CGST Act, 2017|section:13'): not professionally reviewed",
+        "('curated-4', 'CGST Act, 2017|section:13'): missing reviewer_id",
+        "('curated-4', 'CGST Act, 2017|section:12'): not professionally reviewed",
+        "('curated-4', 'CGST Act, 2017|section:12'): missing reviewer_id",
+        "('curated-5', 'CGST Act, 2017|section:15'): not professionally reviewed",
+        "('curated-5', 'CGST Act, 2017|section:15'): missing reviewer_id",
+        "('curated-6', 'CGST Act, 2017|section:16'): not professionally reviewed",
+        "('curated-6', 'CGST Act, 2017|section:16'): missing reviewer_id",
+        "('curated-6', 'CGST Act, 2017|section:17'): not professionally reviewed",
+        "('curated-6', 'CGST Act, 2017|section:17'): missing reviewer_id",
+        "('curated-7', 'CGST Act, 2017|section:17'): not professionally reviewed",
+        "('curated-7', 'CGST Act, 2017|section:17'): missing reviewer_id",
+        "('curated-7', 'CGST Act, 2017|section:16'): not professionally reviewed",
+        "('curated-7', 'CGST Act, 2017|section:16'): missing reviewer_id",
+        "('curated-8', 'CGST Act, 2017|section:16'): not professionally reviewed",
+        "('curated-8', 'CGST Act, 2017|section:16'): missing reviewer_id",
+        "('curated-8', 'CGST Act, 2017|section:17'): not professionally reviewed",
+        "('curated-8', 'CGST Act, 2017|section:17'): missing reviewer_id",
+        "('curated-9', 'CGST Act, 2017|section:22'): not professionally reviewed",
+        "('curated-9', 'CGST Act, 2017|section:22'): missing reviewer_id",
+        "('curated-10', 'CGST Act, 2017|section:22'): not professionally reviewed",
+        "('curated-10', 'CGST Act, 2017|section:22'): missing reviewer_id",
+        "('curated-10', 'CGST Act, 2017|section:24'): not professionally reviewed",
+        "('curated-10', 'CGST Act, 2017|section:24'): missing reviewer_id",
+        "('curated-11', 'CGST Act, 2017|section:31'): not professionally reviewed",
+        "('curated-11', 'CGST Act, 2017|section:31'): missing reviewer_id",
+        "('curated-11', 'CGST Act, 2017|section:32'): not professionally reviewed",
+        "('curated-11', 'CGST Act, 2017|section:32'): missing reviewer_id",
+        "('curated-12', 'CGST Act, 2017|section:32'): not professionally reviewed",
+        "('curated-12', 'CGST Act, 2017|section:32'): missing reviewer_id",
+        "('curated-13', 'CGST Act, 2017|section:34'): not professionally reviewed",
+        "('curated-13', 'CGST Act, 2017|section:34'): missing reviewer_id",
+        "('curated-13', 'CGST Act, 2017|section:33'): not professionally reviewed",
+        "('curated-13', 'CGST Act, 2017|section:33'): missing reviewer_id",
+        "('curated-14', 'CGST Act, 2017|section:33'): not professionally reviewed",
+        "('curated-14', 'CGST Act, 2017|section:33'): missing reviewer_id",
+        "('curated-14', 'CGST Act, 2017|section:34'): not professionally reviewed",
+        "('curated-14', 'CGST Act, 2017|section:34'): missing reviewer_id",
+        "('curated-15', 'CGST Act, 2017|section:37'): not professionally reviewed",
+        "('curated-15', 'CGST Act, 2017|section:37'): missing reviewer_id",
+        "('curated-16', 'CGST Act, 2017|section:39'): not professionally reviewed",
+        "('curated-16', 'CGST Act, 2017|section:39'): missing reviewer_id",
+        "('curated-17', 'CGST Act, 2017|section:49'): not professionally reviewed",
+        "('curated-17', 'CGST Act, 2017|section:49'): missing reviewer_id",
+        "('curated-18', 'CGST Act, 2017|section:50'): not professionally reviewed",
+        "('curated-18', 'CGST Act, 2017|section:50'): missing reviewer_id",
+        "('curated-18', 'CGST Act, 2017|section:56'): not professionally reviewed",
+        "('curated-18', 'CGST Act, 2017|section:56'): missing reviewer_id",
+        "('curated-19', 'CGST Act, 2017|section:56'): not professionally reviewed",
+        "('curated-19', 'CGST Act, 2017|section:56'): missing reviewer_id",
+        "('curated-19', 'CGST Act, 2017|section:50'): not professionally reviewed",
+        "('curated-19', 'CGST Act, 2017|section:50'): missing reviewer_id",
+        "('curated-20', 'CGST Act, 2017|section:54'): not professionally reviewed",
+        "('curated-20', 'CGST Act, 2017|section:54'): missing reviewer_id",
+        "('curated-20', 'IGST Act, 2017|section:16'): not professionally reviewed",
+        "('curated-20', 'IGST Act, 2017|section:16'): missing reviewer_id",
+        "('curated-21', 'CGST Act, 2017|section:73'): not professionally reviewed",
+        "('curated-21', 'CGST Act, 2017|section:73'): missing reviewer_id",
+        "('curated-21', 'CGST Act, 2017|section:74'): not professionally reviewed",
+        "('curated-21', 'CGST Act, 2017|section:74'): missing reviewer_id",
+        "('curated-22', 'CGST Act, 2017|section:74'): not professionally reviewed",
+        "('curated-22', 'CGST Act, 2017|section:74'): missing reviewer_id",
+        "('curated-22', 'CGST Act, 2017|section:73'): not professionally reviewed",
+        "('curated-22', 'CGST Act, 2017|section:73'): missing reviewer_id",
+        "('curated-23', 'CGST Act, 2017|section:107'): not professionally reviewed",
+        "('curated-23', 'CGST Act, 2017|section:107'): missing reviewer_id",
+        "('curated-24', 'CGST Act, 2017|section:112'): not professionally reviewed",
+        "('curated-24', 'CGST Act, 2017|section:112'): missing reviewer_id",
+        "('curated-24', 'CGST Act, 2017|section:117'): not professionally reviewed",
+        "('curated-24', 'CGST Act, 2017|section:117'): missing reviewer_id",
+        "('curated-25', 'CGST Act, 2017|section:129'): not professionally reviewed",
+        "('curated-25', 'CGST Act, 2017|section:129'): missing reviewer_id",
+        "('curated-25', 'CGST Act, 2017|section:130'): not professionally reviewed",
+        "('curated-25', 'CGST Act, 2017|section:130'): missing reviewer_id",
+        "('curated-26', 'CGST Act, 2017|section:130'): not professionally reviewed",
+        "('curated-26', 'CGST Act, 2017|section:130'): missing reviewer_id",
+        "('curated-26', 'CGST Act, 2017|section:129'): not professionally reviewed",
+        "('curated-26', 'CGST Act, 2017|section:129'): missing reviewer_id",
+        "('curated-27', 'CGST Act, 2017|section:122'): not professionally reviewed",
+        "('curated-27', 'CGST Act, 2017|section:122'): missing reviewer_id",
+        "('curated-28', 'CGST Act, 2017|section:171'): not professionally reviewed",
+        "('curated-28', 'CGST Act, 2017|section:171'): missing reviewer_id",
+        "('curated-29', 'IGST Act, 2017|section:5'): not professionally reviewed",
+        "('curated-29', 'IGST Act, 2017|section:5'): missing reviewer_id",
+        "('curated-29', 'CGST Act, 2017|section:9'): not professionally reviewed",
+        "('curated-29', 'CGST Act, 2017|section:9'): missing reviewer_id",
+        "('curated-30', 'CGST Act, 2017|section:9'): not professionally reviewed",
+        "('curated-30', 'CGST Act, 2017|section:9'): missing reviewer_id",
+        "('curated-30', 'IGST Act, 2017|section:5'): not professionally reviewed",
+        "('curated-30', 'IGST Act, 2017|section:5'): missing reviewer_id",
+        "('curated-31', 'IGST Act, 2017|section:7'): not professionally reviewed",
+        "('curated-31', 'IGST Act, 2017|section:7'): missing reviewer_id",
+        "('curated-32', 'IGST Act, 2017|section:10'): not professionally reviewed",
+        "('curated-32', 'IGST Act, 2017|section:10'): missing reviewer_id",
+        "('curated-32', 'IGST Act, 2017|section:12'): not professionally reviewed",
+        "('curated-32', 'IGST Act, 2017|section:12'): missing reviewer_id",
+        "('curated-33', 'IGST Act, 2017|section:12'): not professionally reviewed",
+        "('curated-33', 'IGST Act, 2017|section:12'): missing reviewer_id",
+        "('curated-33', 'IGST Act, 2017|section:10'): not professionally reviewed",
+        "('curated-33', 'IGST Act, 2017|section:10'): missing reviewer_id",
+        "('curated-34', 'IGST Act, 2017|section:16'): not professionally reviewed",
+        "('curated-34', 'IGST Act, 2017|section:16'): missing reviewer_id",
+        "('curated-34', 'IGST Act, 2017|section:7'): not professionally reviewed",
+        "('curated-34', 'IGST Act, 2017|section:7'): missing reviewer_id",
+        "('curated-35', 'CGST Rules, 2017|rule:8'): not professionally reviewed",
+        "('curated-35', 'CGST Rules, 2017|rule:8'): missing reviewer_id",
+        "('curated-36', 'CGST Rules, 2017|rule:36'): not professionally reviewed",
+        "('curated-36', 'CGST Rules, 2017|rule:36'): missing reviewer_id",
+        "('curated-36', 'CGST Act, 2017|section:16'): not professionally reviewed",
+        "('curated-36', 'CGST Act, 2017|section:16'): missing reviewer_id",
+        "('curated-37', 'CGST Rules, 2017|rule:46'): not professionally reviewed",
+        "('curated-37', 'CGST Rules, 2017|rule:46'): missing reviewer_id",
+        "('curated-37', 'CGST Rules, 2017|rule:53'): not professionally reviewed",
+        "('curated-37', 'CGST Rules, 2017|rule:53'): missing reviewer_id",
+        "('curated-38', 'CGST Rules, 2017|rule:53'): not professionally reviewed",
+        "('curated-38', 'CGST Rules, 2017|rule:53'): missing reviewer_id",
+        "('curated-38', 'CGST Rules, 2017|rule:46'): not professionally reviewed",
+        "('curated-38', 'CGST Rules, 2017|rule:46'): missing reviewer_id",
+        "('curated-39', 'CGST Rules, 2017|rule:138'): not professionally reviewed",
+        "('curated-39', 'CGST Rules, 2017|rule:138'): missing reviewer_id",
+        "('curated-40', 'CGST Rules, 2017|rule:89'): not professionally reviewed",
+        "('curated-40', 'CGST Rules, 2017|rule:89'): missing reviewer_id",
+        "('curated-40', 'CGST Act, 2017|section:54'): not professionally reviewed",
+        "('curated-40', 'CGST Act, 2017|section:54'): missing reviewer_id",
+        "('curated-41', 'CGST Rules, 2017|rule:139'): not professionally reviewed",
+        "('curated-41', 'CGST Rules, 2017|rule:139'): missing reviewer_id",
+        "('curated-42', 'CGST Rules, 2017|rule:142'): not professionally reviewed",
+        "('curated-42', 'CGST Rules, 2017|rule:142'): missing reviewer_id",
+        "('curated-42', 'CGST Act, 2017|section:73'): not professionally reviewed",
+        "('curated-42', 'CGST Act, 2017|section:73'): missing reviewer_id",
+        "('curated-43', 'CGST Rules, 2017|rule:162'): not professionally reviewed",
+        "('curated-43', 'CGST Rules, 2017|rule:162'): missing reviewer_id",
+        "('curated-44', 'CGST Rules, 2017|rule:143'): not professionally reviewed",
+        "('curated-44', 'CGST Rules, 2017|rule:143'): missing reviewer_id",
+        "('curated-44', 'CGST Rules, 2017|rule:145'): not professionally reviewed",
+        "('curated-44', 'CGST Rules, 2017|rule:145'): missing reviewer_id"
+      ],
+      "notice": "Supervised ranking training was not run. No unreviewed label was used.",
+      "metrics": {
+        "dataset": {
+          "present": true,
+          "path": "data\\legal_sources\\retrieval_benchmark.json",
+          "records": 73,
+          "benchmark_version": "2026-12-14",
+          "label_status": "curated_statutory_relevance_not_professional_ltr_labels"
+        },
+        "examples": 73,
+        "training_triggered": false
+      }
+    },
+    {
+      "name": "contrastive_retrieval_with_hard_negatives",
+      "status": "blocked",
+      "blockers": [
+        "authorized dataset not present in this repository",
+        "no professionally reviewed dataset for this task",
+        "explicit owner approval is required before training",
+        "final held-out split is required and must stay separate",
+        "contrastive_retrieval_with_hard_negatives pipeline stays disabled until reviewed data and owner authorization exist"
+      ],
+      "notice": "Training was not run and no performance result was produced.",
+      "metrics": {
+        "training_triggered": false,
+        "synthetic_smoke_available": true
+      }
+    },
+    {
+      "name": "transfer_learning_notice_classification",
+      "status": "blocked",
+      "blockers": [
+        "authorized dataset not present in this repository",
+        "no professionally reviewed dataset for this task",
+        "explicit owner approval is required before training",
+        "final held-out split is required and must stay separate",
+        "transfer_learning_notice_classification pipeline stays disabled until reviewed data and owner authorization exist"
+      ],
+      "notice": "Training was not run and no performance result was produced.",
+      "metrics": {
+        "training_triggered": false,
+        "synthetic_smoke_available": true
+      }
+    },
+    {
+      "name": "legal_named_entity_recognition",
+      "status": "blocked",
+      "blockers": [
+        "authorized dataset not present in this repository",
+        "no professionally reviewed dataset for this task",
+        "explicit owner approval is required before training",
+        "final held-out split is required and must stay separate",
+        "legal_named_entity_recognition pipeline stays disabled until reviewed data and owner authorization exist"
+      ],
+      "notice": "Training was not run and no performance result was produced.",
+      "metrics": {
+        "training_triggered": false,
+        "synthetic_smoke_available": true
+      }
+    },
+    {
+      "name": "domain_specific_passage_classification",
+      "status": "blocked",
+      "blockers": [
+        "authorized dataset not present in this repository",
+        "no professionally reviewed dataset for this task",
+        "explicit owner approval is required before training",
+        "final held-out split is required and must stay separate",
+        "domain_specific_passage_classification pipeline stays disabled until reviewed data and owner authorization exist"
+      ],
+      "notice": "Training was not run and no performance result was produced.",
+      "metrics": {
+        "training_triggered": false,
+        "synthetic_smoke_available": true
+      }
+    }
+  ],
+  "synthetic_pipeline_smoke": {
+    "purpose": "pipeline_functional_smoke_only_not_legal_performance",
+    "notice": "Synthetic examples test code paths only. They are not real legal data, not evidence of model quality and not a probability of case outcome.",
+    "deterministic_ranking_smoke": {
+      "mrr": 0.5,
+      "ndcg_at_k": 0.5,
+      "recall_at_k": 0.5,
+      "misleading_authority_rate": 1.0,
+      "adverse_false_rejection_rate": 0.0,
+      "queries": 2.0
+    },
+    "linear_ranker_smoke_accuracy": 1.0,
+    "linear_ranker_smoke_weights": [
+      0.296531,
+      0.571258,
+      0.049,
+      0.049
+    ],
+    "passage_classifier_smoke_score_range": [
+      -0.55,
+      2.85
+    ],
+    "transfer_notice_classifier_smoke": {
+      "labels": [
+        "notice_intimation",
+        "notice_demand",
+        "order"
+      ],
+      "result": "pipeline_mechanics_only_no_real_model_trained"
+    },
+    "legal_ner_smoke": {
+      "entity_types": [
+        "statute",
+        "section",
+        "date",
+        "amount"
+      ],
+      "result": "token_boundary_mechanics_only_no_real_model_trained"
+    },
+    "real_training_triggered": false
+  },
+  "notice": "No model was trained on unreviewed legal data. Synthetic smoke results are not legal performance evidence."
+}

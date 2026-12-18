@@ -156,6 +156,46 @@ export function GroundedAnswerWorkspace({
             </div>
           </div>
 
+          {answer.independent_verification && (
+            <div className="rd-card grounded-card" aria-label="Independent verification">
+              <div className="rd-card-head">
+                <div><span className="rd-kicker">Independent verifier</span><h3>Claim verification and approval boundary</h3></div>
+                <span className={answer.independent_verification.approval_blocked ? 'grounded-tag hypothesis' : 'grounded-tag approved'}>
+                  {answer.independent_verification.approval_blocked ? 'Approval blocked' : 'Claims approved'}
+                </span>
+              </div>
+              <div className="grounded-grid">
+                <ListBlock
+                  title="Verified claims"
+                  items={(answer.independent_verification.claims ?? [])
+                    .filter((claim) => claim.status === 'approved')
+                    .map((claim) => `${claim.citation ?? claim.passage_id ?? claim.claim_id}`)}
+                  empty="No claim passed every verification check."
+                />
+                <ListBlock
+                  title="Rejected or withheld claims"
+                  items={(answer.independent_verification.unresolved_claims ?? []).map(
+                    (claim) => `${claim.citation ?? claim.claim_id}: ${claim.issues.join(', ')}`,
+                  )}
+                  empty="No claim was withheld."
+                />
+              </div>
+              <ul className="rd-generic-list">
+                {Object.entries(answer.independent_verification.dimensions ?? {}).map(([key, value]) => (
+                  <li key={key}><strong>{key.replace(/_/g, ' ')}</strong>: {value.state?.replace(/_/g, ' ') ?? 'checked'}</li>
+                ))}
+                <li><strong>Adverse authorities preserved</strong>: {(answer.independent_verification.adverse_authorities_preserved ?? []).length}</li>
+                <li><strong>Verification binding</strong>: <code>{answer.independent_verification.claims?.[0]?.evidence_binding_sha256?.slice(0, 16) ?? 'not available'}…</code></li>
+              </ul>
+              {(answer.approval_blockers ?? []).length > 0 && (
+                <div className="rd-alert blocked" role="alert">
+                  <AlertTriangle size={16}/>
+                  <div><strong>Professional approval blocked</strong><ul>{answer.approval_blockers?.map((item) => <li key={item}>{item}</li>)}</ul></div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div className="grounded-grid">
             <ListBlock
               title="Established facts (professionally reviewed)"
@@ -203,6 +243,11 @@ export function GroundedAnswerWorkspace({
                     {passage.professional_reviewed
                       ? <span className="grounded-tag approved">Professionally reviewed passage</span>
                       : <span className="grounded-tag hypothesis">Professional review pending</span>}
+                    {passage.independent_verification_status && (
+                      <span className={passage.independent_verification_status === 'approved' ? 'grounded-tag approved' : 'grounded-tag hypothesis'}>
+                        {passage.independent_verification_status === 'approved' ? 'Independent verifier approved' : `Independent verifier withheld${passage.verification_issues?.length ? ': ' + passage.verification_issues.join(', ') : ''}`}
+                      </span>
+                    )}
                   </div>
                   <small>
                     {passage.source_title} · {passage.anchor} · {passage.jurisdiction || 'jurisdiction not stated'} · version {passage.version_label}

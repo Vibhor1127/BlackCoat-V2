@@ -21,6 +21,7 @@ vi.mock('./api', () => ({
   createBundle: vi.fn(),
   createDraft: vi.fn(),
   createDraftRevision: vi.fn(),
+  createLearningReview: vi.fn(),
   createProfessionalEvaluation: vi.fn(),
   createReportReview: vi.fn(),
   exportAnnexures: vi.fn(),
@@ -28,6 +29,7 @@ vi.mock('./api', () => ({
   getDraft: vi.fn(),
   getDraftTemplates: vi.fn(),
   getInvestigationReport: vi.fn(),
+  getLearningReviewQueue: vi.fn(),
   getLegalSource: vi.fn(),
   getWorkflow: vi.fn(),
   legalSection: vi.fn(),
@@ -36,6 +38,7 @@ vi.mock('./api', () => ({
   listDocuments: vi.fn(),
   listDrafts: vi.fn(),
   listEvaluationScenarios: vi.fn(),
+  listLearningReviews: vi.fn(),
   listLegalSources: vi.fn(),
   listProfessionalEvaluations: vi.fn(),
   recordWorkflowApproval: vi.fn(),
@@ -53,16 +56,19 @@ vi.mock('./api', () => ({
 
 import {
   correctLegalPassage,
+  createLearningReview,
   createProfessionalEvaluation,
   exportAnnexures,
   exportDraft,
   getDraftTemplates,
+  getLearningReviewQueue,
   getLegalSource,
   getWorkflow,
   listBundles,
   listDocuments,
   listDrafts,
   listEvaluationScenarios,
+  listLearningReviews,
   listLegalSources,
   listProfessionalEvaluations,
   requestGroundedAnswer,
@@ -72,7 +78,7 @@ import {
 import { DraftingWorkspace } from './DraftingWorkspace'
 import { GroundedAnswerWorkspace } from './GroundedAnswerWorkspace'
 import { LegalResearch } from './LegalResearch'
-import { ProfessionalEvaluationCard } from './ReportWorkspace'
+import { LearningReviewQueueCard, ProfessionalEvaluationCard } from './ReportWorkspace'
 import { WorkflowPanel } from './WorkflowPanel'
 
 const advocate: UserView = {
@@ -464,6 +470,9 @@ describe('grounded legal answer workspace', () => {
           citation_verified: true,
           professional_reviewed: false,
           jurisdiction: 'India',
+          independent_verification_status: 'withheld',
+          verification_issues: ['professional_review_pending'],
+          evidence_binding_sha256: SHA,
         },
       ],
       applicable_legal_period: {
@@ -487,6 +496,38 @@ describe('grounded legal answer workspace', () => {
       unsupported_propositions: ['Input credit is automatically denied.'],
       propositions_verified: false,
       generated_by: 'deterministic_grounding',
+      approval_blocked: true,
+      approval_blockers: ['passage:passage-1:professional_review_pending'],
+      independent_verification: {
+        engine: 'independent_verifier_v2',
+        claims: [
+          {
+            claim_id: 'passage:passage-1',
+            status: 'withheld',
+            citation: 'Synthetic Act 2017 s. 16',
+            passage_id: 'passage-1',
+            checks: ['citation_identity', 'exact_passage_support'],
+            issues: [{ code: 'professional_review_pending', detail: 'review pending' }],
+            evidence_binding_sha256: SHA,
+          },
+        ],
+        withheld_claim_ids: ['passage:passage-1'],
+        unresolved_claims: [
+          {
+            claim_id: 'passage:passage-1',
+            citation: 'Synthetic Act 2017 s. 16',
+            issues: ['professional_review_pending'],
+          },
+        ],
+        adverse_authorities_preserved: ['adverse-1'],
+        approval_blocked: true,
+        approval_blockers: ['passage:passage-1:professional_review_pending'],
+        dimensions: {
+          citation_authenticity: { state: 'verified' },
+          legal_applicability: { state: 'blocked' },
+          professional_approval: { state: 'blocked' },
+        },
+      },
     }
     vi.mocked(requestGroundedAnswer).mockResolvedValue(answer)
     render(
@@ -511,6 +552,110 @@ describe('grounded legal answer workspace', () => {
       screen.getByText('Unverified receipt evidence must not be treated as admitted.'),
     ).toBeTruthy()
     expect(screen.getByText(/Advocate review required before use/)).toBeTruthy()
+    expect(screen.getByLabelText('Independent verification')).toBeTruthy()
+    expect(screen.getByText(/passage:passage-1:professional_review_pending/)).toBeTruthy()
+    expect(screen.getByText(/Professional review pending/)).toBeTruthy()
+    expect(screen.getByText(/Independent verifier withheld: professional_review_pending/)).toBeTruthy()
+  })
+})
+
+describe('active-learning workspace integration', () => {
+  it('shows prioritized records and records an advocate review without training', async () => {
+    vi.mocked(getLearningReviewQueue).mockResolvedValue({
+      matter_id: 'm1',
+      candidate_count: 2,
+      items: [
+        {
+          example_id: 'finding:f1',
+          category: 'contradictory_evidence',
+          priority: 5.5,
+          reasons: ['conflicting_authorities', 'unsupported_conclusion'],
+          training_eligible: false,
+          training_blockers: ['owner_approval_missing'],
+          already_reviewed: false,
+          provenance: 'investigation_finding:f1',
+          reviewer_note: 'Invoice and ledger disagree.',
+        },
+      ],
+      training_enabled: false,
+      training_triggered: false,
+      notice: 'Feedback never becomes authoritative law.',
+    })
+    vi.mocked(listLearningReviews).mockResolvedValue([])
+    vi.mocked(createLearningReview).mockResolvedValue({
+      id: 'lr-1',
+      matter_id: 'm1',
+      example_id: 'finding:f1',
+      category: 'contradictory_evidence',
+      decision: 'corrected',
+      reviewer_note: 'Bank statement controls the payment date.',
+      correction: 'Use the bank statement date.',
+      missing_argument: '',
+      consent: true,
+      anonymized: true,
+      provenance_note: 'provenance=investigation_finding:f1; training_not_triggered',
+      training_eligible: false,
+      training_triggered: false,
+      created_by_id: 'u1',
+      created_at: '2026-12-18T12:00:00Z',
+      authority_effect: 'none_professional_feedback_is_not_authoritative_law',
+      provenance: 'investigation_finding:f1',
+      training_blockers: ['owner_approval_missing'],
+    })
+    render(<LearningReviewQueueCard matter={matter} canReview />)
+    expect(await screen.findByText(/Invoice and ledger disagree/)).toBeTruthy()
+    expect(screen.getByText(/priority 5.5/)).toBeTruthy()
+    const textboxes = screen.getAllByRole('textbox')
+    fireEvent.change(textboxes[0], { target: { value: 'Bank statement controls the payment date.' } })
+    fireEvent.change(textboxes[1], { target: { value: 'Use the bank statement date.' } })
+    fireEvent.click(screen.getByLabelText(/Consent to store this feedback/))
+    fireEvent.click(screen.getByLabelText(/Anonymized/))
+    fireEvent.click(screen.getByRole('button', { name: 'Record active-learning review' }))
+    await waitFor(() =>
+      expect(createLearningReview).toHaveBeenCalledWith('m1', {
+        example_id: 'finding:f1',
+        category: 'contradictory_evidence',
+        decision: 'corrected',
+        reviewer_note: 'Bank statement controls the payment date.',
+        correction: 'Use the bank statement date.',
+        missing_argument: undefined,
+        consent: true,
+        anonymized: true,
+        provenance: 'investigation_finding:f1',
+        mark_training_eligible: false,
+        owner_approved: false,
+      }),
+    )
+    expect(await screen.findByText(/Training triggered: no/)).toBeTruthy()
+    expect(screen.getByText(/Professional feedback is not authoritative law/)).toBeTruthy()
+  })
+
+  it('hides review controls without professional authority', async () => {
+    vi.mocked(getLearningReviewQueue).mockResolvedValue({
+      matter_id: 'm1',
+      candidate_count: 1,
+      items: [
+        {
+          example_id: 'finding:f2',
+          category: 'missing_legal_arguments',
+          priority: 2.5,
+          reasons: ['unsupported_conclusion'],
+          training_eligible: false,
+          training_blockers: ['owner_approval_missing'],
+          already_reviewed: false,
+          provenance: 'investigation_finding:f2',
+          reviewer_note: 'Potential ground needs support.',
+        },
+      ],
+      training_enabled: false,
+      training_triggered: false,
+      notice: 'Feedback never becomes authoritative law.',
+    })
+    vi.mocked(listLearningReviews).mockResolvedValue([])
+    render(<LearningReviewQueueCard matter={{ ...matter, professional_authority: false }} canReview={false} />)
+    expect(await screen.findByText(/Potential ground needs support/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Record active-learning review' })).toBeNull()
+    expect(screen.getByText(/Review locked/)).toBeTruthy()
   })
 })
 

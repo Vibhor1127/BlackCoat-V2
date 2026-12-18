@@ -37,6 +37,7 @@ from .models import (
     Matter,
 )
 from .permissions import MatterAction
+from .verification_integration import verify_draft_revision
 
 router = APIRouter(prefix="/matters/{matter_id}/exports", tags=["governed-export"])
 
@@ -310,6 +311,7 @@ def export_draft(
         and revision.invalidated_at is None
         and draft.status == "advocate_approved"
     )
+    verification: dict[str, object] = {}
     if approved:
         stored = json.loads(revision.source_snapshot_json or "{}")
         snapshot = current_snapshot(db, matter_id)
@@ -319,11 +321,20 @@ def export_draft(
             and (stored.get("sha256") is not None and stored.get("sha256") != snapshot["sha256"])
         ):
             approved = False
+        matter = db.get(Matter, matter_id)
+        if approved and matter is not None:
+            verification = verify_draft_revision(db, matter, revision)
+            if verification["approval_blocked"]:
+                approved = False
     if payload.status == "approved" and not approved:
-        raise HTTPException(
-            status.HTTP_409_CONFLICT,
-            "Only a current, professionally approved draft revision can be exported as approved",
+        detail = (
+            "Only a current, professionally approved draft revision can be exported as approved"
         )
+        if verification.get("approval_blocked"):
+            detail += ": " + "; ".join(
+                str(item) for item in verification.get("approval_blockers", [])
+            )
+        raise HTTPException(status.HTTP_409_CONFLICT, detail)
     paragraphs = list(
         db.scalars(
             select(DraftParagraph)
@@ -346,6 +357,7 @@ def export_draft(
             "revision_status": revision.status,
             "approved": approved,
             "content_sha256": revision.content_sha256,
+            "independent_verification_binding_sha256": verification.get("binding_sha256"),
         },
     )
     db.commit()

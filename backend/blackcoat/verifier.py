@@ -70,6 +70,18 @@ class ClaimResult:
 
 
 @dataclass(frozen=True)
+class AuthorityReference:
+    """One governed authority relied on by a draft or research answer."""
+
+    authority_id: str
+    citation: str
+    passage_id: str
+    version_sha256: str | None = None
+    quoted_text: str | None = None
+    claim_text: str = ""
+
+
+@dataclass(frozen=True)
 class VerificationResult:
     claims: tuple[ClaimResult, ...]
     adverse_authorities_preserved: tuple[str, ...]
@@ -183,6 +195,56 @@ def verify_answer(
     return VerificationResult(claims=tuple(results), adverse_authorities_preserved=cited_adverse)
 
 
+def verify_authorities(
+    authorities: list[AuthorityReference],
+    *,
+    passages: list[VerifiedPassage],
+    required_jurisdiction: str | None = None,
+    adverse_authority_ids: tuple[str, ...] = (),
+) -> VerificationResult:
+    """Verify governed authority references used by a draft or research answer.
+
+    A reference must resolve to a governed passage, keep the exact version hash,
+    be current and jurisdiction-compatible, and carry completed professional
+    review. A quoted excerpt, when supplied, must be an exact continuous quote.
+    Unresolved references are withheld and block approval.
+    """
+
+    passage_by_id = {item.passage_id: item for item in passages}
+    results: list[ClaimResult] = []
+    for authority in authorities:
+        state = _Pending(
+            claim=ProposedClaim(
+                claim_id=authority.authority_id,
+                kind="law",
+                text=authority.claim_text or authority.citation,
+                citation=authority.citation,
+                passage_id=authority.passage_id,
+                quoted_text=authority.quoted_text,
+                version_sha256=authority.version_sha256,
+            )
+        )
+        _verify_law(
+            state.claim,
+            state,
+            passage_by_id,
+            required_jurisdiction,
+            require_quote=authority.quoted_text is not None,
+        )
+        results.append(
+            ClaimResult(
+                claim_id=authority.authority_id,
+                status="withheld" if state.issues else "approved",
+                checks=tuple(dict.fromkeys(state.checks)),
+                issues=tuple(state.issues),
+            )
+        )
+    return VerificationResult(
+        claims=tuple(results),
+        adverse_authorities_preserved=tuple(dict.fromkeys(adverse_authority_ids)),
+    )
+
+
 def _verify_fact(
     claim: ProposedClaim, state: _Pending, fact_by_id: dict[str, EvidenceFact]
 ) -> None:
@@ -232,9 +294,11 @@ def _verify_law(
     state: _Pending,
     passages: dict[str, VerifiedPassage],
     required_jurisdiction: str | None,
+    *,
+    require_quote: bool = True,
 ) -> None:
     state.checks.extend(["citation_identity", "exact_passage_support", "version_applicability"])
-    if not claim.citation or not claim.passage_id or not claim.quoted_text:
+    if not claim.citation or not claim.passage_id or (require_quote and not claim.quoted_text):
         state.issues.append(
             VerificationIssue(
                 claim.claim_id,
@@ -257,7 +321,9 @@ def _verify_law(
                 f"citation {claim.citation!r} does not match passage citation {passage.citation!r}",
             )
         )
-    if _normalise(claim.quoted_text) not in _normalise(passage.exact_text):
+    if claim.quoted_text is not None and _normalise(claim.quoted_text) not in _normalise(
+        passage.exact_text
+    ):
         state.issues.append(
             VerificationIssue(
                 claim.claim_id,
