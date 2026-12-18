@@ -23,7 +23,8 @@ from .models import LegalPassage, LegalSource
 SECTION_PATTERN = re.compile(
     r"\b(?:section|sec\.?|s\.?)\s*[-:]?\s*(\d{1,3}[A-Z]?)\b", re.IGNORECASE
 )
-RULE_PATTERN = re.compile(r"\b(?:rule|r\.)\s*[-:]?\s*(\d{1,3})\b", re.IGNORECASE)
+RULE_PATTERN = re.compile(r"\b(?:rule|r\.)\s*[-:]?\s*(\d{1,3}[A-Za-z]?)\b", re.IGNORECASE)
+SCHEDULE_PATTERN = re.compile(r"\bschedule\s+([IVXLC]+)\b", re.IGNORECASE)
 ACT_ALIASES = {
     "cgst": "cgst act 2017",
     "central goods and services tax": "cgst act 2017",
@@ -48,8 +49,16 @@ def canonical_citation(value: str) -> str:
     if "rules" in normalised and ("cgst" in normalised or "central goods" in normalised):
         rule = RULE_PATTERN.search(value)
         if rule:
-            return f"{RULES_CITATION} rule {rule.group(1)}"
+            return f"{RULES_CITATION} rule {rule.group(1).upper()}"
         return RULES_CITATION
+    schedule = SCHEDULE_PATTERN.search(value)
+    if schedule:
+        alias = next(
+            (canonical for key, canonical in ACT_ALIASES.items() if key in normalised),
+            None,
+        )
+        if alias:
+            return f"{alias} schedule {schedule.group(1).upper()}"
     section = SECTION_PATTERN.search(value)
     if section:
         alias = next(
@@ -101,8 +110,12 @@ def verify_citation(db: Session, value: str, *, as_of: date | None = None) -> Ci
         r"^(cgst act 2017|igst act 2017|sgst act 2017) section (\d{1,3}[A-Z]?)$",
         canonical,
     )
-    rule_match = re.match(r"^(cgst rules 2017) rule (\d{1,3})$", canonical)
-    identity_match = section_match or rule_match
+    rule_match = re.match(r"^(cgst rules 2017) rule (\d{1,3}[A-Za-z]?)$", canonical)
+    schedule_match = re.match(
+        r"^(cgst act 2017|igst act 2017|sgst act 2017) schedule ([IVXLC]+)$",
+        canonical,
+    )
+    identity_match = section_match or rule_match or schedule_match
     lookup_key = hashlib.sha256(
         (identity_match.group(1) if identity_match else canonical).encode()
     ).hexdigest()
@@ -135,7 +148,9 @@ def verify_citation(db: Session, value: str, *, as_of: date | None = None) -> Ci
     if section_match:
         anchor = f"section:{section_match.group(2).upper()}"
     elif rule_match:
-        anchor = f"rule:{rule_match.group(2)}"
+        anchor = f"rule:{rule_match.group(2).upper()}"
+    elif schedule_match:
+        anchor = f"schedule:{schedule_match.group(2).upper()}"
     else:
         anchor = None
     passage = None

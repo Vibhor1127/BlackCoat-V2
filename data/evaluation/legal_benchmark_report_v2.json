@@ -1,0 +1,3983 @@
+{
+  "runner_version": "benchmark_runner_v2",
+  "started_at": "2026-12-18T08:44:33.664873+00:00",
+  "finished_at": "2026-12-18T08:44:52.568637+00:00",
+  "purpose": "reproducible_execution_not_superiority_claim",
+  "dataset_version": "0.1-development-draft",
+  "dataset_sha256": "db09c4625f4e2572df02bc8b24c8d5a442d4adaf945809949152b3dfaa9c3993",
+  "corpus": {
+    "passage_count": 1633,
+    "source_count": 3,
+    "sha256": "b2be2edc2800b12dceec61615668da53a748c9fb9567ec8ebbeae2af8730f286"
+  },
+  "configurations": [
+    {
+      "system_id": "lexical_retrieval",
+      "status": "available",
+      "configuration": {
+        "engine": "retrieval.search_with_abstention",
+        "limit": 5,
+        "widen": false
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "status": "unavailable_no_local_query_embedder",
+      "configuration": {
+        "engine": "hybrid_retrieval.semantic_passages",
+        "limit": 5,
+        "embedding_model": "nvidia/nemotron-3.5-embed-1b",
+        "model_revision": "preview-api-2026-10-20",
+        "model_dimension": 2048,
+        "external_inference_used": false
+      }
+    },
+    {
+      "system_id": "hybrid_rag",
+      "status": "unavailable_no_local_query_embedder",
+      "configuration": {
+        "engine": "hybrid_retrieval.hybrid_with_abstention",
+        "limit": 5,
+        "rrf_k": 60,
+        "embedding_model": "nvidia/nemotron-3.5-embed-1b",
+        "model_revision": "preview-api-2026-10-20",
+        "external_inference_used": false
+      }
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "status": "available",
+      "configuration": {
+        "engine": "applicability.rank_candidates",
+        "limit": 5,
+        "ruleset": "transparent_concept_rules_v1",
+        "trained_model_used": false
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "status": "available",
+      "configuration": {
+        "engine": "answers.build_evidence_grounded_answer",
+        "verifier": "independent_verifier_v2",
+        "limit": 5,
+        "generation": "extractive_only_no_llm_tokens"
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "status": "not_run_no_authorized_responses",
+      "configuration": {
+        "access": "requires_authorized_normal_product_usage_only",
+        "equalized_question_conditions_required": true,
+        "blind_scoring_required": true
+      }
+    }
+  ],
+  "summary": {
+    "lexical_retrieval": {
+      "status": "available",
+      "questions": 13,
+      "completed": 13,
+      "not_run_or_failed": 0,
+      "abstention_rate": 0.153846,
+      "coverage_rate": 0.846154,
+      "citation_support_rate_mean": null,
+      "citation_identity_verified_rate_mean": null,
+      "approved_claim_count_mean": null,
+      "misleading_authority_rate_mean": null,
+      "misleading_authority_count_mean": null,
+      "adverse_authority_preserved_count": 0,
+      "adverse_coverage_status": "not_measured_no_professional_labels",
+      "failure_categories": {
+        "missing_income_tax_corpus": 2,
+        "retrieved_evidence_pending_professional_review": 11
+      },
+      "withheld_claim_count_mean": null,
+      "latency_ms_mean": 353.717154,
+      "total_tokens": 0,
+      "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers"
+    },
+    "semantic_retrieval": {
+      "status": "unavailable_no_local_query_embedder",
+      "questions": 13,
+      "completed": 0,
+      "not_run_or_failed": 13,
+      "abstention_rate": null,
+      "coverage_rate": null,
+      "citation_support_rate_mean": null,
+      "citation_identity_verified_rate_mean": null,
+      "approved_claim_count_mean": null,
+      "misleading_authority_rate_mean": null,
+      "misleading_authority_count_mean": null,
+      "adverse_authority_preserved_count": 0,
+      "adverse_coverage_status": "not_measured_no_professional_labels",
+      "failure_categories": {},
+      "withheld_claim_count_mean": null,
+      "latency_ms_mean": null,
+      "total_tokens": 0,
+      "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers"
+    },
+    "hybrid_rag": {
+      "status": "unavailable_no_local_query_embedder",
+      "questions": 13,
+      "completed": 0,
+      "not_run_or_failed": 13,
+      "abstention_rate": null,
+      "coverage_rate": null,
+      "citation_support_rate_mean": null,
+      "citation_identity_verified_rate_mean": null,
+      "approved_claim_count_mean": null,
+      "misleading_authority_rate_mean": null,
+      "misleading_authority_count_mean": null,
+      "adverse_authority_preserved_count": 0,
+      "adverse_coverage_status": "not_measured_no_professional_labels",
+      "failure_categories": {},
+      "withheld_claim_count_mean": null,
+      "latency_ms_mean": null,
+      "total_tokens": 0,
+      "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers"
+    },
+    "applicability_ranked_retrieval": {
+      "status": "available",
+      "questions": 13,
+      "completed": 13,
+      "not_run_or_failed": 0,
+      "abstention_rate": 0.230769,
+      "coverage_rate": 0.769231,
+      "citation_support_rate_mean": null,
+      "citation_identity_verified_rate_mean": null,
+      "approved_claim_count_mean": null,
+      "misleading_authority_rate_mean": 0.092308,
+      "misleading_authority_count_mean": 0.461538,
+      "adverse_authority_preserved_count": 0,
+      "adverse_coverage_status": "not_measured_no_professional_labels",
+      "failure_categories": {
+        "missing_income_tax_corpus": 2,
+        "mixed_precision_includes_misleading_authorities": 1,
+        "no_eligible_authority_after_ranking": 1,
+        "no_failure_flagged": 9
+      },
+      "withheld_claim_count_mean": null,
+      "latency_ms_mean": 580.793846,
+      "total_tokens": 0,
+      "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers"
+    },
+    "verifier_guided_legal_answers": {
+      "status": "available",
+      "questions": 13,
+      "completed": 13,
+      "not_run_or_failed": 0,
+      "abstention_rate": 0.153846,
+      "coverage_rate": 0.846154,
+      "citation_support_rate_mean": 0.0,
+      "citation_identity_verified_rate_mean": 1.0,
+      "approved_claim_count_mean": 0.0,
+      "misleading_authority_rate_mean": 0.092308,
+      "misleading_authority_count_mean": 0.461538,
+      "adverse_authority_preserved_count": 0,
+      "adverse_coverage_status": "not_measured_no_professional_labels",
+      "failure_categories": {
+        "applicability_failure": 3,
+        "missing_income_tax_corpus": 2,
+        "missing_professional_review": 8
+      },
+      "withheld_claim_count_mean": 4.230769,
+      "latency_ms_mean": 518.967308,
+      "total_tokens": 0,
+      "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers"
+    },
+    "taxonation_ai_authorized_usage": {
+      "status": "not_run_no_authorized_responses",
+      "questions": 26,
+      "completed": 0,
+      "not_run_or_failed": 26,
+      "abstention_rate": null,
+      "coverage_rate": null,
+      "citation_support_rate_mean": null,
+      "citation_identity_verified_rate_mean": null,
+      "approved_claim_count_mean": null,
+      "misleading_authority_rate_mean": null,
+      "misleading_authority_count_mean": null,
+      "adverse_authority_preserved_count": 0,
+      "adverse_coverage_status": "not_measured_no_professional_labels",
+      "failure_categories": {},
+      "withheld_claim_count_mean": null,
+      "latency_ms_mean": null,
+      "total_tokens": 0,
+      "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers"
+    }
+  },
+  "stage_summary": {
+    "lexical_retrieval": {
+      "missing_income_tax_corpus": 2,
+      "retrieved_evidence_pending_professional_review": 11
+    },
+    "applicability_ranked_retrieval": {
+      "missing_income_tax_corpus": 2,
+      "mixed_precision_includes_misleading_authorities": 1,
+      "no_eligible_authority_after_ranking": 1,
+      "no_failure_flagged": 9
+    },
+    "verifier_guided_legal_answers": {
+      "applicability_failure": 3,
+      "missing_income_tax_corpus": 2,
+      "missing_professional_review": 8
+    }
+  },
+  "runs": [
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-001",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 392.123,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "9c5bb6fa-3cf2-4443-9064-814dd6124e05",
+        "675c226b-e049-41b0-a006-65e5136a9ea9",
+        "1bb42402-ad07-4222-b37b-6e510b0bd0a9",
+        "8da3c87c-2568-4050-9719-5b9997dc3591",
+        "f3996f58-84a3-44c1-acb1-fb83fe8dbafd"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "a7668fe3b39936b7af654a9a78933f5aa58597f9f2d9f0b5a0f97d6366eed02c",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.306176,
+          "best_match_coverage": 0.333333,
+          "best_matched_groups": 4,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.306176,
+            0.29082,
+            0.28692,
+            0.28692,
+            0.28692
+          ],
+          "top_match_coverage": [
+            0.333333,
+            0.25,
+            0.25,
+            0.25,
+            0.25
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-001",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-001",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-001",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 529.926,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "bf3240af-f7dd-46ad-9c59-ecf909b0d88b",
+        "1bb42402-ad07-4222-b37b-6e510b0bd0a9",
+        "f3996f58-84a3-44c1-acb1-fb83fe8dbafd",
+        "0d61c93f-f75f-4a05-abdb-6fe1c4606c5b",
+        "675c226b-e049-41b0-a006-65e5136a9ea9"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "2ec61befbbdd4bc691f730ed6af799267604dcc37024fb99e838f8f21e278b93",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-001",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 497.351,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "bf3240af-f7dd-46ad-9c59-ecf909b0d88b",
+        "1bb42402-ad07-4222-b37b-6e510b0bd0a9",
+        "f3996f58-84a3-44c1-acb1-fb83fe8dbafd",
+        "0d61c93f-f75f-4a05-abdb-6fe1c4606c5b",
+        "675c226b-e049-41b0-a006-65e5136a9ea9"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "0a4def8b7fc107e0bd67f85495e3c93d27f80d1c7421e9efba6f93f9e1e1b4ac",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.322087,
+          "best_match_coverage": 0.416667,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-001",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-001",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-002",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 350.152,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "c8568c98-f0e0-4c9d-b5c4-7504b42b88b7",
+        "0189a7c1-b6fb-4aef-8b3b-30fcb190e913",
+        "28edfe9d-87db-4e19-83da-cc72bc8aaefd",
+        "fd954366-9f16-4ec9-9447-34d69831a759",
+        "ad94fa5c-4777-4f43-a80d-162ec4d1f21a"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "6933a60b1f45b2d9b2efcbf70e1936f7668a62ff13ace1c4bd680bc64abc9110",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.506045,
+          "best_match_coverage": 0.583333,
+          "best_matched_groups": 7,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.506045,
+            0.501463,
+            0.472273,
+            0.452805,
+            0.45232
+          ],
+          "top_match_coverage": [
+            0.583333,
+            0.583333,
+            0.583333,
+            0.5,
+            0.5
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-002",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-002",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-002",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 689.783,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "28edfe9d-87db-4e19-83da-cc72bc8aaefd",
+        "c8568c98-f0e0-4c9d-b5c4-7504b42b88b7",
+        "33c6ec43-9416-4a03-8361-16f9d74d9e57",
+        "7d3994ef-f38f-409d-8679-a043952d2113",
+        "db9f1421-ce49-4189-b0e9-eec02d274742"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "429ddc0a90e59e7f45fcab1436feec2a2c6ddd1ebf8cc1ed552561db718d09f1",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-002",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 544.23,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "28edfe9d-87db-4e19-83da-cc72bc8aaefd",
+        "c8568c98-f0e0-4c9d-b5c4-7504b42b88b7",
+        "33c6ec43-9416-4a03-8361-16f9d74d9e57",
+        "7d3994ef-f38f-409d-8679-a043952d2113",
+        "db9f1421-ce49-4189-b0e9-eec02d274742"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "9cea088406ad759c3b337cc0de70b4821791abd40f5a62e8fda7efadf5983a70",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.500962,
+          "best_match_coverage": 0.583333,
+          "best_matched_groups": 7,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-002",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-002",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-003",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 325.294,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "a43e4b5f-7485-48d3-a628-678e9ea67192",
+        "0189a7c1-b6fb-4aef-8b3b-30fcb190e913",
+        "c0044d19-3639-4969-998f-fe0a0265af91",
+        "d69f2bac-179e-4c15-abf0-668241ed3e9f",
+        "ef0743d5-770a-42e0-a4c9-9919ff6bd075"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "646ee8ffd1af50f89171453770f136e4c8502b4443856310ea1f32945ae13971",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 9,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.664145,
+          "best_match_coverage": 0.666667,
+          "best_matched_groups": 6,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.664145,
+            0.664145,
+            0.547271,
+            0.541576,
+            0.535384
+          ],
+          "top_match_coverage": [
+            0.666667,
+            0.666667,
+            0.555556,
+            0.666667,
+            0.333333
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-003",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-003",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-003",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 529.838,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "a43e4b5f-7485-48d3-a628-678e9ea67192",
+        "0189a7c1-b6fb-4aef-8b3b-30fcb190e913",
+        "d69f2bac-179e-4c15-abf0-668241ed3e9f",
+        "c7e8e83f-2de4-4d31-8410-e99f6c886649",
+        "aac5c0be-9cde-4221-a5f9-2eec3f71f331"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "c9d4cf5d82aeee9a91a8ee98154ba5bc1e1d4ed6a6fb13ddb01d62fb0efed574",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-003",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 497.163,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "a43e4b5f-7485-48d3-a628-678e9ea67192",
+        "0189a7c1-b6fb-4aef-8b3b-30fcb190e913",
+        "d69f2bac-179e-4c15-abf0-668241ed3e9f",
+        "c7e8e83f-2de4-4d31-8410-e99f6c886649",
+        "dfc8cefa-0d0d-400f-8a51-0508c3795949"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "a248349ccbcd0450d292a58dd600f86431f0c0a93b640b6d6c0158f4dc02dc74",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 9,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.671656,
+          "best_match_coverage": 0.666667,
+          "best_matched_groups": 6,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-003",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-003",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-004",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 486.68,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "954e74dd-5a51-49f4-9c88-8884f3760190",
+        "57255516-9679-4b23-87a2-9d67e6dc77b5",
+        "0307e133-d403-45ee-88cf-d0ac36d09765",
+        "b61eb12d-f046-4641-9a83-725ffe8268cb",
+        "58bfc851-88fe-4092-813f-b4dbf78d37b8"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "1db8cb05888b2ef3bc34ad80786d35f23ef2b78958c219dcaad6cd284dcef7b1",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 13,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.224012,
+          "best_match_coverage": 0.307692,
+          "best_matched_groups": 4,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.224012,
+            0.220853,
+            0.219735,
+            0.211349,
+            0.210607
+          ],
+          "top_match_coverage": [
+            0.230769,
+            0.230769,
+            0.307692,
+            0.307692,
+            0.230769
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-004",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-004",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-004",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 855.702,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "0307e133-d403-45ee-88cf-d0ac36d09765",
+        "b61eb12d-f046-4641-9a83-725ffe8268cb",
+        "25689a6b-c3fb-4242-ae15-3389c0ada905",
+        "e8a30d90-d046-4608-8bb8-72f33dc42b34",
+        "60430c86-24cd-484a-8771-7df4ab9c286f"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "cd2c3c38151b10277d9aa414a9c75eae57c24bfc591a8dca9835fe8604cbd0b9",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-004",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 811.286,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "0307e133-d403-45ee-88cf-d0ac36d09765",
+        "b61eb12d-f046-4641-9a83-725ffe8268cb",
+        "25689a6b-c3fb-4242-ae15-3389c0ada905",
+        "e8a30d90-d046-4608-8bb8-72f33dc42b34",
+        "60430c86-24cd-484a-8771-7df4ab9c286f"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "1c55ceade2beabcd79e6a7d93ada5792396ab523d8dd99d2786a68f704e6e5fb",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 13,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.225121,
+          "best_match_coverage": 0.307692,
+          "best_matched_groups": 4,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-004",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-004",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-005",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 394.706,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "0bc49371-ba1d-4cab-af09-4dd212973593",
+        "975b508a-eb37-4df6-9e75-c7c85e9d0e1e",
+        "a1fff697-31cf-4a28-97df-1a1137036ae1",
+        "ad960425-5895-4a48-ac24-e827c70b41f5",
+        "310f5672-b1b4-48d0-82a5-30156789a803"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "c862a8e506e1bd3342478202a98d5b46c1bbad75f394ce17fa2264655cb8ba98",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 13,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.309761,
+          "best_match_coverage": 0.384615,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.309761,
+            0.309761,
+            0.309761,
+            0.218062,
+            0.218062
+          ],
+          "top_match_coverage": [
+            0.384615,
+            0.384615,
+            0.384615,
+            0.307692,
+            0.307692
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-005",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-005",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-005",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": 5,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 738.106,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "0bc49371-ba1d-4cab-af09-4dd212973593",
+        "975b508a-eb37-4df6-9e75-c7c85e9d0e1e",
+        "a1fff697-31cf-4a28-97df-1a1137036ae1",
+        "ad960425-5895-4a48-ac24-e827c70b41f5",
+        "310f5672-b1b4-48d0-82a5-30156789a803"
+      ],
+      "reason": "no_eligible_authority_after_ranking",
+      "failure_category": "no_eligible_authority_after_ranking",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "f255eb39e0160c00644201b23d7a40665ab8128c8b17eef8e20f748573c5ff4d",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "arguably_inapplicable": 5
+          },
+          "usable_count": 0,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 5,
+          "misleading_rate": 1.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-005",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 5,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 623.707,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "0bc49371-ba1d-4cab-af09-4dd212973593",
+        "975b508a-eb37-4df6-9e75-c7c85e9d0e1e",
+        "a1fff697-31cf-4a28-97df-1a1137036ae1",
+        "ad960425-5895-4a48-ac24-e827c70b41f5",
+        "310f5672-b1b4-48d0-82a5-30156789a803"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "applicability_failure",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "2c21a4cf0f637ce09d6ed6c141873cee9c6a45228d94e69d8b296e55a867678c",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 13,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.329879,
+          "best_match_coverage": 0.384615,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "arguably_inapplicable": 5
+          },
+          "misleading_rate": 1.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5,
+            "exception_not_addressed": 3
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-005",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-005",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-006",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 395.862,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "f75d2751-a58f-466b-879a-3aa6d750f87c",
+        "409d766a-b404-4459-a680-b686d53126f8",
+        "8acd9fde-1a82-412b-a3b6-8337ca84612b",
+        "1c5620b0-d198-499a-a0ba-8e9cfc7e62d0",
+        "1f90fbc6-d97a-47d1-bd17-4a0b44e82b0b"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "f40181b8d383eb9b267e259c6b75f2c484be1f66327cffc0b6ab90b17545344a",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 9,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.687213,
+          "best_match_coverage": 0.444444,
+          "best_matched_groups": 4,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.687213,
+            0.369378,
+            0.299454,
+            0.295722,
+            0.295722
+          ],
+          "top_match_coverage": [
+            0.444444,
+            0.333333,
+            0.333333,
+            0.333333,
+            0.333333
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-006",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-006",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-006",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 1,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 651.141,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "3b53757d-a75e-4b65-86ff-7a39b3910e81",
+        "f75d2751-a58f-466b-879a-3aa6d750f87c",
+        "075a82f9-dd05-49c6-b391-168d4afe8d4c",
+        "8acd9fde-1a82-412b-a3b6-8337ca84612b",
+        "409d766a-b404-4459-a680-b686d53126f8"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "mixed_precision_includes_misleading_authorities",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "c1ef9573de00185baefa55a8686f47d02aefea7856ae71ad957cf2b947bcd726",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 3,
+            "exception_provision": 1,
+            "arguably_inapplicable": 1
+          },
+          "usable_count": 4,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 1,
+          "misleading_rate": 0.2,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-006",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 1,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 600.341,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "3b53757d-a75e-4b65-86ff-7a39b3910e81",
+        "f75d2751-a58f-466b-879a-3aa6d750f87c",
+        "075a82f9-dd05-49c6-b391-168d4afe8d4c",
+        "8acd9fde-1a82-412b-a3b6-8337ca84612b",
+        "409d766a-b404-4459-a680-b686d53126f8"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "applicability_failure",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "0e0a70c91bcd457eaf3e43f9149c421c6efae456806b8f564efac4f5e1726d8d",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 9,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.673018,
+          "best_match_coverage": 0.444444,
+          "best_matched_groups": 4,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 3,
+            "exception_provision": 1,
+            "arguably_inapplicable": 1
+          },
+          "misleading_rate": 0.2,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5,
+            "exception_not_addressed": 1
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-006",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-006",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-007",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 375.847,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "4dc40a77-29dd-4518-a982-79c67242a0fc",
+        "c7c65d4c-a0ec-4c35-9c09-9dab43844ba9",
+        "0f5f9139-4d69-4c43-8097-161112361e44",
+        "8a77a16b-02cd-44cf-9c37-00103011ed9b",
+        "fac96668-402f-4dee-a5de-d11a94af84d4"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "b6307587d0b754ca91c091cfbd30f567f55f9fa0530201bc765613c8eae8a8d6",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 10,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.453322,
+          "best_match_coverage": 0.6,
+          "best_matched_groups": 6,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.453322,
+            0.398464,
+            0.352578,
+            0.351084,
+            0.349154
+          ],
+          "top_match_coverage": [
+            0.6,
+            0.5,
+            0.6,
+            0.5,
+            0.4
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-007",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-007",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-007",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 624.927,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "4dc40a77-29dd-4518-a982-79c67242a0fc",
+        "0f5f9139-4d69-4c43-8097-161112361e44",
+        "fa034d36-0724-4d10-8780-1ed92680d534",
+        "02fccade-0a22-4abc-9a33-95bc8b4838c2",
+        "b190b749-14d2-4b7e-939a-38d8644c6d50"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "a65e9a5b28accfa656d0d5512dbb773a04139cc08f0093872aae7c3ec8f2ad1b",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-007",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 585.116,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "4dc40a77-29dd-4518-a982-79c67242a0fc",
+        "0f5f9139-4d69-4c43-8097-161112361e44",
+        "fa034d36-0724-4d10-8780-1ed92680d534",
+        "02fccade-0a22-4abc-9a33-95bc8b4838c2",
+        "b190b749-14d2-4b7e-939a-38d8644c6d50"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "8ee91dbe9b735d4a1b088609d754e4593c08f05cd6c51f8fdc35329959e53399",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 10,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.473389,
+          "best_match_coverage": 0.6,
+          "best_matched_groups": 6,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-007",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-007",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-008",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 7.532,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "missing_requested_corpus_domain",
+      "failure_category": "missing_income_tax_corpus",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "312fa957a5bf3a8ee760610d55b8890ea9eec0fc281ee7900e589f1e90966512",
+      "stages": {
+        "corpus_gap": "missing_income_tax_corpus",
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 0,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "corpus_gap": "missing_income_tax_corpus",
+          "failure_category": "missing_income_tax_corpus"
+        },
+        "ranking": {
+          "top_scores": [],
+          "top_match_coverage": []
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-008",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-008",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-008",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 2.732,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_matching_passage",
+      "failure_category": "missing_income_tax_corpus",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "95fc34bef454a41032fcff665c045a11194c48891c8b2dd850ee91a7864b18c1",
+      "stages": {
+        "corpus_gap": "missing_income_tax_corpus",
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 0,
+          "ranked_count": 0,
+          "top_count": 0
+        },
+        "ranking": {
+          "labels": {},
+          "usable_count": 0,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": null,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 0,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-008",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 0,
+      "latency_ms": 2.104,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "abstained",
+      "failure_category": "missing_income_tax_corpus",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": 0,
+      "result_sha256": "9fe64bd428daebe2b6acae48444c8e934ad21eb15223a06e9b6c7df2afc387bc",
+      "stages": {
+        "corpus_gap": "missing_income_tax_corpus",
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 0,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "corpus_gap": "missing_income_tax_corpus",
+          "failure_category": "missing_income_tax_corpus"
+        },
+        "citation_verification": {
+          "passages_returned": 0,
+          "citation_identity_verified": 0,
+          "citation_identity_verified_rate": null,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {},
+          "misleading_rate": null,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 0,
+          "issue_counts": {}
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-008",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-008",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-009",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 531.605,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "a9809c4e-5d62-4405-82ed-96d899dba597",
+        "1c2fa6a0-7e45-4770-beb0-e158fe4819c0",
+        "3b53757d-a75e-4b65-86ff-7a39b3910e81",
+        "c7e59d0e-08d5-46a6-a448-1ff69eb7c433",
+        "8f358c66-f07a-461e-b182-dd2b979c6b03"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "3fef4e7b753112c709d063598bc845989de0aab1357a574faaff374a96f68c4f",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 8,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.856667,
+          "best_match_coverage": 0.75,
+          "best_matched_groups": 6,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.856667,
+            0.697636,
+            0.697636,
+            0.501777,
+            0.501777
+          ],
+          "top_match_coverage": [
+            0.75,
+            0.5,
+            0.5,
+            0.625,
+            0.625
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-009",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-009",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-009",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 821.491,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "a9809c4e-5d62-4405-82ed-96d899dba597",
+        "3b53757d-a75e-4b65-86ff-7a39b3910e81",
+        "1c2fa6a0-7e45-4770-beb0-e158fe4819c0",
+        "382d3422-9807-4b9c-afd3-9de82e31e5c3",
+        "64bf4c20-99e9-4a50-b275-0271342fc9c6"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "d2ff7478bddfe1a0b3b97d8ae05c22cc645379506568aece8ba2e6e4dc8143f3",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-009",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 677.548,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "a9809c4e-5d62-4405-82ed-96d899dba597",
+        "3b53757d-a75e-4b65-86ff-7a39b3910e81",
+        "1c2fa6a0-7e45-4770-beb0-e158fe4819c0",
+        "b190b749-14d2-4b7e-939a-38d8644c6d50",
+        "81764137-533f-4f4f-a577-02f2b4fbc740"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "fd686508c15d49909d60c17fc74f289022217b8a92cbcd4fe639f588d500f66a",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 8,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.883975,
+          "best_match_coverage": 0.75,
+          "best_matched_groups": 6,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-009",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-009",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-010",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 358.154,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "f75d2751-a58f-466b-879a-3aa6d750f87c",
+        "ddcf306d-065b-48bc-97ce-c1df7973c7c1",
+        "e42aaad0-14e0-438f-9315-1ed394c3a517",
+        "3e228ba2-e522-4f6a-9eaf-f677869cde9b",
+        "f92ff14f-2293-4ecf-882b-a72adae9b47b"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "544d919b2e4166b08da3eaec862035dc15615a06998c6b283f0b6c28d6fe221a",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 10,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.454472,
+          "best_match_coverage": 0.5,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.454472,
+            0.431903,
+            0.396978,
+            0.325951,
+            0.291088
+          ],
+          "top_match_coverage": [
+            0.5,
+            0.5,
+            0.4,
+            0.3,
+            0.3
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-010",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-010",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-010",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 547.449,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "ddcf306d-065b-48bc-97ce-c1df7973c7c1",
+        "f75d2751-a58f-466b-879a-3aa6d750f87c",
+        "5c28a265-c2a7-47ca-b986-16c082b4559b",
+        "5b369969-e101-4ff3-b5f4-ff3effeb022d",
+        "f92ff14f-2293-4ecf-882b-a72adae9b47b"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "d362bd112b51f14cbf10b0a79ceb558446b3fc7234288e8c8b998c47bbbd6613",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 2,
+            "exception_provision": 3
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-010",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 505.689,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "ddcf306d-065b-48bc-97ce-c1df7973c7c1",
+        "f75d2751-a58f-466b-879a-3aa6d750f87c",
+        "5c28a265-c2a7-47ca-b986-16c082b4559b",
+        "5b369969-e101-4ff3-b5f4-ff3effeb022d",
+        "f92ff14f-2293-4ecf-882b-a72adae9b47b"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "applicability_failure",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "e14ae9d69d4274858751375944debae5e1a99c797251a755f5b988f35e844a6c",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 10,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.462308,
+          "best_match_coverage": 0.5,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 2,
+            "exception_provision": 3
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5,
+            "exception_not_addressed": 3
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-010",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-010",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-011",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 365.982,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "5c28a265-c2a7-47ca-b986-16c082b4559b",
+        "fac96668-402f-4dee-a5de-d11a94af84d4",
+        "87bf9dd5-ca51-49e6-b5bb-4ebf12c811da",
+        "a14a1b74-1d99-4ae6-8f31-15875bc7e918",
+        "c424e2da-2160-4a57-a044-07225143b97a"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "05d8a00da5fe9510b3b0b17260d1091d7274468138004f5f5dadff07bc1f4fd6",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 8,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.535342,
+          "best_match_coverage": 0.625,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.535342,
+            0.528399,
+            0.404959,
+            0.397129,
+            0.331644
+          ],
+          "top_match_coverage": [
+            0.625,
+            0.625,
+            0.5,
+            0.375,
+            0.375
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-011",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-011",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-011",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 618.091,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "fac96668-402f-4dee-a5de-d11a94af84d4",
+        "5c28a265-c2a7-47ca-b986-16c082b4559b",
+        "c7c65d4c-a0ec-4c35-9c09-9dab43844ba9",
+        "87bf9dd5-ca51-49e6-b5bb-4ebf12c811da",
+        "a14a1b74-1d99-4ae6-8f31-15875bc7e918"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "7d77366d84d9892834d3d54c9d563a461bb9f589523f1444fa9300539117aee6",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-011",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 586.93,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "fac96668-402f-4dee-a5de-d11a94af84d4",
+        "5c28a265-c2a7-47ca-b986-16c082b4559b",
+        "c7c65d4c-a0ec-4c35-9c09-9dab43844ba9",
+        "87bf9dd5-ca51-49e6-b5bb-4ebf12c811da",
+        "a14a1b74-1d99-4ae6-8f31-15875bc7e918"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "0350e3547e0ff089cab13eb837d41ad684a19b3346e7acabf1598debc83d19f5",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 8,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 15,
+          "best_score": 0.533448,
+          "best_match_coverage": 0.625,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-011",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-011",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-012",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 613.226,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "c22b24bf-8b8c-4da1-8be0-585a6669f8dd",
+        "4b1b46fa-26e6-4da3-8e50-dcb1e7381b66",
+        "5885193c-e5ea-4944-9cf4-70fd0fd7a049",
+        "f42abb0b-2f01-430a-9d7e-93ad28b78f38",
+        "6eb93ffd-5e54-45ff-8c15-b9094a0b2ef6"
+      ],
+      "reason": "lexical_match",
+      "failure_category": "retrieved_evidence_pending_professional_review",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "cf94abb5042fe695188d8d4b6ed20da2b48b1ee11375b3ca2f57d134d8f917b6",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 11,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 5,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 5,
+          "best_score": 0.244987,
+          "best_match_coverage": 0.454545,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "ranking": {
+          "top_scores": [
+            0.244987,
+            0.238688,
+            0.225282,
+            0.225282,
+            0.225282
+          ],
+          "top_match_coverage": [
+            0.454545,
+            0.363636,
+            0.454545,
+            0.454545,
+            0.454545
+          ]
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 5
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-012",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-012",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-012",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_found",
+      "coverage": 1,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 940.294,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "5885193c-e5ea-4944-9cf4-70fd0fd7a049",
+        "f42abb0b-2f01-430a-9d7e-93ad28b78f38",
+        "6eb93ffd-5e54-45ff-8c15-b9094a0b2ef6",
+        "c22b24bf-8b8c-4da1-8be0-585a6669f8dd",
+        "37ba77c5-b0d4-4ba4-95d6-8fedd86f8b84"
+      ],
+      "reason": "applicability_ranked",
+      "failure_category": "no_failure_flagged",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "8096bf60043dbdd051b87f7d5588c9f1f43424eec25e4860796498380556e65b",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 20,
+          "ranked_count": 20,
+          "top_count": 5
+        },
+        "ranking": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "usable_count": 5,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": 0.0,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 5,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-012",
+      "status": "completed",
+      "abstained": false,
+      "answer_state": "evidence_boundary",
+      "coverage": 1,
+      "citation_support_rate": 0.0,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 5,
+      "latency_ms": 813.789,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [
+        "5885193c-e5ea-4944-9cf4-70fd0fd7a049",
+        "f42abb0b-2f01-430a-9d7e-93ad28b78f38",
+        "6eb93ffd-5e54-45ff-8c15-b9094a0b2ef6",
+        "c22b24bf-8b8c-4da1-8be0-585a6669f8dd",
+        "37ba77c5-b0d4-4ba4-95d6-8fedd86f8b84"
+      ],
+      "reason": "evidence_boundary",
+      "failure_category": "missing_professional_review",
+      "citation_identity_verified_rate": 1.0,
+      "approved_claim_count": 0,
+      "result_sha256": "b7c209a6be32fd1e9c7c9b3ecb7658b4f06efc35f56ef37602bcae7d4d261b78",
+      "stages": {
+        "corpus_gap": null,
+        "retrieval": {
+          "query_term_groups": 11,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 15,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "returned_hit_count": 14,
+          "best_score": 0.244631,
+          "best_match_coverage": 0.454545,
+          "best_matched_groups": 5,
+          "retrieval_mode": "bounded_or_ranked"
+        },
+        "citation_verification": {
+          "passages_returned": 5,
+          "citation_identity_verified": 5,
+          "citation_identity_verified_rate": 1.0,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {
+            "professional_review_pending": 5
+          },
+          "misleading_rate": 0.0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 5,
+          "issue_counts": {
+            "professional_review_pending": 5
+          }
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-012",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-012",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "lexical_retrieval",
+      "question_id": "dev-013",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 1.16,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "missing_requested_corpus_domain",
+      "failure_category": "missing_income_tax_corpus",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "5cd5ea33fb55a9d906cb269e21feae4964bafa5463b81d8ea14f92cf0cf6eb05",
+      "stages": {
+        "corpus_gap": "missing_income_tax_corpus",
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 0,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "corpus_gap": "missing_income_tax_corpus",
+          "failure_category": "missing_income_tax_corpus"
+        },
+        "ranking": {
+          "top_scores": [],
+          "top_match_coverage": []
+        },
+        "professional_review": {
+          "reviewed_hits": 0,
+          "pending_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "semantic_retrieval",
+      "question_id": "dev-013",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "hybrid_rag",
+      "question_id": "dev-013",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:unavailable_no_local_query_embedder",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "applicability_ranked_retrieval",
+      "question_id": "dev-013",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.84,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_matching_passage",
+      "failure_category": "missing_income_tax_corpus",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": "6b041c35831ef5bf9a134499d0360f95d26fcbe55a56e039eefe64e758bfb9c0",
+      "stages": {
+        "corpus_gap": "missing_income_tax_corpus",
+        "retrieval": {
+          "engine": "search_passages_bounded_or_ranked",
+          "candidate_count": 0,
+          "ranked_count": 0,
+          "top_count": 0
+        },
+        "ranking": {
+          "labels": {},
+          "usable_count": 0,
+          "hard_ineligible_count": 0,
+          "arguably_inapplicable_count": 0,
+          "misleading_rate": null,
+          "adverse_authority_count": 0,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "pending_hits": 0,
+          "reviewed_hits": 0
+        }
+      }
+    },
+    {
+      "system_id": "verifier_guided_legal_answers",
+      "question_id": "dev-013",
+      "status": "completed",
+      "abstained": true,
+      "answer_state": "abstained",
+      "coverage": 0,
+      "citation_support_rate": null,
+      "misleading_authority_count": 0,
+      "adverse_authority_count": 0,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": 0,
+      "latency_ms": 1.321,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "abstained",
+      "failure_category": "missing_income_tax_corpus",
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": 0,
+      "result_sha256": "b5e8c34fd76349ab58cb1e0533ab0dc853a873705889fb515e3d1fc02bfd7af7",
+      "stages": {
+        "corpus_gap": "missing_income_tax_corpus",
+        "retrieval": {
+          "query_term_groups": 12,
+          "min_matched_groups": 2,
+          "exact_hit_count": 0,
+          "candidate_hit_count": 0,
+          "coverage_floor": 0.2,
+          "widen_enabled": true,
+          "corpus_gap": "missing_income_tax_corpus",
+          "failure_category": "missing_income_tax_corpus"
+        },
+        "citation_verification": {
+          "passages_returned": 0,
+          "citation_identity_verified": 0,
+          "citation_identity_verified_rate": null,
+          "issues": {}
+        },
+        "applicability": {
+          "labels": {},
+          "misleading_rate": null,
+          "adverse_coverage_status": "not_measured_no_professional_labels"
+        },
+        "professional_review": {
+          "reviewed_passages": 0,
+          "pending_passages": 0,
+          "issue_counts": {}
+        }
+      }
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-013",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "system_not_available:not_run_no_authorized_responses",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    },
+    {
+      "system_id": "taxonation_ai_authorized_usage",
+      "question_id": "dev-013",
+      "status": "not_run",
+      "abstained": true,
+      "answer_state": "not_run",
+      "coverage": null,
+      "citation_support_rate": null,
+      "misleading_authority_count": null,
+      "adverse_authority_count": null,
+      "adverse_authority_preserved": null,
+      "withheld_claim_count": null,
+      "latency_ms": 0.0,
+      "token_usage": {
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0
+      },
+      "retrieved_passage_ids": [],
+      "reason": "no_authorized_taxonation_response_supplied",
+      "failure_category": null,
+      "citation_identity_verified_rate": null,
+      "approved_claim_count": null,
+      "result_sha256": null,
+      "stages": {}
+    }
+  ],
+  "taxonation_arm": {
+    "status": "requires_authorized_normal_product_usage_and_blind_review",
+    "comparative_scores_generated": false,
+    "notice": "No Taxonation.ai response, score or superiority claim was fabricated."
+  },
+  "held_out_policy": {
+    "allow_held_out": false,
+    "splits_run": [
+      "dev"
+    ],
+    "notice": "Keep held-out questions separate from rule tuning and model development."
+  },
+  "limitations": [
+    "Local extractive systems use zero external inference tokens.",
+    "Semantic and hybrid arms need a local query embedder and pgvector; they are not run with paid or external calls.",
+    "Legal correctness is not measured without independently reviewed reference answers.",
+    "Adverse-authority coverage is not measured: no professionally reviewed labels exist.",
+    "Reported differences are measurements on the dev question set only."
+  ]
+}

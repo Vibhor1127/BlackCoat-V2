@@ -21,7 +21,12 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
-from .applicability import ApplicabilityContext, assess_candidate, metadata_from_hit
+from .applicability import (
+    ApplicabilityContext,
+    assess_candidate,
+    metadata_from_hit,
+    rank_candidates,
+)
 from .citations import verify_citation
 from .models import LegalPassage, LegalSourceVersion
 from .retrieval import PassageHit, SearchFilters, search_with_abstention
@@ -311,6 +316,7 @@ class EvidenceGroundedAnswer:
     independent_verification: dict[str, object] = field(default_factory=dict)
     approval_blocked: bool = True
     approval_blockers: tuple[str, ...] = ()
+    retrieval_diagnostics: dict[str, object] = field(default_factory=dict)
 
 
 def verify_grounded_propositions(
@@ -407,8 +413,10 @@ def build_evidence_grounded_answer(
     context_supporting = tuple(context.get("supporting_authorities", ()))
     context_adverse = tuple(context.get("adverse_authorities", ()))
     legal_issue = "; ".join(legal_issues) if legal_issues else cleaned
-    filters = SearchFilters(as_of=as_of, jurisdiction=jurisdiction, limit=min(limit, MAX_CLAIMS))
-    outcome = search_with_abstention(db, cleaned, min(limit, MAX_CLAIMS), filters=filters)
+    requested_limit = min(limit, MAX_CLAIMS)
+    candidate_limit = min(max(requested_limit * 3, requested_limit), 15)
+    filters = SearchFilters(as_of=as_of, jurisdiction=jurisdiction, limit=candidate_limit)
+    outcome = search_with_abstention(db, cleaned, candidate_limit, filters=filters)
     if outcome.abstained or not outcome.hits:
         prop_checks, rejected = verify_grounded_propositions(
             db, propositions, allowed_passages=(), as_of=as_of
@@ -464,8 +472,15 @@ def build_evidence_grounded_answer(
             },
             approval_blocked=True,
             approval_blockers=("INSUFFICIENT_GOVERNED_EVIDENCE",),
+            retrieval_diagnostics=outcome.diagnostics,
         )
 
+    ranked = rank_candidates(
+        cleaned,
+        outcome.hits,
+        context=ApplicabilityContext(as_of=as_of, jurisdiction=jurisdiction),
+    )
+    selected_hits = [item.hit for item in ranked[:requested_limit]]
     exact_passages: list[dict[str, object]] = []
     supporting: list[dict[str, object]] = []
     blockers: list[str] = []
@@ -474,13 +489,16 @@ def build_evidence_grounded_answer(
     verified_all = True
     jurisdictions: set[str] = set()
     periods: set[str] = set()
-    for hit in outcome.hits[: min(limit, MAX_CLAIMS)]:
+    for hit in selected_hits:
         found = verify_citation(db, hit.citation, as_of=as_of)
         citation_ok = (
-            found.passage_id is not None
-            and found.passage_id == hit.passage_id
+            found.source_id == hit.source_id
             and found.version_id == hit.version_id
             and found.source_authenticated
+            and (
+                found.passage_id == hit.passage_id
+                or (found.anchor is not None and found.anchor == hit.anchor)
+            )
         )
         verified_all = verified_all and citation_ok
         applicability = assess_candidate(
@@ -705,4 +723,5 @@ def build_evidence_grounded_answer(
         independent_verification=verification,
         approval_blocked=approval_blocked,
         approval_blockers=approval_blockers,
+        retrieval_diagnostics=outcome.diagnostics,
     )

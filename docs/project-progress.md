@@ -999,3 +999,31 @@ or training was authorized.
 **Checks.** Ruff check and format check passed (120 files formatted). Full backend suite passed with 89.55% coverage (85% gate; 5 PostgreSQL tests skipped without URL in that run). Frontend lint, typecheck, 27 Vitest tests and production build passed. Application CI run 27 passed on commit `99c3c74` for both workflow jobs. No paid usage, external confidential inference, training, main changes or deployment.
 
 **Outstanding blockers.** Authorized Taxonation responses and blinded manual comparison; professionally reviewed labels/reference answers and a separate final held-out set; authentic judicial corpus and statutory professional review; manual official source acquisition; local embedder/pgvector for semantic/hybrid arms; training and owner authorization; full real pointer/keyboard browser verification; mandatory MFA enforcement, external audit anchoring/WORM storage and production storage/deployment controls.
+
+## 18 December 2026 — benchmark diagnosis, retrieval planning and honest stage metrics
+
+**Priority 0 benchmark diagnosis.** The 100% lexical/verifier abstention in the prior slice came from `search_with_abstention` using `widen=False` and exact AND over every question word; natural-language scaffolding never matched. Retrieval now uses deterministic query planning: expanded scaffolding/stopwords, legal synonym groups, phrase-concept bonuses, IDF-weighted bounded OR widening, an unweighted group-coverage floor plus minimum matched groups, and explicit missing-corpus-domain abstention for Income Tax, UP GST and IGST Rules. Independent verification is unchanged: pending professional review still withholds every claim and blocks approval.
+
+**Citation identity fix.** `verify_citation` now accepts lettered CGST Rules (`r. 138D`, `r. 144A`) and CGST Act schedules (`Schedule III`), and paragraph identity is verified at source/version/anchor level rather than requiring the first paragraph of a multi-paragraph anchor. Grounded-answer citation identity verification reached 1.0 on the 11 answer-bearing dev questions (2 missing-corpus questions abstain). This fixes false negatives; it does not approve any claim.
+
+**V2 benchmark results (dev only, migrated SQLite copy; 13 questions, 1,633 passages, 3 sources; dataset sha `db09c462...`, corpus sha `b2be2edc...`).**
+
+| Arm | Abstention | Coverage | Citation identity | Approved claims | Misleading fraction (mean) | Misleading count (mean) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Lexical retrieval | 0.1538 (2/13) | 0.8462 | n/a | n/a | n/a | n/a |
+| Applicability-ranked | 0.2308 (3/13) | 0.7692 | n/a | n/a | 0.0923 | 0.4615 |
+| Verifier-guided answers | 0.1538 (2/13) | 0.8462 | 1.0000 | 0.0 | 0.0923 | 0.4615 |
+
+Lexical abstention improved from 1.0 to 0.1538 and coverage from 0.0 to 0.8462. The remaining two abstentions are dev-008/dev-013, Income Tax questions that correctly abstain because the local corpus has no Income Tax source. Verifier-guided failures: `applicability_failure` 3, `missing_income_tax_corpus` 2, `missing_professional_review` 8. All claims remain withheld because professional review is pending; citation identity is not claim approval. Adverse-authority coverage remains unmeasured (`not_measured_no_professional_labels`). Legal correctness is not measured.
+
+**Priority 1 acquisition.** No new official source was acquired in this pass. Existing automatic-acquisition blockers remain recorded in `data/legal_sources/manual_acquisition_requests.json` (India Code HTML challenge; incometaxindia.gov.in HTTP 403); no access restriction was bypassed. Existing three authentic local sources remain pending professional review.
+
+**Priority 2 semantic/hybrid environment.** Local PostgreSQL/pgvector ports were closed in this pass, so semantic/hybrid benchmark arms were not rerun. The bounded synthetic NIM report `data/evaluation/semantic_retrieval_report_v2.json` remains the available synthetic evidence: 33 synthetic passages, 26 queries, 59 embedding requests, model `nvidia/nemotron-3.5-embed-1b@preview-api-2026-10-20:2048`; lexical MRR 0.8347, semantic MRR 0.9722, hybrid MRR 0.9421; misleading hits at 10 were 10, 12 and 13 respectively. These are synthetic fixture measurements only, not legal-accuracy or superiority evidence.
+
+**Priority 3 pilot.** Created `data/evaluation/advocate_methodology_pilot_v1.json`: 24 synthetic questions (12 dev, 12 held-out, disjoint family names) with reference-answer templates and required metrics for independent professional review. Templates are pending review; no reference answer or score is fabricated. Held-out families remain unused for tuning.
+
+**Priority 4–5.** No training, fine-tuning, LTR fitting or new dataset authorization was triggered. Workflow, notice, drafting and grounded-answer boundaries are unchanged; the new retrieval ranking only reorders or labels candidates and still withholds unverified claims.
+
+**Checks.** Backend full suite and Ruff are recorded after the final test fix; frontend lint, typecheck, 27 Vitest tests and production build passed. PostgreSQL migration/concurrency verification could not rerun because the local PostgreSQL ports were closed; prior verification on the same migration head remains historical evidence only.
+
+**Outstanding blockers.** Authorized Taxonation responses and blinded review; professionally reviewed reference answers/labels; authentic judgments; Income Tax and other missing statutory corpora with professional review; local PostgreSQL/pgvector for semantic/hybrid reruns; training/owner authorization; full real pointer/keyboard browser verification.

@@ -164,7 +164,15 @@ CONCEPT_RULES: tuple[ConceptRule, ...] = (
     ConceptRule(
         "rectification",
         ("correcting an error", "rectification", "mistake apparent from the record"),
-        ("rectification is limited", "mistake apparent from the record"),
+        (
+            "rectification is limited",
+            "mistake apparent from the record",
+            "rectification of errors apparent",
+            "rectification of any error",
+            "rectification of error",
+            "rectification of order",
+            "rectification shall be done",
+        ),
     ),
     ConceptRule(
         "appeal_limitation",
@@ -184,7 +192,13 @@ CONCEPT_RULES: tuple[ConceptRule, ...] = (
     ConceptRule(
         "opportunity_of_hearing",
         ("opportunity of hearing", "ex parte order", "natural justice"),
-        ("opportunity of hearing", "ex parte order", "natural justice"),
+        (
+            "opportunity of hearing",
+            "opportunity of being heard",
+            "ex parte order",
+            "ex parte",
+            "natural justice",
+        ),
     ),
     ConceptRule(
         "jurisdiction_void",
@@ -194,7 +208,7 @@ CONCEPT_RULES: tuple[ConceptRule, ...] = (
     ConceptRule(
         "annual_return_clerical",
         ("clerical discrepancy", "annual return", "gstr-9"),
-        ("clerical discrepancy", "annual return"),
+        ("clerical discrepancy", "annual return", "gstr-9", "annual return in form"),
     ),
     ConceptRule(
         "supplier_amendment",
@@ -439,18 +453,25 @@ def _instrument_matches(
     return "different_instrument"
 
 
+def _concept_text(text: str) -> str:
+    """Normalise hyphenated legal compounds for concept matching only."""
+    return " ".join(text.replace("-", " ").split())
+
+
 def _query_concepts(query_normalised: str) -> set[str]:
     matched: set[str] = set()
+    query_text = _concept_text(query_normalised)
     for rule in CONCEPT_RULES:
-        if any(term in query_normalised for term in rule.query_terms):
+        if any(_concept_text(term) in query_text for term in rule.query_terms):
             matched.add(rule.name)
     return matched
 
 
 def _candidate_concepts(text_normalised: str) -> set[str]:
     matched: set[str] = set()
+    text = _concept_text(text_normalised)
     for rule in CONCEPT_RULES:
-        if any(term in text_normalised for term in rule.passage_terms):
+        if any(_concept_text(term) in text for term in rule.passage_terms):
             matched.add(rule.name)
     return matched
 

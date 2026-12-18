@@ -284,3 +284,34 @@ def test_abstention_is_explicit_and_separate_from_review() -> None:
         assert guarded.abstained is True
         assert guarded.reason.startswith("best_score_below_threshold")
         assert guarded.hits == []
+
+
+def test_natural_language_query_is_planned_and_diagnosed() -> None:
+    with TestingSession() as db:
+        _seed(db)
+        outcome = search_with_abstention(
+            db,
+            "composition levy scheme for a registered person with extra wording",
+            10,
+            filters=SearchFilters(limit=10),
+        )
+        assert outcome.abstained is False
+        assert outcome.hits[0].anchor == "section:10"
+        assert outcome.hits[0].match_coverage >= 0.2
+        assert outcome.hits[0].matched_term_groups >= 2
+        assert outcome.diagnostics["retrieval_mode"] == "bounded_or_ranked"
+        assert outcome.diagnostics["query_term_groups"] >= 2
+        assert outcome.diagnostics["coverage_floor"] == 0.2
+
+
+def test_missing_corpus_domain_abstains_explicitly() -> None:
+    with TestingSession() as db:
+        _seed(db)
+        outcome = search_with_abstention(
+            db, "income tax deduction for a non-resident under a treaty", 10
+        )
+        assert outcome.abstained is True
+        assert outcome.hits == []
+        assert outcome.reason == "missing_requested_corpus_domain"
+        assert outcome.diagnostics["corpus_gap"] == "missing_income_tax_corpus"
+        assert outcome.diagnostics["failure_category"] == "missing_income_tax_corpus"

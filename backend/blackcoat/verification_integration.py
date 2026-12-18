@@ -190,9 +190,13 @@ def verify_grounded_passages(
             and passage.source_verified
         )
         resolved_ok = (
-            found_citation.passage_id == passage.id
+            found_citation.source_id == source.id
             and found_citation.version_id == version.id
             and found_citation.source_authenticated
+            and (
+                found_citation.passage_id == passage.id
+                or (found_citation.anchor is not None and found_citation.anchor == passage.anchor)
+            )
         )
         if not resolved_ok and not canonical_source_ok:
             issues.append("citation_identity_not_independently_verified")

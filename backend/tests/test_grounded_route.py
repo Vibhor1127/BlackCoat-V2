@@ -214,6 +214,85 @@ def test_grounded_route_abstains_and_rejects_propositions_without_evidence() -> 
     assert body["blockers"] == ["INSUFFICIENT_GOVERNED_EVIDENCE"]
 
 
+def test_citation_identity_handles_lettered_rules_and_schedules() -> None:
+    from blackcoat.citations import canonical_citation, verify_citation
+
+    seed()
+    with TestingSession() as db:
+        rules_source = LegalSource(
+            source_key="in:test:cgst-rules",
+            source_type="rules",
+            title="Central Goods and Services Tax Rules, 2017",
+            short_title="CGST Rules, 2017",
+            issuing_authority="Test",
+            jurisdiction="Synthetic Union",
+            citation="CGST Rules, 2017",
+            citation_key="",
+            verification_state="source_authentic",
+        )
+        db.add(rules_source)
+        db.flush()
+        rules_source.citation_key = citation_key("CGST Rules, 2017")
+        rules_version = LegalSourceVersion(
+            source_id=rules_source.id,
+            version_label="Synthetic current",
+            sha256="e" * 64,
+            source_url="",
+            retrieved_at=datetime(2026, 12, 17, tzinfo=UTC),
+            effective_from=datetime(2026, 4, 1, tzinfo=UTC),
+            version_status="current",
+            verification_state="source_authentic",
+            professional_review_state="pending",
+        )
+        db.add(rules_version)
+        db.flush()
+        db.add(
+            LegalPassage(
+                source_version_id=rules_version.id,
+                page_number=1,
+                paragraph_number=1,
+                anchor="rule:138D",
+                citation="CGST Rules, 2017, r. 138D",
+                text="Facility for uploading information regarding detention of vehicle.",
+                char_count=64,
+                text_sha256="f" * 64,
+                source_verified=True,
+                source_authenticated=True,
+                kind="rule",
+                review_state="pending",
+            )
+        )
+        act_source = db.query(LegalSource).filter_by(short_title="CGST Act, 2017").one()
+        act_version = db.query(LegalSourceVersion).filter_by(source_id=act_source.id).one()
+        db.add(
+            LegalPassage(
+                source_version_id=act_version.id,
+                page_number=2,
+                paragraph_number=1,
+                anchor="schedule:III",
+                citation="CGST Act, 2017, Schedule III",
+                text="Activities treated neither as a supply of goods nor services.",
+                char_count=59,
+                text_sha256="a" * 64,
+                source_verified=True,
+                source_authenticated=True,
+                kind="schedule",
+                review_state="pending",
+            )
+        )
+        db.commit()
+        rule_check = verify_citation(db, "CGST Rules, 2017, r. 138D")
+        assert canonical_citation("CGST Rules, 2017, r. 138D") == "cgst rules 2017 rule 138D"
+        assert rule_check.source_authenticated is True
+        assert rule_check.anchor == "rule:138D"
+        assert rule_check.passage_id is not None
+        schedule_check = verify_citation(db, "CGST Act, 2017, Schedule III")
+        assert canonical_citation("CGST Act, 2017, Schedule III") == "cgst act 2017 schedule III"
+        assert schedule_check.source_authenticated is True
+        assert schedule_check.anchor == "schedule:III"
+        assert schedule_check.passage_id is not None
+
+
 def test_grounded_route_reads_matter_context_only_after_access_check() -> None:
     seed()
     with TestingSession() as db:

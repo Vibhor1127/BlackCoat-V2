@@ -13,9 +13,10 @@ from __future__ import annotations
 import hashlib
 import json
 import random
+import re
 import time
 from collections.abc import Callable, Sequence
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from datetime import UTC, date, datetime
 from typing import Any
 
@@ -74,7 +75,11 @@ class QuestionRun:
     token_usage: dict[str, int]
     retrieved_passage_ids: list[str]
     reason: str
+    failure_category: str | None = None
+    citation_identity_verified_rate: float | None = None
+    approved_claim_count: int | None = None
     result_sha256: str | None = None
+    stages: dict[str, object] = field(default_factory=dict)
 
 
 def _sha_json(payload: object) -> str:
@@ -114,6 +119,79 @@ def corpus_fingerprint(db: Session) -> dict[str, object]:
 
 def _question_date(value: str | None) -> date | None:
     return date.fromisoformat(value) if value else None
+
+
+def _corpus_domain_gap(db: Session, question: str) -> str | None:
+    """Name a clear domain gap when the local corpus lacks the asked regime."""
+    lowered = question.casefold()
+    sources = db.execute(select(LegalSource.title, LegalSource.short_title)).all()
+    titles = " ".join(f"{title} {short}" for title, short in sources).casefold()
+    asks_income_tax = bool(
+        re.search(
+            r"income[- ]tax|assessment year|reassessment|re-assess|scrutiny|non-resident|"
+            r"residential status|double taxation|treaty",
+            lowered,
+        )
+    )
+    if asks_income_tax and "income tax" not in titles and "income-tax" not in titles:
+        return "missing_income_tax_corpus"
+    asks_judicial = bool(
+        re.search(r"natural justice|precedent|judgment|high court|supreme court|tribunal", lowered)
+    )
+    if asks_judicial and "judgment" not in titles:
+        return "missing_judicial_corpus"
+    return None
+
+
+def _issue_counts(claims: list[dict[str, object]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for claim in claims:
+        raw_issues = claim.get("issues", [])
+        if not isinstance(raw_issues, list):
+            continue
+        for issue in raw_issues:
+            code = issue.get("code") if isinstance(issue, dict) else str(issue)
+            if code:
+                counts[str(code)] = counts.get(str(code), 0) + 1
+    return counts
+
+
+def _verifier_failure_category(
+    *,
+    answer_state: str,
+    corpus_gap: str | None,
+    withheld: int,
+    issue_counts: dict[str, int],
+    retrieval_diagnostics: dict[str, object],
+) -> str:
+    if corpus_gap:
+        return corpus_gap
+    if answer_state == "abstained":
+        return str(retrieval_diagnostics.get("failure_category", "insufficient_governed_evidence"))
+    citation_codes = {
+        "citation_not_found",
+        "citation_incomplete",
+        "citation_identity_mismatch",
+        "citation_identity_not_independently_verified",
+        "quote_not_in_passage",
+        "version_hash_mismatch",
+    }
+    applicability_codes = {
+        "version_inapplicable",
+        "jurisdiction_mismatch",
+        "exception_not_addressed",
+        "arguably_inapplicable_authority",
+    }
+    codes = set(issue_counts)
+    if withheld and codes and codes <= {"professional_review_pending"}:
+        return "missing_professional_review"
+    if codes & citation_codes:
+        return "citation_verification_failure"
+    if codes & applicability_codes:
+        return "applicability_failure"
+    if withheld:
+        return "unresolved_legal_claim"
+    return "no_failure_flagged"
 
 
 def _system_configs(
@@ -207,6 +285,19 @@ def _run_lexical(
         limit,
         filters=SearchFilters(as_of=_question_date(question.as_of), limit=limit),
     )
+    review_pending = sum(1 for hit in outcome.hits if not hit.professional_reviewed)
+    review_all = sum(1 for hit in outcome.hits if hit.professional_reviewed)
+    domain_gap = _corpus_domain_gap(db, question.question)
+    failure = domain_gap or str(
+        outcome.diagnostics.get(
+            "failure_category",
+            "retrieved_evidence_pending_professional_review"
+            if review_pending
+            else "no_failure_flagged",
+        )
+    )
+    if domain_gap is None and not outcome.abstained and review_pending:
+        failure = "retrieved_evidence_pending_professional_review"
     return (
         {
             "status": "completed",
@@ -214,8 +305,29 @@ def _run_lexical(
             "answer_state": "abstained" if outcome.abstained else "evidence_found",
             "coverage": 0 if outcome.abstained else 1,
             "reason": outcome.reason,
+            "failure_category": failure,
+            "stages": {
+                "corpus_gap": domain_gap,
+                "retrieval": dict(outcome.diagnostics),
+                "ranking": {
+                    "top_scores": [round(hit.score, 6) for hit in outcome.hits[:5]],
+                    "top_match_coverage": [
+                        round(hit.match_coverage, 6) for hit in outcome.hits[:5]
+                    ],
+                },
+                "professional_review": {
+                    "reviewed_hits": review_all,
+                    "pending_hits": review_pending,
+                },
+            },
             "hits": [
-                {"passage_id": hit.passage_id, "citation": hit.citation, "score": hit.score}
+                {
+                    "passage_id": hit.passage_id,
+                    "citation": hit.citation,
+                    "score": hit.score,
+                    "match_coverage": hit.match_coverage,
+                    "matched_term_groups": hit.matched_term_groups,
+                }
                 for hit in outcome.hits
             ],
         },
@@ -325,22 +437,72 @@ def _run_applicability(
         context=ApplicabilityContext(as_of=_question_date(question.as_of)),
     )
     top = ranked[:limit]
-    ineligible = [
-        item.hit.passage_id
-        for item in top
-        if not item.decision.eligible or item.decision.inapplicable
+    hard_ineligible = [item for item in top if not item.decision.eligible]
+    arguably_inapplicable = [
+        item for item in top if item.decision.eligible and item.decision.inapplicable
     ]
-    adverse = [item.hit.passage_id for item in top if item.decision.adverse]
+    misleading = [*hard_ineligible, *arguably_inapplicable]
+    usable = [item for item in top if item.decision.eligible and not item.decision.inapplicable]
+    adverse = [item for item in top if item.decision.adverse]
+    domain_gap = _corpus_domain_gap(db, question.question)
+    abstained = not usable
+    misleading_rate = round(len(misleading) / len(top), 6) if top else None
+    label_counts: dict[str, int] = {}
+    for item in top:
+        label_counts[item.decision.label] = label_counts.get(item.decision.label, 0) + 1
+    if domain_gap:
+        failure = domain_gap
+    elif not top:
+        failure = "no_candidate_retrieved"
+    elif abstained:
+        failure = "no_eligible_authority_after_ranking"
+    elif misleading:
+        failure = "mixed_precision_includes_misleading_authorities"
+    else:
+        failure = "no_failure_flagged"
     return (
         {
             "status": "completed",
-            "abstained": not top,
-            "answer_state": "abstained" if not top else "evidence_found",
-            "coverage": 0 if not top else 1,
-            "reason": "applicability_ranked" if top else "no_matching_passage",
-            "misleading_authority_count": len(ineligible),
+            "abstained": abstained,
+            "answer_state": "abstained" if abstained else "evidence_found",
+            "coverage": 0 if abstained else 1,
+            "reason": (
+                "no_eligible_authority_after_ranking"
+                if abstained and top
+                else "applicability_ranked"
+                if top
+                else "no_matching_passage"
+            ),
+            "failure_category": failure,
+            "misleading_authority_count": len(misleading),
+            "misleading_authority_rate": misleading_rate,
+            "hard_ineligible_authority_count": len(hard_ineligible),
+            "arguably_inapplicable_authority_count": len(arguably_inapplicable),
+            "usable_authority_count": len(usable),
             "adverse_authority_count": len(adverse),
-            "adverse_authority_preserved": True,
+            "adverse_authority_preserved": None,
+            "stages": {
+                "corpus_gap": domain_gap,
+                "retrieval": {
+                    "engine": "search_passages_bounded_or_ranked",
+                    "candidate_count": len(hits),
+                    "ranked_count": len(ranked),
+                    "top_count": len(top),
+                },
+                "ranking": {
+                    "labels": label_counts,
+                    "usable_count": len(usable),
+                    "hard_ineligible_count": len(hard_ineligible),
+                    "arguably_inapplicable_count": len(arguably_inapplicable),
+                    "misleading_rate": misleading_rate,
+                    "adverse_authority_count": len(adverse),
+                    "adverse_coverage_status": "not_measured_no_professional_labels",
+                },
+                "professional_review": {
+                    "pending_hits": sum(1 for item in top if item.decision.review_pending),
+                    "reviewed_hits": sum(1 for item in top if not item.decision.review_pending),
+                },
+            },
             "hits": [
                 {
                     "passage_id": item.hit.passage_id,
@@ -348,7 +510,9 @@ def _run_applicability(
                     "ranking_score": round(item.ranking_score, 6),
                     "applicability_label": item.decision.label,
                     "eligible": item.decision.eligible,
+                    "inapplicable": item.decision.inapplicable,
                     "adverse": item.decision.adverse,
+                    "reasons": list(item.decision.reasons),
                 }
                 for item in top
             ],
@@ -375,12 +539,39 @@ def _run_verifier_answer(
     withheld = (
         len(verification.get("withheld_claim_ids", [])) if isinstance(verification, dict) else 0
     )
-    misleading = sum(1 for passage in answer.exact_passages if passage.get("arguably_inapplicable"))
     adverse_ids = (
         list(verification.get("adverse_authorities_preserved", []))
         if isinstance(verification, dict)
         else []
     )
+    issue_counts = _issue_counts(claim_list)
+    passages_returned = len(answer.exact_passages)
+    citation_verified_count = sum(
+        1 for passage in answer.exact_passages if passage.get("citation_identity_verified")
+    )
+    citation_identity_rate = (
+        round(citation_verified_count / passages_returned, 6) if passages_returned else None
+    )
+    claim_approval_rate = round(approved / len(claim_list), 6) if claim_list else None
+    reviewed_count = sum(
+        1 for passage in answer.exact_passages if passage.get("professional_reviewed")
+    )
+    applicability_labels: dict[str, int] = {}
+    misleading = 0
+    for passage in answer.exact_passages:
+        label = str(passage.get("applicability_label", "unknown"))
+        applicability_labels[label] = applicability_labels.get(label, 0) + 1
+        if passage.get("arguably_inapplicable"):
+            misleading += 1
+    domain_gap = _corpus_domain_gap(db, question.question)
+    failure = _verifier_failure_category(
+        answer_state=answer.answer_state,
+        corpus_gap=domain_gap,
+        withheld=withheld,
+        issue_counts=issue_counts,
+        retrieval_diagnostics=dict(answer.retrieval_diagnostics),
+    )
+    misleading_rate = round(misleading / passages_returned, 6) if passages_returned else None
     return (
         {
             "status": "completed",
@@ -388,13 +579,50 @@ def _run_verifier_answer(
             "answer_state": answer.answer_state,
             "coverage": 0 if answer.answer_state == "abstained" else 1,
             "reason": answer.answer_state,
+            "failure_category": failure,
             "citation_support_rate": support_rate,
+            "citation_identity_verified_rate": citation_identity_rate,
+            "approved_claim_count": approved,
+            "claim_approval_rate": claim_approval_rate,
             "misleading_authority_count": misleading,
+            "misleading_authority_rate": misleading_rate,
             "adverse_authority_count": len(adverse_ids),
-            "adverse_authority_preserved": True,
+            "adverse_authority_preserved": None,
             "withheld_claim_count": withheld,
             "approval_blocked": answer.approval_blocked,
             "blockers": list(answer.blockers),
+            "stages": {
+                "corpus_gap": domain_gap,
+                "retrieval": dict(answer.retrieval_diagnostics),
+                "citation_verification": {
+                    "passages_returned": passages_returned,
+                    "citation_identity_verified": citation_verified_count,
+                    "citation_identity_verified_rate": citation_identity_rate,
+                    "issues": {
+                        key: value
+                        for key, value in issue_counts.items()
+                        if key
+                        in {
+                            "citation_not_found",
+                            "citation_incomplete",
+                            "citation_identity_mismatch",
+                            "citation_identity_not_independently_verified",
+                            "quote_not_in_passage",
+                            "version_hash_mismatch",
+                        }
+                    },
+                },
+                "applicability": {
+                    "labels": applicability_labels,
+                    "misleading_rate": misleading_rate,
+                    "adverse_coverage_status": "not_measured_no_professional_labels",
+                },
+                "professional_review": {
+                    "reviewed_passages": reviewed_count,
+                    "pending_passages": passages_returned - reviewed_count,
+                    "issue_counts": issue_counts,
+                },
+            },
             "claims": [
                 {
                     "claim_id": item.get("claim_id"),
@@ -404,7 +632,13 @@ def _run_verifier_answer(
                 for item in claim_list
             ],
             "hits": [
-                {"passage_id": item.get("passage_id"), "citation": item.get("citation")}
+                {
+                    "passage_id": item.get("passage_id"),
+                    "citation": item.get("citation"),
+                    "citation_identity_verified": item.get("citation_identity_verified"),
+                    "applicability_label": item.get("applicability_label"),
+                    "professional_reviewed": item.get("professional_reviewed"),
+                }
                 for item in answer.exact_passages
             ],
         },
@@ -499,7 +733,9 @@ def run_benchmark(
                     "answer_state": "failed",
                     "coverage": None,
                     "reason": f"{type(exc).__name__}: {exc}",
+                    "failure_category": "execution_error",
                     "hits": [],
+                    "stages": {"error": f"{type(exc).__name__}: {exc}"},
                 }
                 ids = []
             elapsed = round((time.perf_counter() - started) * 1000, 3)
@@ -533,9 +769,23 @@ def run_benchmark(
                     token_usage={"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 0},
                     retrieved_passage_ids=ids,
                     reason=str(payload.get("reason", "")),
+                    failure_category=(
+                        str(payload.get("failure_category"))
+                        if payload.get("failure_category") is not None
+                        else None
+                    ),
+                    citation_identity_verified_rate=payload.get("citation_identity_verified_rate")
+                    if isinstance(payload.get("citation_identity_verified_rate"), (int, float))
+                    else None,
+                    approved_claim_count=payload.get("approved_claim_count")
+                    if isinstance(payload.get("approved_claim_count"), int)
+                    else None,
                     result_sha256=_sha_json(
                         {"question": _question_payload(question), "output": payload}
                     ),
+                    stages=dict(payload.get("stages", {}))
+                    if isinstance(payload.get("stages"), dict)
+                    else {},
                 )
             )
         runs.append(
@@ -624,7 +874,28 @@ def run_benchmark(
                     if run.citation_support_rate is not None
                 ]
             ),
+            "citation_identity_verified_rate_mean": _mean(
+                [
+                    run.citation_identity_verified_rate
+                    for run in completed
+                    if run.citation_identity_verified_rate is not None
+                ]
+            ),
+            "approved_claim_count_mean": _mean(
+                [
+                    run.approved_claim_count
+                    for run in completed
+                    if run.approved_claim_count is not None
+                ]
+            ),
             "misleading_authority_rate_mean": _mean(
+                [
+                    (run.misleading_authority_count or 0) / max(1, len(run.retrieved_passage_ids))
+                    for run in completed
+                    if run.misleading_authority_count is not None
+                ]
+            ),
+            "misleading_authority_count_mean": _mean(
                 [
                     (run.misleading_authority_count or 0)
                     for run in completed
@@ -632,8 +903,15 @@ def run_benchmark(
                 ]
             ),
             "adverse_authority_preserved_count": sum(
-                1 for run in completed if run.adverse_authority_preserved
+                1 for run in completed if run.adverse_authority_preserved is True
             ),
+            "adverse_coverage_status": "not_measured_no_professional_labels",
+            "failure_categories": {
+                key: sum(1 for run in completed if run.failure_category == key)
+                for key in sorted(
+                    {run.failure_category for run in completed if run.failure_category is not None}
+                )
+            },
             "withheld_claim_count_mean": _mean(
                 [
                     run.withheld_claim_count
@@ -645,8 +923,20 @@ def run_benchmark(
             "total_tokens": sum(run.token_usage["total_tokens"] for run in completed),
             "legal_answer_correctness": "not_measured_no_professionally_reviewed_reference_answers",
         }
+    stage_summary: dict[str, dict[str, int]] = {}
+    for config in configs:
+        rows = [
+            run for run in runs if run.system_id == config.system_id and run.status == "completed"
+        ]
+        if rows:
+            stage_summary[config.system_id] = {
+                key: sum(1 for run in rows if run.failure_category == key)
+                for key in sorted(
+                    {run.failure_category for run in rows if run.failure_category is not None}
+                )
+            }
     return {
-        "runner_version": "benchmark_runner_v1",
+        "runner_version": "benchmark_runner_v2",
         "started_at": started_at.isoformat(),
         "finished_at": datetime.now(UTC).isoformat(),
         "purpose": "reproducible_execution_not_superiority_claim",
@@ -655,6 +945,7 @@ def run_benchmark(
         "corpus": corpus_fingerprint(db),
         "configurations": [asdict(item) for item in configs],
         "summary": summary,
+        "stage_summary": stage_summary,
         "runs": [asdict(run) for run in runs],
         "taxonation_arm": {
             "status": "requires_authorized_normal_product_usage_and_blind_review",
@@ -671,6 +962,7 @@ def run_benchmark(
             "Semantic and hybrid arms need a local query embedder and pgvector; "
             "they are not run with paid or external calls.",
             "Legal correctness is not measured without independently reviewed reference answers.",
+            "Adverse-authority coverage is not measured: no professionally reviewed labels exist.",
             "Reported differences are measurements on the dev question set only.",
         ],
     }

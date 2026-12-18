@@ -138,6 +138,17 @@ def test_runner_executes_supported_systems_and_records_reproducible_config() -> 
     )
     assert verifier_run["citation_support_rate"] == 0.0  # pending review withholds approval
     assert verifier_run["withheld_claim_count"] == 1
+    assert verifier_run["failure_category"] == "missing_professional_review"
+    assert "stages" in verifier_run
+    assert "retrieval" in verifier_run["stages"]
+    assert "citation_verification" in verifier_run["stages"]
+    applicability_summary = first["summary"]["applicability_ranked_retrieval"]
+    assert 0.0 <= applicability_summary["misleading_authority_rate_mean"] <= 1.0
+    assert applicability_summary["adverse_coverage_status"] == (
+        "not_measured_no_professional_labels"
+    )
+    assert "stage_summary" in first
+    assert "failure_categories" in first["summary"]["verifier_guided_legal_answers"]
 
 
 def test_corpus_changes_alter_fingerprint_and_held_out_is_refused() -> None:

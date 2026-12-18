@@ -138,7 +138,7 @@ def test_answer_abstains_when_no_exact_passage_matches() -> None:
         assert answer.answer_state == "abstained"
         assert answer.claims == ()
         assert answer.citation_verified is False
-        assert answer.reason == "no_matching_passage"
+        assert answer.reason == "no_sufficient_term_overlap"
 
 
 def test_tampered_citation_fails_independent_verification() -> None:

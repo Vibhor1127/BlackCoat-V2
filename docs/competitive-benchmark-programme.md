@@ -25,6 +25,7 @@ Do not scrape, extract or imitate Taxonation.ai's proprietary database, prompts 
 - Splits: `dev`, `validation`, `held_out`. Families and case/document identities must not cross splits.
 - The final `held_out` comparison set is never used for tuning. It requires two independent reviewers per item.
 - Draft seed: `data/evaluation/competitive_benchmark_questions.json` (13 draft development prompts, unreviewed, no reference answers; validation and held-out splits empty).
+- Methodology pilot: `data/evaluation/advocate_methodology_pilot_v1.json` (24 synthetic questions: 12 dev, 12 held-out, disjoint scenario families, reference-answer templates pending independent professional review; no reference answers or scores fabricated).
 
 ## Equalization and blinding
 
@@ -45,3 +46,4 @@ Report by legal category and difficulty, with paired bootstrap uncertainty. A me
 - No professionally reviewed benchmark labels or expert reference answers.
 - No final held-out set.
 - No comparative result has been computed. Synthetic retrieval metrics elsewhere in the repository are not legal accuracy evidence.
+- V2 dev benchmark (`data/evaluation/legal_benchmark_report_v2.json`) is dev-only diagnostic evidence: lexical coverage 0.8462/abstention 0.1538; applicability and verifier-guided misleading fraction 0.0923; all verifier claims withheld pending professional review; 2 Income Tax questions abstain for missing corpus. Semantic/hybrid synthetic fixture evidence is in `data/evaluation/semantic_retrieval_report_v2.json` and is not a legal-accuracy claim.
