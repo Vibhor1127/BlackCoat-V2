@@ -22,6 +22,7 @@ CsrfHeader = Annotated[str | None, Header(alias="X-CSRF-Token")]
 class LoginRequest(BaseModel):
     email: str = Field(min_length=3, max_length=320)
     password: str = Field(min_length=12, max_length=1024)
+    mfa_code: str | None = Field(default=None, max_length=12)
 
 
 class UserView(BaseModel):
@@ -29,6 +30,7 @@ class UserView(BaseModel):
     email: str
     display_name: str
     role: str
+    mfa_enabled: bool = False
 
 
 def read_session_token(request: Request, settings: Settings) -> str | None:
@@ -106,6 +108,18 @@ def login(
         if user is not None and user.active and not _is_locked(user, now):
             _record_failure(db, user, settings, now)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
+    if user.mfa_enabled and user.mfa_secret_encrypted:
+        from .hardening import decrypt_mfa_secret, verify_totp
+
+        try:
+            secret = decrypt_mfa_secret(user.mfa_secret_encrypted, settings)
+        except ValueError as exc:
+            raise HTTPException(
+                status.HTTP_503_SERVICE_UNAVAILABLE, "MFA configuration is unavailable"
+            ) from exc
+        if not verify_totp(secret, payload.mfa_code):
+            _record_failure(db, user, settings, now)
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "MFA code required or invalid")
     user.failed_login_attempts = 0
     user.locked_until = None
     db.commit()

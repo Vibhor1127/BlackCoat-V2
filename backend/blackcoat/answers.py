@@ -21,6 +21,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from .applicability import ApplicabilityContext, assess_candidate, metadata_from_hit
 from .citations import verify_citation
 from .retrieval import PassageHit, SearchFilters, search_with_abstention
 
@@ -399,6 +400,12 @@ def build_evidence_grounded_answer(
             and found.source_authenticated
         )
         verified_all = verified_all and citation_ok
+        applicability = assess_candidate(
+            cleaned,
+            hit,
+            metadata=metadata_from_hit(hit),
+            context=ApplicabilityContext(as_of=as_of, jurisdiction=jurisdiction),
+        )
         exact_passages.append(
             {
                 "passage_id": hit.passage_id,
@@ -414,8 +421,27 @@ def build_evidence_grounded_answer(
                 "citation_identity_verified": citation_ok,
                 "professional_reviewed": hit.professional_reviewed,
                 "jurisdiction": hit.jurisdiction,
+                "applicability_label": applicability.label,
+                "applicability_reasons": list(applicability.reasons),
+                "arguably_inapplicable": applicability.inapplicable and applicability.eligible,
+                "adverse_authority": applicability.adverse,
             }
         )
+        if applicability.inapplicable and applicability.eligible:
+            blockers.append("ARGUABLY_INAPPLICABLE_AUTHORITY_RETURNED")
+        if applicability.adverse:
+            context_adverse = (
+                *context_adverse,
+                {
+                    "kind": "retrieved_adverse_provision",
+                    "citation": hit.citation,
+                    "passage_id": hit.passage_id,
+                    "verification": "source_authenticated"
+                    if citation_ok
+                    else "failed_verification",
+                    "professional_reviewed": hit.professional_reviewed,
+                },
+            )
         if hit.jurisdiction:
             jurisdictions.add(hit.jurisdiction)
         period_label = hit.version_label or hit.effective_from or "not stated"

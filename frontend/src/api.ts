@@ -295,6 +295,7 @@ export interface LegalPassageHit {
   professional_reviewed: boolean
   source_url: string
   score: number
+  text_sha256: string
 }
 
 export interface LegalCitationView {
@@ -374,7 +375,7 @@ export function verifyLegalCitation(citation: string, asOf?: string): Promise<Le
   return api(`/api/v1/legal/citations/verify${legalQuery({ citation, as_of: asOf })}`)
 }
 
-export function legalReviewQueue(): Promise<Array<{
+export interface LegalReviewQueueItem {
   source_id: string
   source_title: string
   version_id: string
@@ -383,8 +384,66 @@ export function legalReviewQueue(): Promise<Array<{
   professional_review_state: string
   pending_passages: number
   passage_count: number
-}>> {
+  accepted_passages: number
+  rejected_passages: number
+  request_review_passages: number
+  topic: string
+  practical_relevance: string
+  version_status: string
+  approval_stale: boolean
+  review_complete: boolean
+}
+
+export function legalReviewQueue(): Promise<LegalReviewQueueItem[]> {
   return api('/api/v1/legal/review-queue')
+}
+
+export interface LegalPassageCorrectionView {
+  id: string
+  passage_id: string
+  decision: string
+  note: string | null
+  correction_reason: string | null
+  previous_text_sha256: string
+  new_text_sha256: string
+  reviewer_user_id: string
+  created_at: string
+}
+
+export function correctLegalPassage(
+  passageId: string,
+  payload: {
+    expected_text_sha256: string
+    corrected_text: string
+    correction_reason: string
+    note?: string | null
+  },
+): Promise<LegalPassageCorrectionView> {
+  return api(`/api/v1/legal/passages/${passageId}/correct`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+}
+
+export function supersedeLegalVersion(
+  sourceId: string,
+  versionId: string,
+  payload: { replacement_version_id: string; reason: string },
+): Promise<{
+  source_id: string
+  superseded_version_id: string
+  replacement_version_id: string
+  previous_review_state: string
+  approval_invalidated: boolean
+  replacement_review_state: string
+  notice: string
+}> {
+  return api(`/api/v1/legal/sources/${sourceId}/versions/${versionId}/supersede`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
 }
 
 export function reviewLegalVersion(
@@ -1961,4 +2020,131 @@ export interface GroundedAnswerRequest {
 
 export function requestGroundedAnswer(payload: GroundedAnswerRequest): Promise<GroundedAnswerView> {
   return postJson('/api/v1/legal/answers/grounded', payload)
+}
+
+export type ExportFormat = 'docx' | 'pdf'
+export type ExportStatus = 'preview' | 'approved'
+
+async function downloadExport(
+  path: string,
+  payload: Record<string, unknown>,
+): Promise<string> {
+  const response = await fetch(path, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
+  if (!response.ok) {
+    const body = (await response.json().catch(() => ({}))) as ApiErrorBody
+    throw new Error(body.detail ?? `Export failed with status ${response.status}`)
+  }
+  const disposition = response.headers.get('Content-Disposition') ?? ''
+  const filename = /filename="([^"]+)"/.exec(disposition)?.[1] ?? 'blackcoat-export'
+  const url = URL.createObjectURL(await response.blob())
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = filename
+  anchor.click()
+  URL.revokeObjectURL(url)
+  return filename
+}
+
+export function exportDraft(
+  matterId: string,
+  payload: {
+    draft_id: string
+    revision_id: string
+    format: ExportFormat
+    status: ExportStatus
+  },
+): Promise<string> {
+  return downloadExport(`/api/v1/matters/${matterId}/exports/draft`, payload)
+}
+
+export function exportAnnexures(
+  matterId: string,
+  payload: { format: ExportFormat; status: ExportStatus; bundle_ids?: string[] },
+): Promise<string> {
+  return downloadExport(`/api/v1/matters/${matterId}/exports/annexures`, payload)
+}
+
+export interface EvaluationCriterion {
+  key: string
+  label: string
+  max_score: number
+}
+
+export interface EvaluationScenario {
+  id: string
+  title?: string
+  description?: string
+  [key: string]: unknown
+}
+
+export interface EvaluationScenariosView {
+  version: string
+  notice: string
+  criteria: EvaluationCriterion[]
+  critical_criteria: string[]
+  scenarios: EvaluationScenario[]
+  training_enabled: boolean
+}
+
+export interface ProfessionalEvaluationView {
+  id: string
+  matter_id: string
+  scenario_id: string
+  scenario_version: string
+  reviewer_user_id: string
+  reviewer_role: string
+  scores: Record<string, number>
+  total_score: number
+  critical_failures: string[]
+  point_corrections: Array<{
+    criterion: string
+    point: string
+    correction: string
+    explanation: string
+  }>
+  explanation: string
+  experience_notes: string
+  learning_example_notes: string
+  authoritative_law_notes: string
+  training_triggered: boolean
+  created_at: string
+  knowledge_separation_notice: string
+}
+
+export function listEvaluationScenarios(): Promise<EvaluationScenariosView> {
+  return api('/api/v1/professional-evaluations/scenarios')
+}
+
+export function listProfessionalEvaluations(matterId: string): Promise<ProfessionalEvaluationView[]> {
+  return api(`/api/v1/matters/${matterId}/professional-evaluations`)
+}
+
+export function createProfessionalEvaluation(
+  matterId: string,
+  payload: {
+    scenario_id: string
+    scores: Record<string, number>
+    point_corrections?: Array<{
+      criterion: string
+      point: string
+      correction: string
+      explanation?: string
+    }>
+    explanation?: string
+    experience_notes?: string
+    learning_example_notes?: string
+    authoritative_law_notes?: string
+    reviewer_role?: string
+  },
+): Promise<ProfessionalEvaluationView> {
+  return api(`/api/v1/matters/${matterId}/professional-evaluations`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...csrfHeader() },
+    body: JSON.stringify(payload),
+  })
 }

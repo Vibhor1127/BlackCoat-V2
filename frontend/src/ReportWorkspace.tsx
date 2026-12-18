@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 're
 import { AlertTriangle, ArrowLeft, CheckCircle2, Eye, FileSearch, RefreshCw, ShieldAlert } from 'lucide-react'
 
 import {
+  createProfessionalEvaluation,
   createReportReview,
   getInvestigationReport,
+  listEvaluationScenarios,
+  listProfessionalEvaluations,
+  type EvaluationScenariosView,
   type IntegratedReportView,
   type MatterView,
+  type ProfessionalEvaluationView,
   type ReportEvidenceLink,
   type UserView,
 } from './api'
@@ -353,9 +358,105 @@ export function ReportWorkspace({ matter, user, onOpenDrafting }: { matter: Matt
               <small>Review is bound to hash {report.report_sha256.slice(0, 16)}…. Any material record change makes it stale.</small>
             </form>
           ) : !isViewer && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Advocate review locked</strong><p>Your membership does not carry professional authority. Staff can prepare findings; an authorised advocate must record point-wise approval.</p></div></div>}
+
+          {canAdvocate && <ProfessionalEvaluationCard matter={matter} />}
         </div>
       </div>
       <p className="rd-footnote">Liability is not admitted. This report is an investigation aid for {user.display_name}; it is not a reply, appeal or filing and does not create an advocate–client communication.</p>
     </section>
+  )
+}
+
+function ProfessionalEvaluationCard({ matter }: { matter: MatterView }) {
+  const [data, setData] = useState<EvaluationScenariosView | null>(null)
+  const [existing, setExisting] = useState<ProfessionalEvaluationView[]>([])
+  const [scenarioId, setScenarioId] = useState('')
+  const [scores, setScores] = useState<Record<string, string>>({})
+  const [explanation, setExplanation] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    let active = true
+    Promise.all([listEvaluationScenarios(), listProfessionalEvaluations(matter.id)])
+      .then(([scenarioData, evaluations]) => {
+        if (!active) return
+        setData(scenarioData)
+        setExisting(evaluations)
+        setScenarioId(scenarioData.scenarios[0]?.id ?? '')
+        setScores(Object.fromEntries(scenarioData.criteria.map((item) => [item.key, '5'])))
+      })
+      .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load evaluation scenarios') })
+    return () => { active = false }
+  }, [matter.id])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!data || !scenarioId) return
+    const parsed: Record<string, number> = {}
+    for (const criterion of data.criteria) {
+      const value = Number(scores[criterion.key] ?? '')
+      if (!Number.isInteger(value) || value < 0 || value > 10) {
+        setError(`Score for ${criterion.label} must be an integer from 0 to 10.`)
+        return
+      }
+      parsed[criterion.key] = value
+    }
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      const created = await createProfessionalEvaluation(matter.id, {
+        scenario_id: scenarioId,
+        scores: parsed,
+        explanation: explanation.trim(),
+      })
+      setExisting((rows) => [...rows, created])
+      setExplanation('')
+      setNotice(
+        `Evaluation recorded: ${created.total_score}/100. Critical failures: ${
+          created.critical_failures.length === 0 ? 'none' : created.critical_failures.join(', ')
+        }. Training was not triggered.`,
+      )
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not record the evaluation')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (error && !data) return <div className="rd-alert blocked" role="alert"><AlertTriangle size={17}/><div><strong>Evaluation unavailable</strong><p>{error}</p></div></div>
+  return (
+    <article className="rd-card">
+      <div className="rd-card-head"><div><span className="rd-kicker">Professional evaluation</span><h2>Score a synthetic scenario</h2></div><span className="rd-pill">{existing.length} recorded</span></div>
+      {!data ? <p className="rd-muted">Loading evaluation scenarios…</p> : (
+        <form className="rd-form" onSubmit={submit}>
+          <label>Scenario<select value={scenarioId} onChange={(event) => setScenarioId(event.target.value)}>{data.scenarios.map((row) => <option key={row.id} value={row.id}>{row.title || row.id}</option>)}</select></label>
+          <div className="rd-meta-grid compact">
+            {data.criteria.map((criterion) => (
+              <article key={criterion.key}>
+                <span>{criterion.label}</span>
+                <input type="number" min={0} max={10} step={1} value={scores[criterion.key] ?? '5'} onChange={(event) => setScores({ ...scores, [criterion.key]: event.target.value })}/>
+                <small>0–10{data.critical_criteria.includes(criterion.key) ? ' · critical' : ''}</small>
+              </article>
+            ))}
+          </div>
+          <label>Explanation<textarea value={explanation} onChange={(event) => setExplanation(event.target.value)} placeholder="Explain the scores. Experience notes, approved learning examples and authoritative law stay separate." maxLength={8000}/></label>
+          {error && <div className="rd-alert blocked" role="alert"><p>{error}</p></div>}
+          {notice && <div className="rd-alert ok" role="status"><p>{notice}</p></div>}
+          <button type="submit" disabled={busy}>Record professional evaluation</button>
+          <small>Each evaluation never starts training and never updates production weights.</small>
+        </form>
+      )}
+      {existing.length > 0 && (
+        <ul className="rd-review-list">
+          {existing.map((row) => (
+            <li key={row.id}>
+              <div><strong>{row.scenario_id}</strong><span className="rd-tag">{row.total_score}/100</span></div>
+              <small>{when(row.created_at)} · training triggered: {String(row.training_triggered)}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
   )
 }

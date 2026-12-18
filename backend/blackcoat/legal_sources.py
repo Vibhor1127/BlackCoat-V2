@@ -37,7 +37,7 @@ from .storage import StorageError, get_storage
 
 router = APIRouter(prefix="/legal", tags=["legal-sources"])
 ReviewDecision = Literal["approved", "rejected"]
-PassageDecision = Literal["accepted", "rejected"]
+PassageDecision = Literal["accepted", "rejected", "request_review"]
 
 
 class SourceVersionView(BaseModel):
@@ -111,6 +111,7 @@ class PassageHitView(BaseModel):
     professional_reviewed: bool
     source_url: str
     score: float
+    text_sha256: str = ""
 
 
 class CitationView(BaseModel):
@@ -223,6 +224,30 @@ class PassageReviewCreate(BaseModel):
     correction_reason: str | None = Field(default=None, max_length=4000)
 
 
+class PassageCorrectionCreate(BaseModel):
+    expected_text_sha256: str = Field(min_length=64, max_length=64)
+    corrected_text: str = Field(min_length=5, max_length=20000)
+    correction_reason: str = Field(min_length=5, max_length=4000)
+    note: str | None = Field(default=None, max_length=4000)
+
+
+class PassageCorrectionView(BaseModel):
+    id: str
+    passage_id: str
+    decision: str
+    note: str | None
+    correction_reason: str | None
+    previous_text_sha256: str
+    new_text_sha256: str
+    reviewer_user_id: str
+    created_at: datetime
+
+
+class VersionSupersedeCreate(BaseModel):
+    replacement_version_id: str = Field(min_length=1, max_length=36)
+    reason: str = Field(min_length=5, max_length=4000)
+
+
 class ReviewView(BaseModel):
     id: str
     reviewer_user_id: str
@@ -242,6 +267,37 @@ class ReviewQueueItem(BaseModel):
     professional_review_state: str
     pending_passages: int
     passage_count: int
+    accepted_passages: int = 0
+    rejected_passages: int = 0
+    request_review_passages: int = 0
+    topic: str = "General legal sources"
+    practical_relevance: str = "medium"
+    version_status: str = "current"
+    approval_stale: bool = False
+    review_complete: bool = False
+
+
+def _topic_for_source(source: LegalSource) -> str:
+    label = (source.short_title + " " + source.title).casefold()
+    if "integrated" in label or "igst" in label:
+        return "IGST - integrated goods and services tax"
+    if "rules" in label:
+        return "CGST Rules - procedure and forms"
+    if "central goods" in label or "cgst" in label:
+        return "CGST - central goods and services tax"
+    if "income tax" in label:
+        return "Income Tax"
+    return "Other legal sources"
+
+
+def _practical_relevance(
+    pending: int, request_review: int, total: int, review_complete: bool
+) -> str:
+    if review_complete and request_review == 0:
+        return "low - reviewed"
+    if pending + request_review >= max(1, total // 2):
+        return "high - substantial review outstanding"
+    return "medium - partial review outstanding"
 
 
 def _legal_reviewer(user: CurrentUser) -> None:
@@ -642,19 +698,30 @@ def review_queue(db: DbDependency, user: CurrentUser) -> list[ReviewQueueItem]:
     ).all()
     items: list[ReviewQueueItem] = []
     for version, source in rows:
-        total = db.scalar(
-            select(func.count())
-            .select_from(LegalPassage)
-            .where(LegalPassage.source_version_id == version.id)
+        counts = {
+            state: int(count or 0)
+            for state, count in db.execute(
+                select(LegalPassage.review_state, func.count())
+                .where(LegalPassage.source_version_id == version.id)
+                .group_by(LegalPassage.review_state)
+            ).all()
+        }
+        total = sum(counts.values())
+        pending = counts.get("pending", 0)
+        accepted = counts.get("accepted", 0)
+        rejected = counts.get("rejected", 0)
+        request_review = counts.get("needs_review", 0)
+        review_complete = total > 0 and (accepted + rejected) == total
+        approval_stale = (
+            version.professional_review_state == "approved" and version.version_status != "current"
         )
-        pending = db.scalar(
-            select(func.count())
-            .select_from(LegalPassage)
-            .where(
-                LegalPassage.source_version_id == version.id,
-                LegalPassage.review_state == "pending",
-            )
-        )
+        current = current_version(db, source.id)
+        if (
+            version.professional_review_state == "approved"
+            and current is not None
+            and current.id != version.id
+        ):
+            approval_stale = True
         items.append(
             ReviewQueueItem(
                 source_id=source.id,
@@ -663,11 +730,75 @@ def review_queue(db: DbDependency, user: CurrentUser) -> list[ReviewQueueItem]:
                 version_label=version.version_label,
                 sha256=version.sha256,
                 professional_review_state=version.professional_review_state,
-                pending_passages=int(pending or 0),
-                passage_count=int(total or 0),
+                pending_passages=pending,
+                passage_count=total,
+                accepted_passages=accepted,
+                rejected_passages=rejected,
+                request_review_passages=request_review,
+                topic=_topic_for_source(source),
+                practical_relevance=_practical_relevance(
+                    pending, request_review, total, review_complete
+                ),
+                version_status=version.version_status,
+                approval_stale=approval_stale,
+                review_complete=review_complete,
             )
         )
+    topic_order = {
+        "CGST - central goods and services tax": 0,
+        "CGST Rules - procedure and forms": 1,
+        "IGST - integrated goods and services tax": 2,
+    }
+    items.sort(
+        key=lambda item: (
+            topic_order.get(item.topic, 9),
+            0 if item.approval_stale else 1,
+            0 if item.passage_count else 1,
+            item.source_title,
+        )
+    )
     return items
+
+
+@router.get("/versions/{version_id}/passages", response_model=list[PassageHitView])
+def list_version_passages(
+    version_id: str,
+    db: DbDependency,
+    _user: CurrentUser,
+    review_state: Annotated[
+        Literal["all", "pending", "accepted", "rejected", "needs_review"], Query()
+    ] = "all",
+    limit: int = Query(default=200, ge=1, le=500),
+    offset: int = Query(default=0, ge=0, le=10000),
+) -> list[PassageHitView]:
+    """List extracted passages of one version for section-by-section review."""
+    version = db.get(LegalSourceVersion, version_id)
+    if version is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Legal version not found")
+    statement = (
+        select(LegalPassage, LegalSource, LegalSourceVersion)
+        .join(LegalSourceVersion, LegalPassage.source_version_id == LegalSourceVersion.id)
+        .join(LegalSource, LegalSourceVersion.source_id == LegalSource.id)
+        .where(LegalPassage.source_version_id == version_id)
+    )
+    if review_state != "all":
+        statement = statement.where(LegalPassage.review_state == review_state)
+    statement = (
+        statement.order_by(LegalPassage.page_number, LegalPassage.paragraph_number, LegalPassage.id)
+        .offset(offset)
+        .limit(limit)
+    )
+    rows = db.execute(statement).all()
+    from .retrieval import _hit
+
+    return [
+        PassageHitView(**_hit(passage, source, version_row, _moment()).__dict__)
+        for passage, source, version_row in rows
+    ]
+
+
+def _moment():
+    return datetime.now(UTC)
 
 
 @router.get("/versions/{version_id}/reviews", response_model=list[ReviewView])
@@ -806,7 +937,12 @@ def review_passage(
         raise HTTPException(
             status.HTTP_409_CONFLICT, "The passage has not passed source authentication"
         )
-    passage.review_state = payload.decision
+    review_state = {
+        "accepted": "accepted",
+        "rejected": "rejected",
+        "request_review": "needs_review",
+    }[payload.decision]
+    passage.review_state = review_state
     passage.professional_reviewed = payload.decision == "accepted"
     passage.reviewed_by_id = user.id
     passage.reviewed_at = datetime.now(UTC)
@@ -842,6 +978,153 @@ def review_passage(
         correction_reason=review.correction_reason,
         created_at=review.created_at,
     )
+
+
+@router.post(
+    "/passages/{passage_id}/correct",
+    response_model=PassageCorrectionView,
+    status_code=status.HTTP_201_CREATED,
+)
+def correct_passage(
+    passage_id: str,
+    payload: PassageCorrectionCreate,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> PassageCorrectionView:
+    """Record a verified extraction correction while preserving original text hash."""
+    _legal_reviewer(user)
+    passage = db.get(LegalPassage, passage_id)
+    if passage is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Legal passage not found")
+    if not passage.source_authenticated:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "The passage has not passed source authentication"
+        )
+    if passage.text_sha256 != payload.expected_text_sha256.casefold():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The passage text hash does not match the version being corrected",
+        )
+    previous_hash = passage.text_sha256
+    if passage.original_text is None:
+        passage.original_text = passage.text
+        passage.original_text_sha256 = passage.text_sha256
+    passage.text = payload.corrected_text.strip()
+    passage.char_count = len(passage.text)
+    passage.text_sha256 = __import__("hashlib").sha256(passage.text.encode()).hexdigest()
+    passage.extraction_state = "human_corrected"
+    passage.review_state = "pending"
+    passage.professional_reviewed = False
+    passage.reviewed_by_id = user.id
+    passage.reviewed_at = datetime.now(UTC)
+    passage.review_note = payload.note
+    passage.correction_reason = payload.correction_reason
+    review = LegalPassageReview(
+        passage_id=passage.id,
+        reviewer_user_id=user.id,
+        decision="corrected",
+        note=payload.note,
+        correction_reason=payload.correction_reason,
+    )
+    db.add(review)
+    db.flush()
+    _audit(
+        db,
+        user.id,
+        "legal.passage_corrected",
+        "legal_passage",
+        passage.id,
+        {
+            "previous_text_sha256": previous_hash,
+            "new_text_sha256": passage.text_sha256,
+            "correction_reason": payload.correction_reason,
+            "anchor": passage.anchor,
+            "page_number": passage.page_number,
+        },
+    )
+    db.commit()
+    return PassageCorrectionView(
+        id=review.id,
+        passage_id=passage.id,
+        decision="corrected",
+        note=review.note,
+        correction_reason=review.correction_reason,
+        previous_text_sha256=previous_hash,
+        new_text_sha256=passage.text_sha256,
+        reviewer_user_id=user.id,
+        created_at=review.created_at,
+    )
+
+
+@router.post(
+    "/sources/{source_id}/versions/{version_id}/supersede",
+    status_code=status.HTTP_201_CREATED,
+)
+def supersede_source_version(
+    source_id: str,
+    version_id: str,
+    payload: VersionSupersedeCreate,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> dict[str, object]:
+    """Mark an earlier version superseded and invalidate its professional approval.
+
+    The append-only review history remains, but the old approval is withdrawn so
+    current law is always read from the replacement version, which starts pending.
+    """
+    _legal_reviewer(user)
+    source = db.get(LegalSource, source_id)
+    if source is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Legal source not found")
+    old = db.get(LegalSourceVersion, version_id)
+    replacement = db.get(LegalSourceVersion, payload.replacement_version_id)
+    if (
+        old is None
+        or replacement is None
+        or old.source_id != source_id
+        or replacement.source_id != source_id
+    ):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Legal version not found for this source")
+    if old.id == replacement.id:
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_ENTITY,
+            "Replacement version must differ from the old version",
+        )
+    previous_state = old.professional_review_state
+    old.version_status = "superseded"
+    old.superseded_by_id = replacement.id
+    replacement.supersedes_id = old.id
+    replacement.version_status = "current"
+    replacement.professional_review_state = "pending"
+    replacement.reviewed_by_id = None
+    replacement.reviewed_at = None
+    if previous_state == "approved":
+        old.professional_review_state = "pending"
+    _audit(
+        db,
+        user.id,
+        "legal.version_superseded",
+        "legal_source_version",
+        old.id,
+        {
+            "replacement_version_id": replacement.id,
+            "reason": payload.reason,
+            "previous_review_state": previous_state,
+            "approval_invalidated": previous_state == "approved",
+        },
+    )
+    db.commit()
+    return {
+        "source_id": source_id,
+        "superseded_version_id": old.id,
+        "replacement_version_id": replacement.id,
+        "previous_review_state": previous_state,
+        "approval_invalidated": previous_state == "approved",
+        "replacement_review_state": replacement.professional_review_state,
+        "notice": "The replacement version starts pending professional review.",
+    }
 
 
 @router.get("/versions/{version_id}/source")

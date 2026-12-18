@@ -49,6 +49,7 @@ class PassageHit:
     source_url: str
     score: float
     jurisdiction: str = ""
+    text_sha256: str = ""
 
 
 @dataclass(frozen=True)
@@ -150,6 +151,7 @@ def _hit(
         source_url=source.canonical_url,
         score=float(score),
         jurisdiction=source.jurisdiction,
+        text_sha256=passage.text_sha256,
     )
 
 

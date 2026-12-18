@@ -72,6 +72,8 @@ EXPECTED_TABLES = {
     "draft_paragraphs",
     "draft_comments",
     "privacy_placeholder_mappings",
+    "professional_evaluations",
+    "matter_retention_policies",
 }
 
 
@@ -168,7 +170,7 @@ def main() -> int:
         if preserved != 1:
             fail("upgrade from 0020 did not preserve existing rows")
         version = connection.execute(text("select version_num from alembic_version")).scalar()
-        if version != "20261217_0024":
+        if version != "20261217_0025":
             fail(f"unexpected single head after upgrade: {version}")
         matter_columns = {
             column["name"] for column in inspect(connection).get_columns("matters")
@@ -180,6 +182,26 @@ def main() -> int:
         ):
             if expected not in matter_columns:
                 fail(f"missing matter classification provenance column {expected}")
+        user_columns = {column["name"] for column in inspect(connection).get_columns("users")}
+        for expected in ("mfa_enabled", "mfa_secret_encrypted", "mfa_confirmed_at"):
+            if expected not in user_columns:
+                fail(f"missing users.{expected}")
+        audit_columns = {
+            column["name"] for column in inspect(connection).get_columns("audit_events")
+        }
+        for expected in ("previous_hash", "entry_hash"):
+            if expected not in audit_columns:
+                fail(f"missing audit_events.{expected}")
+        passage_columns = {
+            column["name"] for column in inspect(connection).get_columns("legal_passages")
+        }
+        for expected in ("original_text", "original_text_sha256"):
+            if expected not in passage_columns:
+                fail(f"missing legal_passages.{expected}")
+        for expected in ("professional_evaluations", "matter_retention_policies"):
+            if expected not in set(inspect(connection).get_table_names()):
+                fail(f"table {expected} missing after upgrade")
+        print("evaluation, audit chain, MFA, retention and correction columns ok")
         upgraded_class = connection.execute(
             text("select data_classification from matters where id = 'upgrade-m1'")
         ).scalar()
@@ -199,7 +221,7 @@ def main() -> int:
         ):
             if table not in set(inspect(connection).get_table_names()):
                 fail(f"table {table} missing after upgrade from 0020")
-        print("upgrade from 0020 with existing data ok; single head 20261217_0024")
+        print("upgrade from 0020 with existing data ok; single head 20261217_0025")
 
         names = {
             constraint["name"]

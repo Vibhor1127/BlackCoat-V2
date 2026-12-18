@@ -558,7 +558,21 @@ def integrated_investigation_report(
     }
     report_sha256 = hashlib.sha256(
         json.dumps(
-            {"sections": sections, "bound_financial_runs": bound_runs, "blockers": blockers},
+            {
+                "sections": sections,
+                "bound_financial_runs": bound_runs,
+                "blockers": blockers,
+                # Evidence and authority links are report content. Binding them to the
+                # hash makes a point review stale when those records change.
+                "traceability": {
+                    "evidence_by_finding": {
+                        finding_id: sorted(rows, key=lambda row: str(row["id"]))
+                        for finding_id, rows in evidence_index.items()
+                    },
+                    "authority_links": authority_index,
+                    "document_anchors": document_index,
+                },
+            },
             sort_keys=True,
             separators=(",", ":"),
             default=str,

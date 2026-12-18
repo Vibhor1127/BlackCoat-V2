@@ -7,6 +7,8 @@ import {
   createBundle,
   createDraft,
   createDraftRevision,
+  exportAnnexures,
+  exportDraft,
   getDraft,
   getDraftTemplates,
   listBundles,
@@ -85,6 +87,7 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
   const [aiSuggestion, setAiSuggestion] = useState<DraftAiSuggestion | null>(null)
   const [aiError, setAiError] = useState<string | null>(null)
   const [aiBusy, setAiBusy] = useState(false)
+  const [exportBusy, setExportBusy] = useState(false)
 
   const [draftType, setDraftType] = useState('gst_notice_reply')
   const [draftTitle, setDraftTitle] = useState('')
@@ -248,6 +251,40 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
       setAiError(caught instanceof Error ? caught.message : 'AI wording assistance was refused')
     } finally {
       setAiBusy(false)
+    }
+  }
+
+  async function runDraftExport(format: 'docx' | 'pdf', status: 'preview' | 'approved') {
+    if (!selectedDraft || !selectedRevision) return
+    setExportBusy(true); setError(null); setNotice(null)
+    try {
+      const filename = await exportDraft(matter.id, {
+        draft_id: selectedDraft.id,
+        revision_id: selectedRevision.id,
+        format,
+        status,
+      })
+      setNotice(`Export generated: ${filename}. Approved export requires the exact current approved revision.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Draft export failed')
+    } finally {
+      setExportBusy(false)
+    }
+  }
+
+  async function runAnnexureExport(format: 'docx' | 'pdf', status: 'preview' | 'approved') {
+    setExportBusy(true); setError(null); setNotice(null)
+    try {
+      const filename = await exportAnnexures(matter.id, {
+        format,
+        status,
+        bundle_ids: bundles.map((row) => row.id),
+      })
+      setNotice(`Annexure export generated: ${filename}.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Annexure export failed')
+    } finally {
+      setExportBusy(false)
     }
   }
 
@@ -479,6 +516,8 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                     <label>Revision history<select value={selectedRevision.id} onChange={(event) => { setSelectedRevisionId(event.target.value); setCommentParagraphId(''); setNotice(null); setError(null); setAiSuggestion(null); setAiError(null) }}>{[...selectedDraft.revisions].reverse().map((row) => <option key={row.id} value={row.id}>Rev {row.revision_number} · {statusLabel(row.status)} · {when(row.created_at)}</option>)}</select></label>
                     {canWrite && <button type="button" className="rd-secondary" onClick={() => { void prepareRevision() }} disabled={busy}>Prepare new revision from current record</button>}
                     {canWrite && <button type="button" className="rd-secondary" onClick={() => { void requestAiAssist() }} disabled={busy || aiBusy || selectedRevision.blockers.length > 0}>{aiBusy ? 'Checking wording…' : 'Suggest wording (public/synthetic only)'}</button>}
+                    {canWrite && <button type="button" className="rd-secondary" onClick={() => { void runDraftExport('pdf', 'preview') }} disabled={busy || exportBusy}>Preview PDF</button>}
+                    {canAdvocate && selectedRevision.status === 'advocate_approved' && selectedRevision.source_current && <button type="button" className="rd-secondary" onClick={() => { void runDraftExport('pdf', 'approved') }} disabled={busy || exportBusy}>Export approved PDF</button>}
                   </div>
                   {selectedRevision.status === 'preliminary_skeleton' && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Preliminary skeleton — not an approved draft</strong><p>This revision is working material only. An authorised advocate must approve this exact content hash before it is described as an approved professional draft.</p></div></div>}
                   {selectedRevision.status === 'advocate_approved' && <div className="rd-alert ok"><CheckCircle2 size={17}/><div><strong>Advocate-approved professional draft</strong><p>Approved by professional authority for content hash {selectedRevision.content_sha256.slice(0, 16)}… {selectedRevision.review_note ? `Note: ${selectedRevision.review_note}` : ''}</p></div></div>}
@@ -623,6 +662,12 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                         {bundle.reviewer_note && <p className="rd-quote">Reviewer note: {bundle.reviewer_note}</p>}
                       </div>
                     ))}
+                  </div>
+                )}
+                {bundles.length > 0 && (
+                  <div className="rd-revision-picker">
+                    <button type="button" className="rd-secondary" onClick={() => { void runAnnexureExport('pdf', 'preview') }} disabled={exportBusy}>Preview annexure index PDF</button>
+                    {canAdvocate && <button type="button" className="rd-secondary" onClick={() => { void runAnnexureExport('pdf', 'approved') }} disabled={exportBusy}>Export approved annexure index PDF</button>}
                   </div>
                 )}
               </article>

@@ -1,0 +1,398 @@
+{
+  "status": "completed",
+  "checked_at": "2026-12-17T07:40:33.457723+00:00",
+  "notice": "Synthetic evaluation only. Deterministic legal applicability rules, not trained classifiers. Held-out scores are diagnostic and were not used to tune rules. No network calls and no paid usage.",
+  "corpus": {
+    "passages": 33,
+    "queries": 26
+  },
+  "rules": "backend/blackcoat/applicability.py",
+  "overall": {
+    "lexical": {
+      "retriever": "lexical_fts",
+      "corpus_passages": 33,
+      "queries": 26,
+      "answerable_queries": 24,
+      "unanswerable_queries": 2,
+      "mean_latency_ms": 3.03,
+      "p95_latency_ms": 3.87,
+      "mrr": 0.8556,
+      "recall": {
+        "@1": 0.6875,
+        "@3": 0.875,
+        "@5": 0.9167,
+        "@10": 1.0
+      },
+      "precision": {
+        "@1": 0.7917,
+        "@3": 0.3472,
+        "@5": 0.225,
+        "@10": 0.1208
+      },
+      "judged_precision": {
+        "@1": 0.7917,
+        "@3": 0.875,
+        "@5": 0.9167,
+        "@10": 1.0
+      },
+      "ndcg": {
+        "@1": 0.7917,
+        "@3": 0.8328,
+        "@5": 0.8548,
+        "@10": 0.8789
+      },
+      "recall_by_category": {
+        "adverse_authority": 1.0,
+        "annual_return_discrepancy": 1.0,
+        "favourable_authority": 1.0,
+        "jurisdiction_filter": 1.0,
+        "jurisdiction_relevance": 1.0,
+        "misleading_authority": 1.0,
+        "multi_relevant": 1.0,
+        "natural_justice": 1.0,
+        "procedural_lookup": 1.0,
+        "semantic_paraphrase": 1.0,
+        "statutory_lookup": 1.0,
+        "supplier_amendment": 1.0
+      },
+      "misleading_hits_at_10": 12,
+      "failed_queries": []
+    },
+    "applicability_ranked": {
+      "retriever": "lexical_plus_applicability_rules",
+      "corpus_passages": 33,
+      "queries": 26,
+      "answerable_queries": 24,
+      "unanswerable_queries": 2,
+      "mean_latency_ms": 5.49,
+      "p95_latency_ms": 6.75,
+      "mrr": 0.9792,
+      "recall": {
+        "@1": 0.8542,
+        "@3": 1.0,
+        "@5": 1.0,
+        "@10": 1.0
+      },
+      "precision": {
+        "@1": 0.9583,
+        "@3": 0.4028,
+        "@5": 0.2417,
+        "@10": 0.1208
+      },
+      "judged_precision": {
+        "@1": 0.9583,
+        "@3": 1.0,
+        "@5": 1.0,
+        "@10": 1.0
+      },
+      "ndcg": {
+        "@1": 0.9583,
+        "@3": 0.9846,
+        "@5": 0.9846,
+        "@10": 0.9846
+      },
+      "recall_by_category": {
+        "adverse_authority": 1.0,
+        "annual_return_discrepancy": 1.0,
+        "favourable_authority": 1.0,
+        "jurisdiction_filter": 1.0,
+        "jurisdiction_relevance": 1.0,
+        "misleading_authority": 1.0,
+        "multi_relevant": 1.0,
+        "natural_justice": 1.0,
+        "procedural_lookup": 1.0,
+        "semantic_paraphrase": 1.0,
+        "statutory_lookup": 1.0,
+        "supplier_amendment": 1.0
+      },
+      "misleading_hits_at_10": 0,
+      "failed_queries": []
+    }
+  },
+  "splits": {
+    "dev": {
+      "queries": 14,
+      "lexical": {
+        "retriever": "lexical_fts",
+        "corpus_passages": 33,
+        "queries": 14,
+        "answerable_queries": 13,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 2.9,
+        "p95_latency_ms": 3.65,
+        "mrr": 0.7333,
+        "recall": {
+          "@1": 0.6154,
+          "@3": 0.8462,
+          "@5": 0.8462,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 0.6154,
+          "@3": 0.2821,
+          "@5": 0.1692,
+          "@10": 0.1
+        },
+        "judged_precision": {
+          "@1": 0.6154,
+          "@3": 0.8462,
+          "@5": 0.8462,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 0.6154,
+          "@3": 0.7509,
+          "@5": 0.7509,
+          "@10": 0.7954
+        },
+        "recall_by_category": {
+          "jurisdiction_filter": 1.0,
+          "misleading_authority": 1.0,
+          "semantic_paraphrase": 1.0,
+          "statutory_lookup": 1.0
+        },
+        "misleading_hits_at_10": 5,
+        "failed_queries": []
+      },
+      "applicability_ranked": {
+        "retriever": "lexical_plus_applicability_rules",
+        "corpus_passages": 33,
+        "queries": 14,
+        "answerable_queries": 13,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 3.9,
+        "p95_latency_ms": 5.79,
+        "mrr": 0.9615,
+        "recall": {
+          "@1": 0.9231,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 0.9231,
+          "@3": 0.3333,
+          "@5": 0.2,
+          "@10": 0.1
+        },
+        "judged_precision": {
+          "@1": 0.9231,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 0.9231,
+          "@3": 0.9716,
+          "@5": 0.9716,
+          "@10": 0.9716
+        },
+        "recall_by_category": {
+          "jurisdiction_filter": 1.0,
+          "misleading_authority": 1.0,
+          "semantic_paraphrase": 1.0,
+          "statutory_lookup": 1.0
+        },
+        "misleading_hits_at_10": 0,
+        "failed_queries": []
+      }
+    },
+    "heldout": {
+      "queries": 12,
+      "lexical": {
+        "retriever": "lexical_fts",
+        "corpus_passages": 33,
+        "queries": 12,
+        "answerable_queries": 11,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 3.3,
+        "p95_latency_ms": 4.06,
+        "mrr": 1.0,
+        "recall": {
+          "@1": 0.7727,
+          "@3": 0.9091,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 1.0,
+          "@3": 0.4242,
+          "@5": 0.2909,
+          "@10": 0.1455
+        },
+        "judged_precision": {
+          "@1": 1.0,
+          "@3": 0.9091,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 1.0,
+          "@3": 0.9297,
+          "@5": 0.9777,
+          "@10": 0.9777
+        },
+        "recall_by_category": {
+          "adverse_authority": 1.0,
+          "annual_return_discrepancy": 1.0,
+          "favourable_authority": 1.0,
+          "jurisdiction_relevance": 1.0,
+          "misleading_authority": 1.0,
+          "multi_relevant": 1.0,
+          "natural_justice": 1.0,
+          "procedural_lookup": 1.0,
+          "supplier_amendment": 1.0
+        },
+        "misleading_hits_at_10": 7,
+        "failed_queries": []
+      },
+      "applicability_ranked": {
+        "retriever": "lexical_plus_applicability_rules",
+        "corpus_passages": 33,
+        "queries": 12,
+        "answerable_queries": 11,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 5.04,
+        "p95_latency_ms": 7.0,
+        "mrr": 1.0,
+        "recall": {
+          "@1": 0.7727,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 1.0,
+          "@3": 0.4848,
+          "@5": 0.2909,
+          "@10": 0.1455
+        },
+        "judged_precision": {
+          "@1": 1.0,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 1.0,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "recall_by_category": {
+          "adverse_authority": 1.0,
+          "annual_return_discrepancy": 1.0,
+          "favourable_authority": 1.0,
+          "jurisdiction_relevance": 1.0,
+          "misleading_authority": 1.0,
+          "multi_relevant": 1.0,
+          "natural_justice": 1.0,
+          "procedural_lookup": 1.0,
+          "supplier_amendment": 1.0
+        },
+        "misleading_hits_at_10": 0,
+        "failed_queries": []
+      }
+    }
+  },
+  "existing_v2_heldout_baselines": {
+    "lexical": {
+      "recall@10": 0.9545,
+      "misleading_hits_at_10": 6
+    },
+    "semantic": {
+      "recall@10": 1.0,
+      "misleading_hits_at_10": 8
+    },
+    "hybrid": {
+      "recall@10": 1.0,
+      "misleading_hits_at_10": 8
+    }
+  },
+  "label_samples": [
+    {
+      "query": "tax invoice particulars and taxable value",
+      "split": "dev",
+      "labels": {
+        "professional_review_pending": 1,
+        "arguably_inapplicable": 24
+      },
+      "adverse_passage_ids": [],
+      "arguably_or_hard_inapplicable_ids": [
+        "syn-st-10",
+        "syn-ct-14",
+        "syn-dig-1",
+        "syn-dig-2",
+        "syn-ct-11",
+        "syn-ct-28",
+        "syn-st-11",
+        "syn-ct-16",
+        "syn-ct-17",
+        "syn-ct-18",
+        "syn-ct-19",
+        "syn-it-25",
+        "syn-it-26",
+        "syn-ct-29",
+        "syn-ct-33",
+        "syn-ct-12",
+        "syn-ct-13",
+        "syn-ct-15",
+        "syn-it-20",
+        "syn-it-21",
+        "syn-it-22",
+        "syn-it-23",
+        "syn-it-24",
+        "syn-it-27"
+      ]
+    },
+    {
+      "query": "supplier amends invoice after recipient claimed input credit",
+      "split": "heldout",
+      "labels": {
+        "professional_review_pending": 2,
+        "arguably_inapplicable": 14
+      },
+      "adverse_passage_ids": [],
+      "arguably_or_hard_inapplicable_ids": [
+        "syn-dig-1",
+        "syn-ct-11",
+        "syn-dig-2",
+        "syn-ct-14",
+        "syn-ct-10",
+        "syn-st-11",
+        "syn-ct-12",
+        "syn-ct-13",
+        "syn-it-25",
+        "syn-ct-17",
+        "syn-ct-18",
+        "syn-ct-34",
+        "syn-st-10",
+        "syn-it-24"
+      ]
+    },
+    {
+      "query": "minor clerical mismatch in e-way bill during detention of goods",
+      "split": "heldout",
+      "labels": {
+        "professional_review_pending": 1,
+        "arguably_inapplicable": 12
+      },
+      "adverse_passage_ids": [],
+      "arguably_or_hard_inapplicable_ids": [
+        "syn-ct-29",
+        "syn-dig-1",
+        "syn-dig-2",
+        "syn-ct-10",
+        "syn-ct-11",
+        "syn-ct-12",
+        "syn-ct-14",
+        "syn-it-20",
+        "syn-it-25",
+        "syn-ct-32",
+        "syn-ct-34",
+        "syn-st-11"
+      ]
+    }
+  ],
+  "decision": "Adopt deterministic applicability labels for explanation and ranking experiments. Keep lexical FTS as default until reviewed legal metadata covers production sources. Genuine adverse authorities are labelled and kept; misleading/off-point candidates are demoted or labelled, not treated as legal support."
+}

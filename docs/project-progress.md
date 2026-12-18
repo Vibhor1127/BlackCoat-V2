@@ -950,3 +950,21 @@ or training was authorized.
 **Checks.** Backend targeted tests passed, PostgreSQL migration verification passed to single head `20261217_0024` with classification provenance columns, frontend typecheck/lint/17 tests/build passed. Final full backend coverage, Ruff and CI results are recorded in the handover message.
 
 **Remaining blockers and limitations.** No professionally reviewed statutory corpus, no authentic judgment corpus, no UP GST/IGST Rules/Income Tax/notifications ingested, image-embedded identifiers cannot be detected from pixels, adverse-authority search is incomplete, and retrieval misleading-authority hits remain a critical safety limitation. This is not production or legal-accuracy approval.
+
+## 18 December 2026 — applicability labels, governed exports, evaluation workspace and hardening
+
+**Applicability.** `backend/blackcoat/applicability.py` adds deterministic metadata and concept rules (soft labels such as `eligible`, `adverse_authority`, `arguably_inapplicable`, `professional_review_pending`, `exception_provision`; hard labels for superseded, jurisdiction, instrument, off-point and proceeding mismatches). Adverse authorities stay visible with labels. Grounded answers include per-passage labels/reasons and add adverse/arguably blockers. `scripts/evaluate_applicability_ranking.py` re-evaluated the synthetic v2 benchmark (33 passages, 26 queries): dev/held-out recall@10 1.0 for lexical and applicability-ranked; misleading hits at 10 dropped from 5 to 0 on dev and 7 to 0 on held-out. Lexical FTS stays default; no rule was tuned on held-out queries. Report: `data/evaluation/applicability_ranking_report.json`. ADR 0034.
+
+**Governed exports.** `backend/blackcoat/exports.py` provides draft and annexure DOCX/PDF export without external libraries. Approved export requires the exact current, un-invalidated advocate-approved revision bound to the current snapshot (409 otherwise); previews carry `UNAPPROVED INTERNAL PREVIEW`; every export is audited.
+
+**Professional evaluation.** `backend/blackcoat/evaluation.py` records advocate scores for the synthetic scenarios across ten criteria (0–10, 100 total) with critical failures below 7, point corrections and separated experience/learning/law notes. `training_triggered` is always false; professional authority is required.
+
+**Hardening and legal review.** Migration `20261217_0025_evaluation_hardening_audit_chain.py` adds `professional_evaluations`, `matter_retention_policies`, audit hash-chain columns, MFA fields and passage original-text fields. `hardening.py` adds audit integrity verification, TOTP MFA setup/confirm/disable, revoke-other-sessions, and matter retention with audited purge; MFA login is wired in `auth.py`. `legal_sources.py` adds the reviewer queue, passage correction (preserves original text/hash, returns review to pending) and version supersession (old approval withdrawn, replacement pending).
+
+**Report staleness.** The integrated report SHA-256 now binds evidence and authority traceability, so late evidence stales point-wise report reviews.
+
+**End-to-end workflow test.** `backend/tests/test_full_gst_workflow.py` covers synthetic notice upload through allegation, interview, reconciliation, grounded answer, findings, authorities, report reviews, checklist, stage change, zero-blocker draft approval, stale-export 409, late-evidence invalidation, independent review and viewer denial.
+
+**Checks.** Ruff clean on touched backend files; `test_applicability.py`, `test_full_gst_workflow.py`, `test_report_reviews_are_point_wise_and_stale_after_record_change`, `test_migrations.py` passed; PostgreSQL verifier passed to single head `20261217_0025` with no drift, clean downgrade, upgrade from 0020 with existing data, constraint/index checks and stored FTS index. Frontend typecheck/lint/tests/build results and CI results are recorded in the handover message.
+
+**Remaining blockers and limitations.** Production legal corpus still has zero professional reviews; no authentic judgments; misleading-authority retrieval remains a critical limitation for default lexical search on the production corpus (the synthetic ranked rule layer is not proof of production quality); image-embedded identifiers cannot be read from pixels; exports are minimal controlled documents, not court filings; this is not production or legal-accuracy approval.

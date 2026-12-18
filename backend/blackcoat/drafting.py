@@ -384,7 +384,13 @@ def _build_paragraphs(
         .where(InvestigationFinding.matter_id == matter_id)
         .order_by(InvestigationFinding.created_at)
     ).all()
-    reviewed = [row for row in findings if row.review_state == "reviewed"]
+    reviewed = [
+        row
+        for row in findings
+        if row.review_state in {"reviewed", "accepted"}
+        or row.kind == "reviewed_fact"
+        or row.reviewed_by_id is not None
+    ]
     facts = [
         row
         for row in reviewed

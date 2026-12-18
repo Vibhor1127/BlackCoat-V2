@@ -74,6 +74,11 @@ class User(Base):
     active: Mapped[bool] = mapped_column(Boolean, default=True)
     failed_login_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    mfa_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    mfa_secret_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mfa_confirmed_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
     sessions: Mapped[list["UserSession"]] = relationship(
@@ -361,6 +366,8 @@ class LegalPassage(Base):
     reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     review_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     correction_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_text: Mapped[str | None] = mapped_column(Text, nullable=True)
+    original_text_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -1096,6 +1103,8 @@ class AuditEvent(Base):
     subject_type: Mapped[str] = mapped_column(String(80))
     subject_id: Mapped[str] = mapped_column(String(36))
     detail_json: Mapped[str] = mapped_column(Text, default="{}")
+    previous_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    entry_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
 
 
@@ -1358,3 +1367,47 @@ class PrivacyPlaceholderMapping(Base):
     encrypted_value: Mapped[str] = mapped_column(Text)
     value_hmac: Mapped[str] = mapped_column(String(64))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class ProfessionalEvaluation(Base):
+    """Professional evaluation of one synthetic scenario. Never used for training."""
+
+    __tablename__ = "professional_evaluations"
+    __table_args__ = (
+        Index("ix_professional_evaluations_matter", "matter_id", "created_at"),
+        Index("ix_professional_evaluations_reviewer", "reviewer_user_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    scenario_id: Mapped[str] = mapped_column(String(120))
+    scenario_version: Mapped[str] = mapped_column(String(60), default="")
+    reviewer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    reviewer_role: Mapped[str] = mapped_column(String(60), default="advocate")
+    scores_json: Mapped[str] = mapped_column(Text, default="{}")
+    total_score: Mapped[int] = mapped_column(Integer, default=0)
+    critical_failures_json: Mapped[str] = mapped_column(Text, default="[]")
+    point_corrections_json: Mapped[str] = mapped_column(Text, default="[]")
+    explanation: Mapped[str] = mapped_column(Text, default="")
+    experience_notes: Mapped[str] = mapped_column(Text, default="")
+    learning_example_notes: Mapped[str] = mapped_column(Text, default="")
+    authoritative_law_notes: Mapped[str] = mapped_column(Text, default="")
+    training_triggered: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class MatterRetentionPolicy(Base):
+    """Matter-level document retention window. No automatic deletion is silent."""
+
+    __tablename__ = "matter_retention_policies"
+    __table_args__ = (UniqueConstraint("matter_id", name="uq_matter_retention_policy"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    retention_days: Mapped[int] = mapped_column(Integer, default=2555)
+    note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utc_now, onupdate=utc_now
+    )

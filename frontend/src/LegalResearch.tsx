@@ -13,12 +13,14 @@ import {
 } from 'lucide-react'
 
 import {
+  correctLegalPassage,
   getLegalSource,
   legalSection,
   legalSourceDocumentUrl,
   listLegalSources,
   reviewLegalPassage,
   reviewLegalVersion,
+  supersedeLegalVersion,
   searchLegalPassages,
   verifyLegalCitation,
   type LegalCitationView,
@@ -70,6 +72,11 @@ export function LegalResearch({ user }: { user: UserView }) {
   const [notice, setNotice] = useState<string | null>(null)
   const [note, setNote] = useState('')
   const [reviewing, setReviewing] = useState(false)
+  const [correcting, setCorrecting] = useState(false)
+  const [correctionText, setCorrectionText] = useState('')
+  const [correctionReason, setCorrectionReason] = useState('')
+  const [replacementVersionId, setReplacementVersionId] = useState('')
+  const [supersedeReason, setSupersedeReason] = useState('')
   const canReview = user.role === 'admin' || user.role === 'legal_reviewer'
   const lastQuery = query
 
@@ -184,6 +191,59 @@ export function LegalResearch({ user }: { user: UserView }) {
       setError(caught instanceof Error ? caught.message : 'Passage review failed')
     } finally {
       setReviewing(false)
+    }
+  }
+
+  async function correctPassage() {
+    if (!selected) return
+    if (correctionText.trim().length < 5 || correctionReason.trim().length < 5) {
+      setError('Enter corrected text and a correction reason of at least five characters each.')
+      return
+    }
+    setCorrecting(true); setError(null); setNotice(null)
+    try {
+      const result = await correctLegalPassage(selected.passage_id, {
+        expected_text_sha256: selected.text_sha256,
+        corrected_text: correctionText.trim(),
+        correction_reason: correctionReason.trim(),
+        note: note || null,
+      })
+      setNotice(`Passage corrected. Original text and hash are preserved; review returned to pending. New hash ${result.new_text_sha256.slice(0, 12)}….`)
+      setSelected({
+        ...selected,
+        text: correctionText.trim(),
+        text_sha256: result.new_text_sha256,
+        passage_review_state: 'pending',
+        professional_reviewed: false,
+      })
+      setCorrectionText('')
+      setCorrectionReason('')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Passage correction failed')
+    } finally {
+      setCorrecting(false)
+    }
+  }
+
+  async function supersedeVersion() {
+    if (!selected || !replacementVersionId) return
+    if (supersedeReason.trim().length < 5) {
+      setError('Enter a supersession reason of at least five characters.')
+      return
+    }
+    setCorrecting(true); setError(null); setNotice(null)
+    try {
+      const result = await supersedeLegalVersion(selected.source_id, selected.version_id, {
+        replacement_version_id: replacementVersionId,
+        reason: supersedeReason.trim(),
+      })
+      setNotice(`${result.notice} Old approval invalidated: ${result.approval_invalidated ? 'yes' : 'no'}.`)
+      setSupersedeReason('')
+      if (sourceId) setSource(await getLegalSource(sourceId))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Version supersession failed')
+    } finally {
+      setCorrecting(false)
     }
   }
 
@@ -316,6 +376,16 @@ export function LegalResearch({ user }: { user: UserView }) {
                         <button className="reject" disabled={reviewing} onClick={() => reviewPassage('rejected')}><X size={14}/>Reject passage</button>
                       </div>
                       <small>Version review checks SHA-256 <code>{selected.version_sha256.slice(0, 12)}…</code>. Approval is exact to this version.</small>
+                      <label htmlFor="correction-text">Corrected passage text<textarea id="correction-text" value={correctionText} onChange={(event) => setCorrectionText(event.target.value)} placeholder={selected.text} maxLength={20000}/></label>
+                      <label htmlFor="correction-reason">Correction reason<input id="correction-reason" value={correctionReason} onChange={(event) => setCorrectionReason(event.target.value)} placeholder="Why the extracted text needs correction" maxLength={4000}/></label>
+                      <button disabled={correcting || correctionText.trim().length < 5 || correctionReason.trim().length < 5} onClick={() => { void correctPassage() }}>Record passage correction</button>
+                      {source && source.versions.some((row) => row.id !== selected.version_id) && (
+                        <>
+                          <label htmlFor="replacement-version">Replacement version<select id="replacement-version" value={replacementVersionId} onChange={(event) => setReplacementVersionId(event.target.value)}><option value="">Select replacement version</option>{source.versions.filter((row) => row.id !== selected.version_id).map((row) => <option key={row.id} value={row.id}>{row.version_label} · {row.version_status} · {row.sha256.slice(0, 10)}…</option>)}</select></label>
+                          <label htmlFor="supersede-reason">Supersession reason<input id="supersede-reason" value={supersedeReason} onChange={(event) => setSupersedeReason(event.target.value)} placeholder="Why this version is replaced" maxLength={4000}/></label>
+                          <button className="reject" disabled={correcting || !replacementVersionId || supersedeReason.trim().length < 5} onClick={() => { void supersedeVersion() }}>Supersede selected version</button>
+                        </>
+                      )}
                     </div>
                   )}
                 </>
