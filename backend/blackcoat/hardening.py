@@ -13,15 +13,15 @@ import json
 import secrets
 import struct
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Annotated, Any
 
 from cryptography.fernet import Fernet, InvalidToken
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
-from sqlalchemy import delete, event, select
+from sqlalchemy import delete, event, func, select
 from sqlalchemy.orm import Session
 
-from .auth import CsrfProtection, CurrentUser, DbDependency
+from .auth import CsrfProtection, CurrentSession, CurrentUser, DbDependency
 from .config import Settings, get_settings
 from .matters import require_matter_access
 from .models import (
@@ -102,6 +102,14 @@ def _chain_new_audit_events(session: Session, _flush_context: object, _instances
         append_audit_chain(session, new_events)
 
 
+AUDIT_CHAIN_LIMITATIONS = (
+    "This check verifies continuity and recomputed SHA-256 hashes of stored audit rows only.",
+    "A privileged database administrator can rewrite all rows and recompute the complete chain.",
+    "The chain is not externally anchored, so it is not tamper-evident against that role.",
+    "Truncation of the newest rows or events written before the chain existed are not detected.",
+)
+
+
 def verify_audit_chain(db: Session) -> dict[str, Any]:
     rows = list(
         db.scalars(
@@ -109,6 +117,12 @@ def verify_audit_chain(db: Session) -> dict[str, Any]:
             .where(AuditEvent.entry_hash.is_not(None))
             .order_by(AuditEvent.occurred_at, AuditEvent.id)
         ).all()
+    )
+    unchained = int(
+        db.scalar(
+            select(func.count()).select_from(AuditEvent).where(AuditEvent.entry_hash.is_(None))
+        )
+        or 0
     )
     previous = "0" * 64
     checked = 0
@@ -119,11 +133,14 @@ def verify_audit_chain(db: Session) -> dict[str, Any]:
                 "valid": False,
                 "checked_events": checked,
                 "total_chained_events": len(rows),
+                "unchained_events": unchained,
                 "broken_event_id": row.id,
                 "expected_previous_hash": previous,
                 "recorded_previous_hash": row.previous_hash,
                 "recorded_entry_hash": row.entry_hash,
                 "expected_entry_hash": expected,
+                "integrity_model": "database_hash_chain_only",
+                "limitations": list(AUDIT_CHAIN_LIMITATIONS),
             }
         previous = expected or ""
         checked += 1
@@ -131,8 +148,11 @@ def verify_audit_chain(db: Session) -> dict[str, Any]:
         "valid": True,
         "checked_events": checked,
         "total_chained_events": len(rows),
+        "unchained_events": unchained,
         "head_hash": previous if checked else None,
         "checked_at": datetime.now(UTC).isoformat(),
+        "integrity_model": "database_hash_chain_only",
+        "limitations": list(AUDIT_CHAIN_LIMITATIONS),
     }
 
 
@@ -225,9 +245,9 @@ def mfa_status(user: CurrentUser) -> dict[str, Any]:
 def mfa_setup(
     db: DbDependency,
     user: CurrentUser,
-    settings: Any = None,
+    _csrf: CsrfProtection,
+    settings: Annotated[Settings, Depends(get_settings)],
 ) -> dict[str, Any]:
-    settings = settings or get_settings()
     if user.mfa_enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "MFA is already enabled")
     secret = generate_totp_secret()
@@ -259,7 +279,12 @@ def mfa_confirm(
         raise HTTPException(status.HTTP_409_CONFLICT, "MFA is already enabled")
     if not user.mfa_secret_encrypted:
         raise HTTPException(status.HTTP_409_CONFLICT, "Run MFA setup first")
-    secret = decrypt_mfa_secret(user.mfa_secret_encrypted, settings)
+    try:
+        secret = decrypt_mfa_secret(user.mfa_secret_encrypted, settings)
+    except ValueError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "MFA configuration is unavailable"
+        ) from exc
     if not verify_totp(secret, payload.code):
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Invalid MFA code")
     user.mfa_enabled = True
@@ -292,7 +317,12 @@ def mfa_disable(
         raise HTTPException(status.HTTP_409_CONFLICT, "MFA is not enabled")
     if not verify_password(payload.password, user.password_hash):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid credentials")
-    secret = decrypt_mfa_secret(user.mfa_secret_encrypted, settings)
+    try:
+        secret = decrypt_mfa_secret(user.mfa_secret_encrypted, settings)
+    except ValueError as exc:
+        raise HTTPException(
+            status.HTTP_503_SERVICE_UNAVAILABLE, "MFA configuration is unavailable"
+        ) from exc
     if not verify_totp(secret, payload.code):
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid MFA code")
     if user.role in {"admin", "legal_reviewer"}:
@@ -326,17 +356,15 @@ def mfa_disable(
 def revoke_other_sessions(
     db: DbDependency,
     user: CurrentUser,
+    record: CurrentSession,
     _csrf: CsrfProtection,
 ) -> dict[str, Any]:
-
-    # The current session is not reachable from the user alone; revoke all and
-    # let the caller sign in again if they include their own session. Safer:
-    # revoke every active session for the user, then audit.
     rows = list(
         db.scalars(
             select(UserSession).where(
                 UserSession.user_id == user.id,
                 UserSession.revoked_at.is_(None),
+                UserSession.id != record.id,
             )
         ).all()
     )
@@ -345,7 +373,7 @@ def revoke_other_sessions(
         row.revoked_at = now
     db.add(
         AuditEvent(
-            event_type="auth.sessions_revoked",
+            event_type="auth.other_sessions_revoked",
             actor_user_id=user.id,
             matter_id=None,
             subject_type="user",
@@ -354,7 +382,10 @@ def revoke_other_sessions(
         )
     )
     db.commit()
-    return {"revoked_sessions": len(rows), "notice": "All sessions revoked; sign in again."}
+    return {
+        "revoked_sessions": len(rows),
+        "notice": "Other sessions were revoked. This session stays active.",
+    }
 
 
 # ---------------------------------------------------------------------------

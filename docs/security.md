@@ -65,16 +65,35 @@
 - Retrieved passages must come from a source-verified, non-rejected version. A citation
   that does not resolve to a passage returns a not-found status, never a guess.
 
+## Authentication, audit integrity and retention controls
+
+- TOTP MFA enrolment, confirmation, login verification and disable are available and tested.
+  The secret is encrypted with the server-side Fernet key. Setup requires CSRF. TOTP code
+  replay within the validity window is not prevented, and MFA is opt-in rather than enforced
+  for every privileged account; both are documented limitations.
+- `POST /auth/sessions/revoke-others` revokes other active sessions for the same user and keeps
+  the current session active.
+- Audit events store a SHA-256 hash chain (`previous_hash`/`entry_hash`). `GET /audit/integrity`
+  reports `integrity_model: database_hash_chain_only`, unchained event count and explicit limits.
+  A database hash chain alone does not prevent a privileged database administrator from
+  rewriting every row and recomputing the complete chain. It is not externally anchored;
+  truncation of the newest rows and events written before the chain existed are not detected.
+- Retention configuration and purge are administrator-only, require typed confirmation and
+  audit the purge. Document blob deletion and all related records should be verified under the
+  production storage adapter before relying on retention for erasure.
+
 ## Not implemented yet
 
 - Encryption at rest and S3/MinIO storage. The S3 backend fails closed until a reviewed adapter
   exists. ADR 0008 defines the encryption and restore plan.
 - Table extraction, document classification and professional review of legal sources.
-- Immutable audit storage, MFA, secret manager and backup restoration.
+- External audit anchoring / WORM audit storage, mandatory MFA enforcement for privileged users,
+  secret manager and backup restoration.
 - Production ClamAV signature updates; the verification daemon used a custom EICAR signature.
 
 ## Required before confidential client data
 
-Authentication hardening (MFA for privileged users), encrypted object storage, real malware
-scanning, PostgreSQL production configuration, immutable audit records, secret management,
-backup restoration tests, provider privacy review and a documented incident process.
+Mandatory MFA enforcement for privileged users, external audit anchoring or WORM storage that
+addresses the privileged-DBA rewriting risk, encrypted object storage, real malware scanning,
+PostgreSQL production configuration, secret management, backup restoration tests, provider
+privacy review and a documented incident process.

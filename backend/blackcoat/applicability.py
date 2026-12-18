@@ -575,6 +575,11 @@ def assess_candidate(
         reasons.append("state-specific instrument when the question is silent on jurisdiction")
         materially_weaker.append("state_specific")
 
+    if adverse:
+        reasons.append("adverse authority remains legally relevant and is not suppressed")
+    if review_pending:
+        reasons.append("professional review of the source or passage is pending")
+
     if hard_labels:
         label = hard_labels[0]
         return ApplicabilityDecision(

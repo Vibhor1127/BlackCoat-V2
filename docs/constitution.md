@@ -14,3 +14,5 @@
 12. No model training starts merely because a provider key is available. Reproducible baselines, reviewed evaluation datasets and experiment records come first.
 13. Professional feedback can support learning only with consent, anonymization and reviewer approval. Confidential matters are never training data automatically.
 14. External safety or PII models are supplementary only and never replace the deterministic BlackCoat Guard or the local privacy gateway.
+15. No claim of superiority over another legal system is made without fair, independently reviewed, blinded comparative evidence on equalized questions; no scraping of proprietary systems and no tuning on the final held-out set.
+16. The model that drafts an answer is never the sole judge of its own answer. Independent deterministic verification runs first, unresolved claims are withheld, and genuine adverse authority is preserved.

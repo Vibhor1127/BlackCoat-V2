@@ -1,0 +1,177 @@
+{
+  "version": "1.0",
+  "status": "synthetic_hard_cases_not_authentic_judgments",
+  "notice": "Synthetic metadata cases for testing applicability-rule distinctions. They are not authentic judgments, do not contain legal holdings and must not be cited.",
+  "distinctions": [
+    "irrelevant_authority",
+    "authentic_but_potentially_inapplicable_authority",
+    "superseded_authority",
+    "adverse_authority_that_remains_legally_relevant",
+    "professionally_unreviewed_authority"
+  ],
+  "cases": [
+    {
+      "id": "superseded_version",
+      "question": "Does the old synthetic credit rule apply?",
+      "passage": {
+        "text": "The synthetic credit rule applied before its replacement.",
+        "version_status": "superseded",
+        "applicability_state": "historical"
+      },
+      "expected_label": "superseded_or_out_of_period",
+      "expected_eligible": false,
+      "expected_adverse": false
+    },
+    {
+      "id": "out_of_period_window",
+      "question": "Does the synthetic credit rule apply?",
+      "passage": {
+        "text": "The synthetic credit rule applies during the stated window."
+      },
+      "metadata": {
+        "effective_from": "2026-01-01",
+        "effective_to": "2026-06-01"
+      },
+      "context": {
+        "as_of": "2026-07-01"
+      },
+      "expected_label": "superseded_or_out_of_period",
+      "expected_eligible": false,
+      "expected_adverse": false
+    },
+    {
+      "id": "different_jurisdiction",
+      "question": "Does the synthetic state credit rule apply?",
+      "passage": {
+        "text": "This synthetic state provision addresses a local credit.",
+        "jurisdiction": "Synthetic State"
+      },
+      "context": {
+        "jurisdiction": "Synthetic Union"
+      },
+      "expected_label": "different_jurisdiction",
+      "expected_eligible": false,
+      "expected_adverse": false
+    },
+    {
+      "id": "adverse_authority_relevant",
+      "question": "Does a synthetic precedent address credit when proof is disputed?",
+      "passage": {
+        "text": "The synthetic precedent addresses credit when proof is disputed."
+      },
+      "metadata": {
+        "authority_role": "adverse"
+      },
+      "context": {
+        "position": "supports_taxpayer"
+      },
+      "expected_label": "adverse_authority",
+      "expected_eligible": true,
+      "expected_adverse": true,
+      "expected_inapplicable": false
+    },
+    {
+      "id": "adverse_authority_unreviewed",
+      "question": "Does a synthetic precedent address credit when proof is disputed?",
+      "passage": {
+        "text": "The synthetic precedent addresses credit when proof is disputed."
+      },
+      "metadata": {
+        "authority_role": "adverse",
+        "professional_review_state": "pending",
+        "passage_review_state": "pending"
+      },
+      "expected_label": "adverse_authority",
+      "expected_eligible": true,
+      "expected_adverse": true,
+      "expected_review_pending": true,
+      "expected_inapplicable": false
+    },
+    {
+      "id": "professionally_unreviewed",
+      "question": "Does the synthetic credit provision govern the dispute?",
+      "passage": {
+        "text": "The synthetic provision states a general credit condition."
+      },
+      "metadata": {
+        "professional_review_state": "pending",
+        "passage_review_state": "pending"
+      },
+      "expected_label": "professional_review_pending",
+      "expected_eligible": true,
+      "expected_adverse": false,
+      "expected_review_pending": true,
+      "expected_inapplicable": false
+    },
+    {
+      "id": "exception_provision",
+      "question": "Does the special carve-out limit the general rule for a registered person?",
+      "passage": {
+        "text": "The proviso limits the general rule for a registered person.",
+        "kind": "proviso",
+        "anchor": "s16:proviso"
+      },
+      "expected_label": "exception_provision",
+      "expected_eligible": true,
+      "expected_adverse": false,
+      "expected_inapplicable": false
+    },
+    {
+      "id": "different_proceeding_type",
+      "question": "What is the synthetic standard for a disputed credit?",
+      "passage": {
+        "text": "The synthetic precedent addresses disputed credit."
+      },
+      "metadata": {
+        "proceeding_type": "judicial"
+      },
+      "context": {
+        "proceeding_type": "adjudication"
+      },
+      "expected_label": "different_proceeding_type",
+      "expected_eligible": false,
+      "expected_adverse": false
+    },
+    {
+      "id": "off_point_section",
+      "question": "What does section 16 say about synthetic credit conditions?",
+      "passage": {
+        "text": "The synthetic provision addresses credit records.",
+        "section_number": "17",
+        "citation": "Synthetic Act 2017 s. 17",
+        "anchor": "s17"
+      },
+      "expected_label": "off_point_provision",
+      "expected_eligible": false,
+      "expected_adverse": false
+    },
+    {
+      "id": "concept_mismatch_broad_parent",
+      "question": "Is a minor clerical mismatch in an e-way bill fatal?",
+      "passage": {
+        "text": "An e-way bill must be generated before movement of goods."
+      },
+      "expected_label": "arguably_inapplicable",
+      "expected_eligible": true,
+      "expected_adverse": false,
+      "expected_inapplicable": true
+    },
+    {
+      "id": "material_facts_weak",
+      "question": "Is a synthetic cash purchase eligible?",
+      "passage": {
+        "text": "This synthetic precedent addresses purchase records."
+      },
+      "metadata": {
+        "material_facts_text": "cash purchase from unregistered dealer"
+      },
+      "context": {
+        "context_material_facts_text": "export refund shipping bill"
+      },
+      "expected_label": "arguably_inapplicable",
+      "expected_eligible": true,
+      "expected_adverse": false,
+      "expected_inapplicable": true
+    }
+  ]
+}

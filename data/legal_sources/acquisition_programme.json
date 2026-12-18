@@ -1,0 +1,186 @@
+{
+  "version": "1.0",
+  "status": "programme_pending_authorized_acquisition",
+  "owner": "Papa (professional legal reviewer)",
+  "principle": "Prioritize case-relevant authoritative quality before corpus size. Never fabricate citations, holdings or judgments. Automated approval of professional legal interpretations is prohibited.",
+  "existing_local_state": {
+    "sources": 3,
+    "versions": 3,
+    "passages": 1633,
+    "judgments": 0,
+    "professional_review_records": 0,
+    "inventory_reference": "data/legal_sources/corpus_inventory.json",
+    "existing_queue_reference": "data/legal_sources/acquisition_queue.json",
+    "judgment_queue_reference": "data/legal_sources/judgments/acquisition_queue.json"
+  },
+  "official_portals": [
+    {
+      "name": "India Code",
+      "domain": "indiacode.nic.in",
+      "use": "Consolidated central statutes and amendments",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    },
+    {
+      "name": "CBIC",
+      "domain": "cbic.gov.in",
+      "use": "CGST/IGST rules, notifications, circulars, instructions and downloads",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    },
+    {
+      "name": "GST Council",
+      "domain": "gstcouncil.gov.in",
+      "use": "Council releases, minutes and official references",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    },
+    {
+      "name": "Income Tax Department",
+      "domain": "incometax.gov.in",
+      "use": "Income Tax Act, rules, forms, departmental guidance",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    },
+    {
+      "name": "CBDT",
+      "domain": "cbdt.gov.in",
+      "use": "Circulars, instructions and official Income Tax material",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    },
+    {
+      "name": "Supreme Court of India",
+      "domain": "sci.gov.in",
+      "use": "Judgments and official case records",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    },
+    {
+      "name": "Allahabad High Court",
+      "domain": "allahabadhighcourt.in",
+      "use": "Judgments and official case records",
+      "url_validation": "verify exact source URL and download endpoint before ingestion"
+    }
+  ],
+  "priority_queue": [
+    {
+      "priority": 1,
+      "id": "cgst_act_current",
+      "source_family": "CGST Act 2017 and amendments",
+      "official_publishers": ["India Code", "CBIC"],
+      "material_types": ["consolidated statute", "amendment acts", "official corrigenda"],
+      "acquisition_method": "manual_authorized_download_or_verified_api_pending",
+      "status": "queued",
+      "why": "Local corpus holds an initial version; current consolidation and amendment mapping are needed before period-specific advice."
+    },
+    {
+      "priority": 2,
+      "id": "cgst_rules_current",
+      "source_family": "CGST Rules 2017 and amendments",
+      "official_publishers": ["CBIC", "India Code"],
+      "material_types": ["rules", "amendment notifications", "forms"],
+      "acquisition_method": "manual_authorized_download_or_verified_api_pending",
+      "status": "queued",
+      "why": "Procedural conditions, forms and timelines depend on current rules and notifications."
+    },
+    {
+      "priority": 3,
+      "id": "igst_act_and_rules",
+      "source_family": "IGST Act 2017 and IGST Rules",
+      "official_publishers": ["India Code", "CBIC"],
+      "material_types": ["statute", "rules", "notifications"],
+      "acquisition_method": "manual_authorized_download_or_verified_api_pending",
+      "status": "queued",
+      "why": "Inter-state supply, place of supply and integrated tax disputes require the IGST framework."
+    },
+    {
+      "priority": 4,
+      "id": "up_sgst_law_and_notifications",
+      "source_family": "Uttar Pradesh SGST Act, Rules and notifications",
+      "official_publishers": ["State GST authority official portal", "UP Gazette"],
+      "material_types": ["state statute", "state rules", "notifications", "circulars"],
+      "acquisition_method": "manual_authorized_download_pending",
+      "status": "queued",
+      "why": "The advocate practises before UP authorities and the Allahabad High Court; state-specific provisions matter."
+    },
+    {
+      "priority": 5,
+      "id": "cbic_notifications_and_circulars",
+      "source_family": "CBIC notifications, circulars and instructions",
+      "official_publishers": ["CBIC"],
+      "material_types": ["notification", "circular", "instruction", "press release"],
+      "acquisition_method": "manual_authorized_download_pending",
+      "status": "queued",
+      "why": "Rates, due dates, extensions and procedural changes are often notification-driven."
+    },
+    {
+      "priority": 6,
+      "id": "gst_council_material",
+      "source_family": "GST Council official releases and minutes",
+      "official_publishers": ["GST Council"],
+      "material_types": ["minutes", "press release", "recommendation"],
+      "acquisition_method": "manual_authorized_download_pending",
+      "status": "queued",
+      "why": "Useful for interpretive context; never treated as binding law without the enacted instrument."
+    },
+    {
+      "priority": 7,
+      "id": "income_tax_act_rules_and_cbdt",
+      "source_family": "Income Tax Act, Income Tax Rules, Finance Acts and CBDT circulars",
+      "official_publishers": ["Income Tax Department", "CBDT", "India Code"],
+      "material_types": ["statute", "rules", "finance act", "circular", "instruction"],
+      "acquisition_method": "manual_authorized_download_or_verified_api_pending",
+      "status": "queued",
+      "why": "Scrutiny, reassessment, rectification, recovery, penalty and NRI matters require period-specific Income Tax law."
+    },
+    {
+      "priority": 8,
+      "id": "supreme_court_judgments",
+      "source_family": "Supreme Court of India judgments on priority GST and Income Tax issues",
+      "official_publishers": ["Supreme Court of India"],
+      "material_types": ["judgment", "order"],
+      "acquisition_method": "manual_authorized_download_pending",
+      "status": "queued",
+      "why": "Apex-court authority has the highest precedential value; quality matters more than volume."
+    },
+    {
+      "priority": 9,
+      "id": "allahabad_high_court_and_relevant_high_courts",
+      "source_family": "Allahabad High Court and other relevant High Court judgments",
+      "official_publishers": ["Allahabad High Court", "Other High Court official portals"],
+      "material_types": ["judgment", "order"],
+      "acquisition_method": "manual_authorized_download_pending",
+      "status": "queued",
+      "why": "Jurisdictional precedent for UP matters and comparative High Court authority."
+    },
+    {
+      "priority": 10,
+      "id": "tribunal_decisions",
+      "source_family": "GST Appellate Tribunal and Income Tax Appellate Tribunal decisions",
+      "official_publishers": ["Official tribunal portals"],
+      "material_types": ["order", "judgment"],
+      "acquisition_method": "manual_authorized_download_pending",
+      "status": "queued",
+      "why": "Tribunal reasoning is relevant for fact patterns and adverse-authority checking, subject to hierarchy."
+    }
+  ],
+  "required_provenance_per_item": [
+    "source identity and publisher",
+    "original document file and SHA-256",
+    "statutory version and effective period",
+    "court or tribunal and jurisdiction",
+    "decision date and case citation",
+    "relevant paragraphs with exact anchors",
+    "subsequent judicial treatment recorded only when verified",
+    "acquisition method, timestamp and licence status",
+    "professional reviewer identity and review status"
+  ],
+  "professional_review_workflow": {
+    "queue_states": ["queued_acquisition", "imported_pending_review", "extraction_check", "professional_review", "accepted", "rejected", "needs_source_recheck"],
+    "approval": "Only Papa or an authorized professional reviewer may approve a legal interpretation. Automatic approval is blocked.",
+    "review_fields": ["exact passage hash", "review decision", "reason or correction", "period and jurisdiction check", "subsequent-treatment check"],
+    "status": "manual process design; no review records exist yet"
+  },
+  "safety": {
+    "scraping_authorization_required": true,
+    "terms_and_robots_respected": true,
+    "copyright_or_licence_review_required": true,
+    "no_automated_legal_approval": true,
+    "no_fabricated_judgments": true
+  }
+}

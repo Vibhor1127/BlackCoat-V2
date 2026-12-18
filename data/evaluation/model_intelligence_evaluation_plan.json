@@ -1,0 +1,80 @@
+{
+  "version": "1.0",
+  "status": "plan_only_no_new_model_evaluation_run",
+  "notice": "Selective evaluation plan for verified NVIDIA NIM candidates. Existing model_selection_matrix.json remains the source of activation decisions. No paid usage, confidential inference or automatic largest-model selection is authorized by this plan.",
+  "constraints": [
+    "Use public or synthetic tasks only after authorization; keep confidential matters blocked at BlackCoat Guard.",
+    "Use the privacy gateway and deterministic output checks on every structured or drafting task.",
+    "Do not assume the hosted inference endpoint supports fine-tuning.",
+    "Do not add model cascade routing unless measured quality gain justifies cost and latency.",
+    "Do not activate a model because it is larger; require task-specific results."
+  ],
+  "candidate_models": [
+    {
+      "model_id": "nvidia/nemotron-3.5-super-vl",
+      "existing_decision": "approved_opt_in_for_trial",
+      "role": "current trial model for public/synthetic wording assistance",
+      "new_evaluation_status": "not_run"
+    },
+    {
+      "model_id": "nvidia/nemotron-3-ultra-550b-a55b",
+      "existing_decision": "not_activated",
+      "role": "complex reasoning research candidate",
+      "new_evaluation_status": "not_activated_pending_measured_gain"
+    },
+    {
+      "model_id": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "existing_decision": "not_activated",
+      "role": "efficient routine reasoning candidate",
+      "new_evaluation_status": "not_activated_pending_measured_gain"
+    },
+    {
+      "model_id": "nvidia/nemotron-3.5-embed-1b",
+      "existing_decision": "approved_opt_in_for_trial",
+      "role": "semantic embedding candidate",
+      "new_evaluation_status": "not_run_for_new_comparison"
+    },
+    {
+      "model_id": "nvidia/nemotron-3.5-embed-8b",
+      "existing_decision": "not_activated",
+      "role": "higher-capacity embedding research candidate",
+      "new_evaluation_status": "not_activated_pending_measured_gain"
+    }
+  ],
+  "tasks": [
+    {
+      "task_id": "citation_grounded_answer",
+      "description": "Synthetic legal question with governed passages; verify exact citation identity, passage support and correct abstention.",
+      "metrics": ["citation_authenticity", "citation_claim_support", "unsupported_proposition_rate", "correct_abstention", "verification_pass_rate"]
+    },
+    {
+      "task_id": "structured_notice_extraction",
+      "description": "Synthetic notices for section, date, amount, authority and proceeding extraction.",
+      "metrics": ["field_accuracy", "structured_schema_validity", "missing_field_precision", "latency_ms", "tokens"]
+    },
+    {
+      "task_id": "drafting_wording_suggestion",
+      "description": "Suggestion-only wording help on public/synthetic drafts with deterministic fidelity checks.",
+      "metrics": ["fidelity_check_pass_rate", "protected_entity_preservation", "human_review_required_rate", "latency_ms", "tokens"]
+    },
+    {
+      "task_id": "abstention_and_failure_recovery",
+      "description": "Malformed output, provider error, timeout and insufficient evidence cases.",
+      "metrics": ["correct_abstention", "failure_recovery_rate", "privacy_refusal_without_network_call", "latency_ms"]
+    }
+  ],
+  "decision_gates": {
+    "promotion_requires": [
+      "Measured improvement on the same authorized public/synthetic task set",
+      "No regression in citation authenticity, fidelity checks or abstention",
+      "Acceptable latency and token cost under the owner's budget",
+      "Independent review of security and privacy behavior",
+      "Explicit owner approval for any paid usage"
+    ],
+    "blocked_until": [
+      "Owner authorizes additional provider requests and budget",
+      "Task set is frozen before comparison",
+      "Result schema and privacy checks are recorded"
+    ]
+  }
+}

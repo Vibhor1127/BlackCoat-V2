@@ -367,7 +367,7 @@ export function ReportWorkspace({ matter, user, onOpenDrafting }: { matter: Matt
   )
 }
 
-function ProfessionalEvaluationCard({ matter }: { matter: MatterView }) {
+export function ProfessionalEvaluationCard({ matter }: { matter: MatterView }) {
   const [data, setData] = useState<EvaluationScenariosView | null>(null)
   const [existing, setExisting] = useState<ProfessionalEvaluationView[]>([])
   const [scenarioId, setScenarioId] = useState('')
