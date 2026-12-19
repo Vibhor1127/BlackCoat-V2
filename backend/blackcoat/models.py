@@ -1411,3 +1411,101 @@ class MatterRetentionPolicy(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utc_now, onupdate=utc_now
     )
+
+
+class RemedyAssessment(Base):
+    """Structured remedy consideration. The system never selects a remedy."""
+
+    __tablename__ = "remedy_assessments"
+    __table_args__ = (Index("ix_remedy_assessments_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    regime: Mapped[str] = mapped_column(String(30), default="gst")
+    proceeding_stage: Mapped[str] = mapped_column(String(80), default="")
+    remedy_option: Mapped[str] = mapped_column(String(60))
+    suitability: Mapped[str] = mapped_column(String(40), default="not_concluded")
+    reasons_json: Mapped[str] = mapped_column(Text, default="[]")
+    supporting_evidence_json: Mapped[str] = mapped_column(Text, default="[]")
+    unresolved_requirements_json: Mapped[str] = mapped_column(Text, default="[]")
+    professional_decision: Mapped[str] = mapped_column(String(40), default="pending")
+    decision_note: Mapped[str | None] = mapped_column(Text, nullable=True)
+    decided_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DelayCondonationRecord(Base):
+    """Delay-condonation investigation facts. No deadline or cause is invented."""
+
+    __tablename__ = "delay_condonation_records"
+    __table_args__ = (Index("ix_delay_condonation_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    remedy_assessment_id: Mapped[str | None] = mapped_column(
+        ForeignKey("remedy_assessments.id", ondelete="SET NULL"), nullable=True
+    )
+    order_date: Mapped[str] = mapped_column(String(20), default="")
+    communication_date: Mapped[str] = mapped_column(String(20), default="")
+    statutory_version: Mapped[str] = mapped_column(String(200), default="")
+    actual_filing_date: Mapped[str] = mapped_column(String(20), default="")
+    proposed_filing_date: Mapped[str] = mapped_column(String(20), default="")
+    delay_days: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    delay_basis: Mapped[str] = mapped_column(String(80), default="not_calculated")
+    reasons_json: Mapped[str] = mapped_column(Text, default="[]")
+    evidence_json: Mapped[str] = mapped_column(Text, default="[]")
+    affidavit_required: Mapped[bool] = mapped_column(Boolean, default=False)
+    affidavit_facts_recorded: Mapped[bool] = mapped_column(Boolean, default=False)
+    advocate_review_state: Mapped[str] = mapped_column(String(40), default="pending")
+    missing_information_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class PreDepositRecord(Base):
+    """Exact Decimal pre-deposit component record with a blocked statutory rate."""
+
+    __tablename__ = "pre_deposit_records"
+    __table_args__ = (Index("ix_pre_deposit_records_matter", "matter_id", "created_at"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"), index=True)
+    regime: Mapped[str] = mapped_column(String(30), default="gst")
+    proceeding_stage: Mapped[str] = mapped_column(String(80), default="")
+    tax_period: Mapped[str] = mapped_column(String(40), default="")
+    tax_head: Mapped[str] = mapped_column(String(30))
+    component: Mapped[str] = mapped_column(String(30))
+    admitted_amount: Mapped[str] = mapped_column(String(30), default="0.00")
+    disputed_amount: Mapped[str] = mapped_column(String(30), default="0.00")
+    previous_deposit_amount: Mapped[str] = mapped_column(String(30), default="0.00")
+    demand_total: Mapped[str] = mapped_column(String(30), default="0.00")
+    calculated_deposit: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    calculation_status: Mapped[str] = mapped_column(String(30), default="blocked")
+    missing_authority_json: Mapped[str] = mapped_column(Text, default="[]")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class DraftSectionLock(Base):
+    """A section lock on a draft. A locked section cannot be edited or regenerated."""
+
+    __tablename__ = "draft_section_locks"
+    __table_args__ = (Index("ix_draft_section_locks_draft", "draft_id", "section_key"),)
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    draft_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_documents.id", ondelete="CASCADE"), index=True
+    )
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    section_key: Mapped[str] = mapped_column(String(60))
+    locked_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    locked_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    unlocked_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    unlocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

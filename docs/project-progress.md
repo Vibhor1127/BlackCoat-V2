@@ -1027,3 +1027,84 @@ Lexical abstention improved from 1.0 to 0.1538 and coverage from 0.0 to 0.8462. 
 **Checks.** Backend full suite and Ruff are recorded after the final test fix; frontend lint, typecheck, 27 Vitest tests and production build passed. PostgreSQL migration/concurrency verification could not rerun because the local PostgreSQL ports were closed; prior verification on the same migration head remains historical evidence only.
 
 **Outstanding blockers.** Authorized Taxonation responses and blinded review; professionally reviewed reference answers/labels; authentic judgments; Income Tax and other missing statutory corpora with professional review; local PostgreSQL/pgvector for semantic/hybrid reruns; training/owner authorization; full real pointer/keyboard browser verification.
+
+## 19 December 2026 — complete document understanding, appeal intelligence and editable draft workspace
+
+**P0 verification.** Branch `feat/m1-application-foundation`, HEAD `2b723e0` in sync with origin,
+clean working tree at start. Full backend suite, Ruff and frontend checks rerun after this slice.
+Remote Application CI trigger not available from this environment (no `gh` CLI); the workflow
+still requires `workflow_dispatch` or a pull request to `main` per the earlier observation, so a
+branch push alone may not create a run. No CI result is claimed for this commit.
+
+**Priority 1 — complete document understanding (ADR 0038).** `backend/blackcoat/matter_understanding.py`
+adds `GET /matters/{id}/processing-manifest`, `/understanding` and `/case-brief`. The manifest lists
+every document version and every page, including a version that is available without page rows and
+unreadable or uncertain OCR pages, with extraction method, extractor, confidence, processing status,
+evidence references and explicit unresolved problems. Matter understanding runs local deterministic
+notice extraction over extracted page text, extracts GSTIN/PAN/name candidates labelled
+`unverified_extraction`, and combines recorded allegations, statements, evidence links, bundles,
+validity checks, authority links and saved reconciliation runs. It reports
+`local_processing_only=true`, `external_model_used=false`, `legal_conclusions_made=false`.
+No confidential text is sent to an external model.
+
+**Priority 2 — case brief.** `GET /matters/{id}/case-brief` returns a 12-item concise overview plus
+expandable details with explicit provenance classes: departmental allegation, client-reported fact,
+documentary evidence, verified fact, staff observation, AI hypothesis and advocate-approved
+conclusion. It shows missing evidence, open investigation checklist items, potential issues and
+decisions needing advocate approval, and preserves page references through the manifest.
+
+**Priorities 3 and 4 — GST and Income Tax appeal intelligence.** Migration `20261218_0026` adds
+`remedy_assessments`, `delay_condonation_records` and `pre_deposit_records` (55 tables total).
+`backend/blackcoat/appeal_intelligence.py` adds `/matters/{id}/appeal-intelligence` routes:
+possible procedural branches per regime (GST; separate `income_tax_1961` and `income_tax_2025`),
+remedy assessments that are never auto-selected (advocate decision needs professional authority and
+`expected_version`), delay-condonation records with calendar delay days and explicit missing
+information (no invented cause or affidavit fact; limitation stays `not_concluded`, no presumption
+that rectification extends limitation), and exact Decimal pre-deposit records by tax head and
+component. Because the pre-deposit rate/limit/conditions are not professionally verified in the
+governed corpus, the calculation returns `blocked` with the missing authority named (for example
+CGST Act 2017 s. 107(6)). No practitioner statement is hard-coded as law.
+
+**Priorities 5, 6 and 7 — editable draft workspace and consistency verification.**
+`backend/blackcoat/drafting_workspace.py` adds paragraph edits (new immutable revision; earlier
+approved revision invalidated and old approved export refused with 409), section regeneration,
+persistent section locks that block edit/regeneration until unlocked, revision comparison,
+`returned_to_staff` review decision, and `section_locks` in the draft view.
+`backend/blackcoat/draft_consistency.py` runs inside `verify_draft_revision` and blocks approval on:
+multiple GSTINs/PANs, a stated FY/AY not recorded in the matter, a currency amount absent from the
+recorded reconciliation/source record, out-of-order statement-of-facts dates, prayer relief that
+does not match the draft type, liability-admission language, or a missing annexure reference.
+Independent authority verification is unchanged and combined with these consistency blockers.
+
+**Priority 8 — synthetic fixtures.** `data/evaluation/synthetic_matter_scenarios_v2.json` records the
+eight reusable synthetic matters (labelled synthetic, no authentic authority). Existing end-to-end
+workflow tests and new negative tests cover invalidation, locks, wrong figures/year, wrong prayer,
+unsupported quotation and contradictory new evidence.
+
+**Priority 9 — TaxOS integration readiness.** `docs/taxos-integration-contract.md` records the draft
+contract (identifiers, idempotency, authorization, privacy, event schemas, errors). No TaxOS code
+was touched and no integration endpoints exist yet.
+
+**Priority 10 — lawful source acquisition research.** `data/legal_sources/acquisition_research_2026-12-18.json`
+records official URLs, public access, format and reuse notes for the Income-tax Act 1961, Income-tax
+Rules 1962, Income-tax Act 2025, UP GST Act/Rules, IGST Rules, CBIC notifications/circulars and
+official judgment sources, plus two AWS Open Data judgment datasets (CC BY 4.0 candidate mirrors,
+provenance review pending). No access control was bypassed and no legal source was ingested in this
+slice. The UP GST Rules consolidated text and a current IGST Rules text were not verified; India
+Code reuse is restricted. Manual acquisition and professional review remain required.
+
+**Known limits in this slice.** The new backend routes are not yet wired into the React workspace.
+Point-wise paragraph approval (as distinct from whole-revision approval) and full prayer/relief
+reconciliation against every reconciliation line remain partial. Draft types still include the
+existing deterministic skeletons; the deterministic path is not claimed as client-ready generative
+drafting quality. Pre-deposit and limitation calculations stay blocked until sources are verified.
+
+**Verification results for this slice (19 December 2026).** Backend: 368 tests collected;
+363 passed and 5 PostgreSQL concurrency tests skipped on SQLite; coverage 89.36% (85% gate);
+Ruff check and format clean on `backend`. The 5 concurrency tests passed separately against
+WSL PostgreSQL 17 on 127.0.0.1:55433. `scripts/verify_postgres_migrations.py` passed on the
+same instance after updating the expected head to `20261218_0026`: upgrade with 58 tables and
+no drift, downgrade to base, second upgrade, upgrade from 0020 with data preserved, constraints
+and indexes, concurrent job claims, and PostgreSQL FTS. Frontend: lint, typecheck, 27 Vitest
+tests and production build passed. Remote Application CI was not triggered by this environment
+(no `gh` CLI; workflow triggers only on `workflow_dispatch` or a pull request to `main`).

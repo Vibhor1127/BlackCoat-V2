@@ -1,0 +1,165 @@
+{
+  "recorded_on": "2026-12-18",
+  "method": "Official-host research only. No access control, paywall or CAPTCHA was bypassed. No document was ingested by this research.",
+  "items": [
+    {
+      "name": "Income-tax Act, 1961 consolidated text",
+      "official_source": "Income Tax Department",
+      "landing_url": "https://www.incometaxindia.gov.in/Pages/acts/income-tax-act.aspx",
+      "document_urls": [
+        "https://incometaxindia.gov.in/Documents/income-tax-act-1961-as-amended-by-finance-act-2025.pdf"
+      ],
+      "format": ["html", "pdf"],
+      "public_access": "public_landing_and_pdf_no_login",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "requires_manual_download_and_hash_pin"
+    },
+    {
+      "name": "Income-tax Rules, 1962",
+      "official_source": "Income Tax Department",
+      "landing_url": "https://www.incometaxindia.gov.in/income-tax-rules",
+      "format": ["html", "pdf"],
+      "public_access": "public_landing_and_pdf_no_login",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "requires_manual_download_and_hash_pin"
+    },
+    {
+      "name": "Income-tax Act, 2025",
+      "official_source": "Income Tax Department and Gazette of India",
+      "landing_url": "https://incometaxindia.gov.in/en/income-tax-act-2025",
+      "document_urls": [
+        "https://egazette.gov.in/WriteReadData/2025/265620.pdf"
+      ],
+      "format": ["html", "pdf"],
+      "public_access": "public_landing_and_gazette_pdf",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "requires_manual_download_hash_pin_and_separate_regime_setup"
+    },
+    {
+      "name": "Uttar Pradesh Goods and Services Tax Act, 2017",
+      "official_source": "UP State Tax Department / India Code",
+      "landing_url": "https://indiacode.nic.in/handle/123456789/15617?view_type=browse&sam_handle=123456789/2510",
+      "document_urls": [
+        "https://upload.indiacode.nic.in/showfile?actid=AC_UP_88_448_00001_00001_1601884306960&filename=english_1_of_2017.pdf&type=actfile"
+      ],
+      "format": ["pdf"],
+      "public_access": "public_direct_pdf",
+      "reuse_licence": "India Code copyright policy restricts reuse without permission; permission must be confirmed",
+      "acquisition_status": "requires_manual_download_hash_pin_and_licence_review"
+    },
+    {
+      "name": "Uttar Pradesh Goods and Services Tax Rules, 2017",
+      "official_source": "UP State Tax Department",
+      "landing_url": "https://comtax.up.nic.in/en/gst-acts-manuals.html",
+      "alternative_landing_url": "http://comtax.up.nic.in/gsthome/en/acts-rules.html",
+      "document_urls": [
+        "https://comtax.up.nic.in/GSThome/Notification/English/NOti_no_819_eng.pdf"
+      ],
+      "format": ["pdf_notifications"],
+      "public_access": "public_direct_pdf",
+      "reuse_licence": "not_verified",
+      "notes": "No single consolidated current official text was verified. Amendments appear as separate dated notifications; manual consolidation check is required.",
+      "acquisition_status": "requires_manual_consolidation_verification"
+    },
+    {
+      "name": "Integrated Goods and Services Tax Rules, 2017",
+      "official_source": "CBIC Tax Information",
+      "landing_url": "https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/igst_rules/documents/integrated_goods_and_services_tax_rules_2017_31_december_2018.html",
+      "format": ["html"],
+      "public_access": "public_page",
+      "reuse_licence": "not_verified",
+      "notes": "Located compilation shows last updated 31 December 2018. Later amendments need separate verification.",
+      "acquisition_status": "requires_manual_download_and_amendment_check"
+    },
+    {
+      "name": "CBIC GST notifications and circulars",
+      "official_source": "CBIC",
+      "landing_urls": [
+        "https://cbic-gst.gov.in/central-tax-notifications.html",
+        "https://cbic-gst.gov.in/integrated-tax-notifications.html",
+        "https://cbic-gst.gov.in/circulars-cgst.html",
+        "https://taxinformation.cbic.gov.in/"
+      ],
+      "format": ["html", "pdf"],
+      "public_access": "public_listing_and_documents",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "requires_selective_manual_acquisition_by_issue"
+    },
+    {
+      "name": "Supreme Court of India judgments",
+      "official_source": "Supreme Court of India",
+      "landing_urls": [
+        "https://www.sci.gov.in/judgements-case-no/",
+        "https://www.sci.gov.in/judgements-judgement-date/",
+        "https://www.sci.gov.in/free-text-judgements/"
+      ],
+      "format": ["search_pages", "pdf_judgments"],
+      "public_access": "public_search_and_documents",
+      "reuse_licence": "website policy requires source acknowledgement; third-party material excluded",
+      "acquisition_status": "manual_case_selection_and_hash_pin"
+    },
+    {
+      "name": "eCourts High Court services",
+      "official_source": "eCourts",
+      "landing_urls": [
+        "https://hcservices.ecourts.gov.in/",
+        "https://services.ecourts.gov.in/ecourtindia_v6?p=courtorder"
+      ],
+      "format": ["pdf_orders"],
+      "public_access": "public_form_requires_captcha_no_bypass",
+      "reuse_licence": "copyright policy permits reproduction with prominent source acknowledgement subject to third-party rights",
+      "acquisition_status": "manual_only_no_automation"
+    },
+    {
+      "name": "Income Tax Appellate Tribunal orders",
+      "official_source": "ITAT",
+      "landing_url": "https://itat.gov.in/judicial/tribunalorders",
+      "format": ["pdf_orders"],
+      "public_access": "public_search_requires_captcha_no_bypass",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "manual_only_no_automation"
+    },
+    {
+      "name": "GSTAT orders and e-journals",
+      "official_source": "GSTAT",
+      "landing_urls": ["https://gstat.gov.in/orders", "https://gstat.gov.in/e-journals"],
+      "format": ["search_pages", "pdf_ejournals"],
+      "public_access": "orders_require_captcha_no_bypass_ejournal_public_pdf",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "manual_case_selection_and_hash_pin"
+    },
+    {
+      "name": "Allahabad High Court eLegalix",
+      "official_source": "Allahabad High Court",
+      "landing_urls": [
+        "https://elegalix.allahabadhighcourt.in/elegalix/StartWebSearch.do",
+        "https://allahabadhighcourt.in/jo.htm"
+      ],
+      "format": ["search_pages", "judgment_documents"],
+      "public_access": "public_search_no_captcha_confirmed",
+      "reuse_licence": "not_verified",
+      "acquisition_status": "manual_case_selection_and_hash_pin"
+    },
+    {
+      "name": "Indian High Court Judgments open dataset",
+      "official_source": "AWS Open Data Registry (eCourts-derived)",
+      "landing_url": "https://registry.opendata.aws/indian-high-court-judgments/",
+      "format": ["pdf", "json", "parquet", "bulk_archives"],
+      "public_access": "public_open_dataset",
+      "reuse_licence": "CC BY 4.0 per registry listing",
+      "notes": "Open mirror, not a substitute for the official court record. Verify current metadata and provenance before any use.",
+      "acquisition_status": "candidate_dataset_provenance_and_freshness_review_pending"
+    },
+    {
+      "name": "Indian Supreme Court Judgments open dataset",
+      "official_source": "AWS Open Data Registry",
+      "landing_url": "https://registry.opendata.aws/indian-supreme-court-judgments/",
+      "format": ["pdf", "metadata"],
+      "public_access": "public_open_dataset",
+      "reuse_licence": "CC BY 4.0 per registry listing",
+      "notes": "Open mirror; verify provenance and current metadata before reliance.",
+      "acquisition_status": "candidate_dataset_provenance_review_pending"
+    }
+  ],
+  "legal_accuracy_claims": "none; no legal source was ingested or professionally reviewed by this record"
+}

@@ -25,6 +25,7 @@ from sqlalchemy.orm import Session
 
 from .applicability import _jurisdiction_compatible  # noqa: PLC2701 - shared rule
 from .citations import citation_key, verify_citation
+from .draft_consistency import check_draft_consistency
 from .legal_versions import VERIFIED_STATES
 from .models import (
     AuthorityAssessment,
@@ -590,6 +591,7 @@ def verify_draft_revision(
             ],
         }
     )
+    consistency = check_draft_consistency(db, matter, revision)
     return {
         "engine": ENGINE,
         "notice": NOTICE,
@@ -608,8 +610,11 @@ def verify_draft_revision(
             if item["status"] == "withheld"
         ],
         "adverse_authorities_preserved": list(result.adverse_authorities_preserved),
-        "approval_blocked": bool(withheld),
-        "approval_blockers": list(dict.fromkeys(approval_blockers)),
+        "approval_blocked": bool(withheld) or consistency["approval_blocked"],
+        "approval_blockers": list(
+            dict.fromkeys([*approval_blockers, *consistency["approval_blockers"]])
+        ),
+        "consistency": consistency,
         "dimensions": {
             "citation_authenticity": {
                 "state": "verified"

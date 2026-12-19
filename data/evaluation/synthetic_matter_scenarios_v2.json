@@ -1,0 +1,72 @@
+{
+  "dataset": "synthetic_matter_scenarios_v2",
+  "labelled_synthetic": true,
+  "note": "Reusable synthetic matter fixtures for workflow tests only. No real taxpayer data and no authentic legal authority. Synthetic authorities must never enter the legal corpus or be cited as real law.",
+  "scenarios": [
+    {
+      "id": "gst-annual-return-clerical",
+      "title": "Annual-return clerical discrepancy",
+      "regime": "gst",
+      "proceeding": "ASMT-10 scrutiny",
+      "facts": "GSTR-9 reports the same total tax under a different tax head from GSTR-3B. Difference is a tax-head mismatch with zero revenue impact.",
+      "expected_checks": ["clerical_candidate_classification", "no_liability_admission", "reconcile_before_reply"]
+    },
+    {
+      "id": "gst-supplier-itc-amendment",
+      "title": "Supplier ITC amendment",
+      "regime": "gst",
+      "proceeding": "Show-cause notice on ITC mismatch",
+      "facts": "Supplier amended invoice value from Rs 100 to Rs 2 in a later period; recipient claimed original ITC.",
+      "expected_checks": ["supplier_amendment_lineage", "period_preservation", "no_liability_admission"]
+    },
+    {
+      "id": "gst-itc-mismatch-missing-evidence",
+      "title": "ITC mismatch with missing evidence",
+      "regime": "gst",
+      "proceeding": "ASMT-10 scrutiny",
+      "facts": "GSTR-2B shows a lower value than the purchase register. Purchase invoices for two suppliers are missing.",
+      "expected_checks": ["missing_documents_flagged", "missing_information_listed", "no_liability_admission"]
+    },
+    {
+      "id": "gst-wrong-taxpayer-details",
+      "title": "Wrong taxpayer details in notice",
+      "regime": "gst",
+      "proceeding": "DRC-01 show-cause notice",
+      "facts": "The notice carries a different GSTIN and a different financial year from the assessed taxpayer. Validity is not concluded; professional review is required.",
+      "expected_checks": ["identity_inconsistency_check", "wrong_gstin_investigation", "validity_not_concluded"]
+    },
+    {
+      "id": "gst-ex-parte-order",
+      "title": "Ex parte order after no hearing",
+      "regime": "gst",
+      "proceeding": "DRC-07 summary order",
+      "facts": "The order records that no reply or hearing happened while the record shows a reply was submitted. No notice is declared invalid automatically.",
+      "expected_checks": ["opportunity_of_hearing_investigation", "rectification_vs_appeal_record", "delay_condonation_if_appeal"]
+    },
+    {
+      "id": "gst-delay-condonation",
+      "title": "Delay-condonation investigation",
+      "regime": "gst",
+      "proceeding": "First appeal with delay",
+      "facts": "Order dated 2026-01-05 communicated on 2026-01-10, proposed filing on 2026-02-09. No cause of delay or affidavit facts are invented.",
+      "expected_checks": ["calendar_delay_days", "missing_reasons_flagged", "limitation_not_concluded"]
+    },
+    {
+      "id": "gst-eway-bill-dispute",
+      "title": "E-way bill dispute",
+      "regime": "gst",
+      "proceeding": "Detention and penalty",
+      "facts": "E-way bill expired during transit and goods were intercepted. Investigation only; no liability admitted.",
+      "expected_checks": ["notice_classification", "evidence_bundle_binding", "no_liability_admission"]
+    },
+    {
+      "id": "income-tax-unexplained-bank-credits",
+      "title": "Income Tax unexplained bank credits",
+      "regime": "income_tax_1961",
+      "proceeding": "Scrutiny on bank credits",
+      "facts": "Synthetic bank credits exceed declared income; narrations are candidates only and taxability is not determined.",
+      "expected_checks": ["bank_credit_investigation", "classification_is_not_taxability", "no_liability_admission"]
+    }
+  ],
+  "no_legal_accuracy_claim": true
+}

@@ -34,6 +34,10 @@ EXPECTED_TABLES = {
     "interview_questions",
     "interview_statements",
     "statement_evidence",
+    "remedy_assessments",
+    "delay_condonation_records",
+    "pre_deposit_records",
+    "draft_section_locks",
 }
 
 

@@ -35,6 +35,7 @@ from .models import (
     DraftDocument,
     DraftParagraph,
     DraftRevision,
+    DraftSectionLock,
     EvidenceBundle,
     EvidenceBundleItem,
     FindingEvidence,
@@ -221,7 +222,7 @@ class DraftCreate(BaseModel):
 
 
 class DraftReviewRequest(BaseModel):
-    decision: Literal["advocate_approved", "changes_requested", "rejected"]
+    decision: Literal["advocate_approved", "changes_requested", "rejected", "returned_to_staff"]
     note: str = Field(min_length=5, max_length=8000)
     expected_content_sha256: str = Field(min_length=64, max_length=64)
 
@@ -1024,6 +1025,12 @@ def _draft_view(db: DbDependency, draft: DraftDocument) -> dict[str, Any]:
         )
     latest = result_revisions[-1] if result_revisions else None
     effective_status = latest["status"] if latest else "preliminary_skeleton"
+    locks = db.scalars(
+        select(DraftSectionLock).where(
+            DraftSectionLock.draft_id == draft.id,
+            DraftSectionLock.unlocked_at.is_(None),
+        )
+    ).all()
     return {
         "id": draft.id,
         "matter_id": draft.matter_id,
@@ -1036,6 +1043,15 @@ def _draft_view(db: DbDependency, draft: DraftDocument) -> dict[str, Any]:
         "created_at": draft.created_at,
         "updated_at": draft.updated_at,
         "source_snapshot_sha256": snapshot["sha256"],
+        "section_locks": [
+            {
+                "id": lock.id,
+                "section_key": lock.section_key,
+                "locked_by_id": lock.locked_by_id,
+                "locked_at": lock.locked_at,
+            }
+            for lock in locks
+        ],
         "filing_ready": False,
         "filing_permitted": False,
         "notice": (
