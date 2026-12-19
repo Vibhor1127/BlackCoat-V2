@@ -324,6 +324,17 @@ def _normalise_deterministic(
         ): item["id"]
         for item in packet.get("evidence_references", [])
     }
+    binding = packet.get("_binding", {})
+    # Deterministic paragraphs carry stored record ids; the case packet and the
+    # scoring contract use the short model-facing aliases.
+    finding_alias = {
+        str(record_id): alias for alias, record_id in binding.get("findings", {}).items()
+    }
+    authority_alias = {
+        str(details.get("link_id")): alias
+        for alias, details in binding.get("authorities", {}).items()
+        if isinstance(details, dict) and details.get("link_id")
+    }
     step_map = {
         "FACT": "FACT",
         "EVIDENCE": "EVIDENCE",
@@ -350,10 +361,14 @@ def _normalise_deterministic(
                 "section_key": paragraph["section_key"],
                 "chain_step": step_map.get(paragraph.get("chain_step", ""), "ARGUMENT"),
                 "text": paragraph.get("text", ""),
-                "finding_ids": [str(item) for item in paragraph.get("finding_ids", [])],
+                "finding_ids": [
+                    finding_alias.get(str(item), str(item))
+                    for item in paragraph.get("finding_ids", [])
+                ],
                 "evidence_ids": list(dict.fromkeys(evidence_ids)),
                 "authority_link_ids": [
-                    str(item) for item in paragraph.get("authority_link_ids", [])
+                    authority_alias.get(str(item), str(item))
+                    for item in paragraph.get("authority_link_ids", [])
                 ],
                 "unresolved": ["blocked"] if paragraph.get("blocked") else [],
             }

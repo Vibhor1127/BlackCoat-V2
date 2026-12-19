@@ -19,6 +19,7 @@ from typing import Any
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from .auth import CsrfProtection, CurrentUser, DbDependency
 from .config import Settings, get_settings
@@ -68,7 +69,7 @@ from .models import (
 )
 from .nim import NvidiaNimProvider, derive_privacy_secret
 from .permissions import MatterAction
-from .privacy import DatabaseMappingStore, PrivacyGateway
+from .privacy import DatabaseMappingStore, PrivacyError, PrivacyGateway
 
 router = APIRouter(prefix="/matters/{matter_id}", tags=["hybrid-generation"])
 
@@ -103,6 +104,24 @@ ADMISSION_RE = re.compile(
     r"(?i)\b(?:admit(?:s|ted)?\s+(?:the\s+)?liability|liable to pay\s+"
     r"(?:Rs\.?|INR|₹)?\s*[0-9]|hereby concedes?\s+the\s+demand|concedes?\s+liability)\b"
 )
+OUTPUT_KEYS = {
+    "status",
+    "title",
+    "sections",
+    "issues_addressed",
+    "relief_requested",
+    "unresolved_fields",
+}
+SECTION_KEYS = {"section_key", "heading", "paragraphs"}
+PARAGRAPH_KEYS = {
+    "chain_step",
+    "text",
+    "finding_ids",
+    "evidence_ids",
+    "authority_link_ids",
+    "unresolved",
+}
+UNRESOLVED_FIELD_KEYS = {"field", "reason", "blocking"}
 
 OUTPUT_SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -889,6 +908,154 @@ def verify_generated_output(
         "contradiction_count": 0,
     }
 
+    def check_text_content(
+        text: str,
+        *,
+        section_key: str,
+        index: int | None,
+        label: str = "Paragraph",
+    ) -> list[str]:
+        """Apply narrative, figure, date, identity and citation checks to text."""
+        found_dates: list[str] = []
+        for pattern in DATE_RES:
+            for match in pattern.finditer(text):
+                parsed_date = _parse_date(match)
+                if parsed_date is not None:
+                    found_dates.append(parsed_date)
+        if _admission_found(text):
+            counters["contradiction_count"] += 1
+            _issue(
+                issues,
+                "unauthorized_liability_admission",
+                f"{label} appears to admit liability.",
+                section=section_key,
+                paragraph=index,
+            )
+        for date_value in sorted(set(found_dates)):
+            if allowed_dates and date_value not in allowed_dates:
+                counters["altered_date_count"] += 1
+                _issue(
+                    issues,
+                    "altered_date",
+                    f"Date {date_value} does not come from the packet.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for match in PERIOD_RE.finditer(text):
+            for token in _period_tokens(match.group(1)):
+                if recorded_periods and token not in recorded_periods:
+                    counters["altered_date_count"] += 1
+                    _issue(
+                        issues,
+                        "altered_period",
+                        f"Period FY/AY {token} is not recorded in the packet.",
+                        section=section_key,
+                        paragraph=index,
+                    )
+        for ref in extract_financial_references(text):
+            counters["financial_reference_count"] += 1
+            if allowed_figures and ref.amount not in allowed_figures:
+                counters["financial_mismatch_count"] += 1
+                _issue(
+                    issues,
+                    "altered_figure",
+                    f"Amount {ref.raw} is not a packet figure.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for match in BARE_AMOUNT_RE.finditer(text):
+            raw_number = match.group(1)
+            normalised = _normalise_number(raw_number)
+            if normalised in allowed_numbers:
+                continue
+            if re.fullmatch(r"(?:19|20)\d{2}", normalised):
+                continue
+            if any(
+                match.start() >= date_span[0] and match.end() <= date_span[1]
+                for date_span in (m.span() for pattern in DATE_RES for m in pattern.finditer(text))
+            ):
+                continue
+            if allowed_figures and Decimal(normalised) in allowed_figures:
+                continue
+            counters["financial_reference_count"] += 1
+            counters["financial_mismatch_count"] += 1
+            _issue(
+                issues,
+                "altered_figure",
+                f"Number {raw_number} is not traceable to the packet.",
+                section=section_key,
+                paragraph=index,
+            )
+        for token in GSTIN_RE.findall(text):
+            if token not in allowed_gstins:
+                counters["identity_mismatch_count"] += 1
+                _issue(
+                    issues,
+                    "incorrect_party_identity",
+                    f"GSTIN {token} is not the packet taxpayer identity.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for token in PAN_RE.findall(text):
+            if token not in allowed_pans:
+                counters["identity_mismatch_count"] += 1
+                _issue(
+                    issues,
+                    "incorrect_party_identity",
+                    f"PAN {token} is not the packet taxpayer identity.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for match in STATUTE_REF_RE.finditer(text):
+            counters["citation_reference_count"] += 1
+            token = re.sub(r"[^a-z0-9]", "", match.group(0).casefold())
+            if token not in allowed_statute_refs:
+                counters["citation_hallucination_count"] += 1
+                _issue(
+                    issues,
+                    "citation_hallucination",
+                    f"Statutory reference '{match.group(0).strip()}' is not in "
+                    "packet authority text.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for match in CASE_NAME_RE.finditer(text):
+            counters["citation_reference_count"] += 1
+            name = _normalise_legal_text(f"{match.group(1)} v {match.group(2)}")
+            if name not in allowed_case_text:
+                counters["citation_hallucination_count"] += 1
+                _issue(
+                    issues,
+                    "citation_hallucination",
+                    f"Case name '{match.group(0)}' is not in packet authority text.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for match in CASE_CITATION_RE.finditer(text):
+            counters["citation_reference_count"] += 1
+            token = _normalise_legal_text(match.group(0))
+            if token not in allowed_case_text:
+                counters["citation_hallucination_count"] += 1
+                _issue(
+                    issues,
+                    "citation_hallucination",
+                    f"Neutral citation '{match.group(0)}' is not in packet authority text.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        for token in _act_year_tokens(text):
+            counters["citation_reference_count"] += 1
+            if token not in allowed_act_years:
+                counters["citation_hallucination_count"] += 1
+                _issue(
+                    issues,
+                    "incorrect_statutory_version",
+                    f"Statutory reference '{token}' is not supported by packet authority text.",
+                    section=section_key,
+                    paragraph=index,
+                )
+        return found_dates
+
     def paragraph_metrics() -> dict[str, Any]:
         return {
             "paragraph_count": 0,
@@ -906,6 +1073,13 @@ def verify_generated_output(
         _issue(issues, "schema_invalid", "Model output is not a JSON object.")
         return _verification_result(packet, issues, counters, paragraph_metrics())
 
+    extra_output_keys = sorted(str(key) for key in set(output) - OUTPUT_KEYS)
+    if extra_output_keys:
+        _issue(
+            issues,
+            "schema_invalid",
+            "Output contains unsupported keys: " + ", ".join(extra_output_keys),
+        )
     if output.get("status") not in {"draft", "abstain"}:
         _issue(issues, "schema_invalid", "Output status must be draft or abstain.")
     if output.get("status") == "abstain":
@@ -933,6 +1107,21 @@ def verify_generated_output(
     for item in unresolved_fields:
         if not isinstance(item, dict) or not isinstance(item.get("field"), str):
             _issue(issues, "schema_invalid", "Each unresolved field needs field/reason/blocking.")
+            continue
+        if not (
+            item["field"].strip()
+            and isinstance(item.get("reason"), str)
+            and item["reason"].strip()
+            and isinstance(item.get("blocking"), bool)
+        ):
+            _issue(issues, "schema_invalid", "Each unresolved field needs field/reason/blocking.")
+        extra_unresolved_keys = sorted(str(key) for key in set(item) - UNRESOLVED_FIELD_KEYS)
+        if extra_unresolved_keys:
+            _issue(
+                issues,
+                "schema_invalid",
+                "Unresolved field contains unsupported keys: " + ", ".join(extra_unresolved_keys),
+            )
     if not isinstance(sections, list) or not sections:
         _issue(issues, "schema_invalid", "sections must be a non-empty list.")
         sections = []
@@ -952,9 +1141,22 @@ def verify_generated_output(
         section_key = section.get("section_key")
         heading = section.get("heading")
         paragraphs = section.get("paragraphs")
-        if not isinstance(section_key, str) or not isinstance(heading, str):
-            _issue(issues, "schema_invalid", "Section needs a string section_key and heading.")
+        if not isinstance(section_key, str) or not isinstance(heading, str) or not heading.strip():
+            _issue(
+                issues,
+                "schema_invalid",
+                "Section needs a non-empty string section_key and heading.",
+            )
             continue
+        extra_section_keys = sorted(str(key) for key in set(section) - SECTION_KEYS)
+        if extra_section_keys:
+            _issue(
+                issues,
+                "schema_invalid",
+                "Section contains unsupported keys: " + ", ".join(extra_section_keys),
+                section=section_key,
+            )
+        check_text_content(heading, section_key=section_key, index=None, label="Section heading")
         if section_key not in allowed_sections:
             _issue(
                 issues,
@@ -1004,6 +1206,15 @@ def verify_generated_output(
                     paragraph=index,
                 )
                 continue
+            extra_paragraph_keys = sorted(str(key) for key in set(paragraph) - PARAGRAPH_KEYS)
+            if extra_paragraph_keys:
+                _issue(
+                    issues,
+                    "paragraph_schema_invalid",
+                    "Paragraph contains unsupported keys: " + ", ".join(extra_paragraph_keys),
+                    section=section_key,
+                    paragraph=index,
+                )
             finding_ids = [item for item in raw_finding_ids if item.strip()]
             evidence_ids = [item for item in raw_evidence_ids if item.strip()]
             authority_ids = [item for item in raw_authority_ids if item.strip()]
@@ -1134,152 +1345,26 @@ def verify_generated_output(
                 prayer_texts.append(text)
                 prayer_finding_ids |= set(finding_ids)
 
-            # Text-level checks: admissions, figures, dates, identities, citations.
-            if _admission_found(text):
-                counters["contradiction_count"] += 1
-                _issue(
-                    issues,
-                    "unauthorized_liability_admission",
-                    "Paragraph appears to admit liability.",
-                    section=section_key,
-                    paragraph=index,
-                )
-            found_dates: list[str] = []
-            for pattern in DATE_RES:
-                for match in pattern.finditer(text):
-                    parsed_date = _parse_date(match)
-                    if parsed_date is not None:
-                        found_dates.append(parsed_date)
-            for date_value in sorted(set(found_dates)):
-                if allowed_dates and date_value not in allowed_dates:
-                    counters["altered_date_count"] += 1
-                    _issue(
-                        issues,
-                        "altered_date",
-                        f"Date {date_value} does not come from the packet.",
-                        section=section_key,
-                        paragraph=index,
-                    )
+            found_dates = check_text_content(
+                text, section_key=section_key, index=index, label="Paragraph"
+            )
             if section_key == "statement_of_facts":
                 unique_dates = sorted(set(found_dates))
                 if len(unique_dates) == 1:
                     fact_dates.append((index, unique_dates[0]))
-            for match in PERIOD_RE.finditer(text):
-                for token in _period_tokens(match.group(1)):
-                    if recorded_periods and token not in recorded_periods:
-                        counters["altered_date_count"] += 1
-                        _issue(
-                            issues,
-                            "altered_period",
-                            f"Period FY/AY {token} is not recorded in the packet.",
-                            section=section_key,
-                            paragraph=index,
-                        )
-            for ref in extract_financial_references(text):
-                counters["financial_reference_count"] += 1
-                if allowed_figures and ref.amount not in allowed_figures:
-                    counters["financial_mismatch_count"] += 1
-                    _issue(
-                        issues,
-                        "altered_figure",
-                        f"Amount {ref.raw} is not a packet figure.",
-                        section=section_key,
-                        paragraph=index,
-                    )
-            for match in BARE_AMOUNT_RE.finditer(text):
-                raw_number = match.group(1)
-                normalised = _normalise_number(raw_number)
-                if normalised in allowed_numbers:
-                    continue
-                if re.fullmatch(r"(?:19|20)\d{2}", normalised):
-                    continue
-                if any(
-                    match.start() >= date_span[0] and match.end() <= date_span[1]
-                    for date_span in (
-                        m.span() for pattern in DATE_RES for m in pattern.finditer(text)
-                    )
-                ):
-                    continue
-                if allowed_figures and Decimal(normalised) in allowed_figures:
-                    continue
-                counters["financial_reference_count"] += 1
-                counters["financial_mismatch_count"] += 1
-                _issue(
-                    issues,
-                    "altered_figure",
-                    f"Number {raw_number} is not traceable to the packet.",
-                    section=section_key,
-                    paragraph=index,
-                )
-            for token in GSTIN_RE.findall(text):
-                if token not in allowed_gstins:
-                    counters["identity_mismatch_count"] += 1
-                    _issue(
-                        issues,
-                        "incorrect_party_identity",
-                        f"GSTIN {token} is not the packet taxpayer identity.",
-                        section=section_key,
-                        paragraph=index,
-                    )
-            for token in PAN_RE.findall(text):
-                if token not in allowed_pans:
-                    counters["identity_mismatch_count"] += 1
-                    _issue(
-                        issues,
-                        "incorrect_party_identity",
-                        f"PAN {token} is not the packet taxpayer identity.",
-                        section=section_key,
-                        paragraph=index,
-                    )
-            for match in STATUTE_REF_RE.finditer(text):
-                counters["citation_reference_count"] += 1
-                token = re.sub(r"[^a-z0-9]", "", match.group(0).casefold())
-                if token not in allowed_statute_refs:
-                    counters["citation_hallucination_count"] += 1
-                    _issue(
-                        issues,
-                        "citation_hallucination",
-                        f"Statutory reference '{match.group(0).strip()}' is not in "
-                        "packet authority text.",
-                        section=section_key,
-                        paragraph=index,
-                    )
-            for match in CASE_NAME_RE.finditer(text):
-                counters["citation_reference_count"] += 1
-                name = _normalise_legal_text(f"{match.group(1)} v {match.group(2)}")
-                if name not in allowed_case_text:
-                    counters["citation_hallucination_count"] += 1
-                    _issue(
-                        issues,
-                        "citation_hallucination",
-                        f"Case name '{match.group(0)}' is not in packet authority text.",
-                        section=section_key,
-                        paragraph=index,
-                    )
-            for match in CASE_CITATION_RE.finditer(text):
-                counters["citation_reference_count"] += 1
-                token = _normalise_legal_text(match.group(0))
-                if token not in allowed_case_text:
-                    counters["citation_hallucination_count"] += 1
-                    _issue(
-                        issues,
-                        "citation_hallucination",
-                        f"Neutral citation '{match.group(0)}' is not in packet authority text.",
-                        section=section_key,
-                        paragraph=index,
-                    )
-            for token in _act_year_tokens(text):
-                counters["citation_reference_count"] += 1
-                if token not in allowed_act_years:
-                    counters["citation_hallucination_count"] += 1
-                    _issue(
-                        issues,
-                        "incorrect_statutory_version",
-                        f"Statutory reference '{token}' is not supported by packet authority text.",
-                        section=section_key,
-                        paragraph=index,
-                    )
 
+    if isinstance(title, str) and title.strip():
+        check_text_content(title, section_key="title", index=None, label="Title")
+    for item in relief_requested:
+        check_text_content(item, section_key="prayer", index=None, label="Relief requested")
+    for item in unresolved_fields:
+        if isinstance(item, dict):
+            check_text_content(
+                f"{item.get('field', '')} {item.get('reason', '')}".strip(),
+                section_key="unresolved_fields",
+                index=None,
+                label="Unresolved field",
+            )
     for section_key in required_sections:
         if section_key not in present_sections:
             _issue(
@@ -1439,24 +1524,34 @@ def _verification_result(
     }
 
 
+def _restore_gateway_value(value: Any, gateway: PrivacyGateway, matter_id: str) -> Any:
+    if isinstance(value, str):
+        return gateway.restore(value, matter_id=matter_id, strict=True)
+    if isinstance(value, list):
+        return [_restore_gateway_value(item, gateway, matter_id) for item in value]
+    if isinstance(value, dict):
+        restored: dict[str, Any] = {}
+        for key, item in value.items():
+            restored_key = (
+                gateway.restore(key, matter_id=matter_id, strict=True)
+                if isinstance(key, str)
+                else key
+            )
+            restored[restored_key] = _restore_gateway_value(item, gateway, matter_id)
+        return restored
+    return value
+
+
 def _restore_gateway_text(output: Any, gateway: PrivacyGateway | None, matter_id: str) -> Any:
-    if gateway is None or not isinstance(output, dict):
+    """Restore matter-owned placeholders across every string in the proposal.
+
+    Strict ownership applies to titles, headings, relief and unresolved-field
+    text as well as paragraphs. A placeholder from another matter (or an
+    unknown placeholder) fails closed and rejects the model output.
+    """
+    if gateway is None:
         return output
-    sections = output.get("sections")
-    if not isinstance(sections, list):
-        return output
-    for section in sections:
-        if not isinstance(section, dict):
-            continue
-        paragraphs = section.get("paragraphs")
-        if not isinstance(paragraphs, list):
-            continue
-        for paragraph in paragraphs:
-            if isinstance(paragraph, dict) and isinstance(paragraph.get("text"), str):
-                paragraph["text"] = gateway.restore(
-                    paragraph["text"], matter_id=matter_id, strict=True
-                )
-    return output
+    return _restore_gateway_value(output, gateway, matter_id)
 
 
 def run_hybrid_generation(
@@ -1529,7 +1624,7 @@ def run_hybrid_generation(
         if parsed is not None and gateway is not None:
             try:
                 parsed = _restore_gateway_text(parsed, gateway, matter.id)
-            except Exception:
+            except PrivacyError:
                 parsed = None
                 parse_error = "privacy_restore_failed"
         if parsed is None:
@@ -1700,13 +1795,16 @@ def _run_view(row: HybridGenerationRun) -> dict[str, Any]:
     }
 
 
-def _run(db: DbDependency, matter_id: str, run_id: str) -> HybridGenerationRun:
-    row = db.scalar(
-        select(HybridGenerationRun).where(
-            HybridGenerationRun.id == run_id,
-            HybridGenerationRun.matter_id == matter_id,
-        )
+def _run(
+    db: DbDependency, matter_id: str, run_id: str, *, for_update: bool = False
+) -> HybridGenerationRun:
+    query = select(HybridGenerationRun).where(
+        HybridGenerationRun.id == run_id,
+        HybridGenerationRun.matter_id == matter_id,
     )
+    if for_update:
+        query = query.with_for_update()
+    row = db.scalar(query)
     if row is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Hybrid generation proposal not found")
     return row
@@ -1851,7 +1949,9 @@ def reject_hybrid_generation(
     _csrf: CsrfProtection,
 ) -> dict[str, Any]:
     require_matter_access(db, user, matter_id, MatterAction.FINDING_WRITE)
-    row = _run(db, matter_id, run_id)
+    # Serialize with material changes and concurrent apply/reject decisions.
+    db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
+    row = _run(db, matter_id, run_id, for_update=True)
     if row.status == "applied":
         raise HTTPException(
             status.HTTP_409_CONFLICT, "An applied proposal cannot be rejected as a proposal."
@@ -1882,7 +1982,11 @@ def apply_hybrid_generation(
     _csrf: CsrfProtection,
 ) -> dict[str, Any]:
     require_matter_access(db, user, matter_id, MatterAction.FINDING_WRITE)
-    row = _run(db, matter_id, run_id)
+    # Serialize with material changes and concurrent proposal decisions. The
+    # matter row is the same lock used by material write routes, so the snapshot
+    # check and revision creation cannot interleave with a conflicting change.
+    db.scalar(select(Matter).where(Matter.id == matter_id).with_for_update())
+    row = _run(db, matter_id, run_id, for_update=True)
     if row.status != "proposed_pending_review":
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -1897,6 +2001,31 @@ def apply_hybrid_generation(
     draft = db.get(DraftDocument, row.draft_id)
     if draft is None or draft.matter_id != matter_id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Draft not found")
+    if row.template_key != draft.draft_type:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Stored proposal template does not match this draft.",
+        )
+    packet = json.loads(row.packet_json or "{}")
+    output = json.loads(row.output_json or "{}")
+    if not isinstance(packet, dict) or not isinstance(output, dict):
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Stored proposal is malformed and cannot be applied.",
+        )
+    if _packet_hash(packet) != row.packet_sha256:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Stored proposal packet failed its integrity check; regenerate before applying.",
+        )
+    # Never rely on a stored verification flag alone: re-run the deterministic
+    # verifier over the persisted packet and output at apply time.
+    reverified = verify_generated_output(packet, output, template_key=row.template_key)
+    if reverified["approval_blocked"]:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Verification failed for this proposal; it cannot be applied.",
+        )
     if draft.current_revision_number != _source_revision_number(db, row.source_revision_id):
         raise HTTPException(
             status.HTTP_409_CONFLICT,
@@ -1919,39 +2048,44 @@ def apply_hybrid_generation(
             status.HTTP_409_CONFLICT,
             "Sections are locked. Unlock the locked sections before applying a generated proposal.",
         )
-    packet = json.loads(row.packet_json or "{}")
-    output = json.loads(row.output_json or "{}")
     paragraphs_data, blockers, warnings = _proposal_paragraphs(packet, output, row)
-    new_revision = _new_revision_from_paragraphs(
-        db,
-        user,
-        draft,
-        paragraphs_data,
-        blockers,
-        warnings,
-        source_revision_id=row.source_revision_id,
-        action=f"hybrid_model_apply:{row.id}",
-    )
-    row.status = "applied"
-    row.decided_by_id = user.id
-    row.decided_at = datetime.now(UTC)
-    row.applied_revision_id = new_revision.id
-    _audit(
-        db,
-        user,
-        matter_id,
-        "drafting.hybrid_generation_applied",
-        "hybrid_generation_run",
-        row.id,
-        {
-            "draft": draft.id,
-            "source_revision": row.source_revision_id,
-            "applied_revision": new_revision.id,
-            "content_sha256": new_revision.content_sha256,
-            "model": row.model,
-        },
-    )
-    db.commit()
+    try:
+        new_revision = _new_revision_from_paragraphs(
+            db,
+            user,
+            draft,
+            paragraphs_data,
+            blockers,
+            warnings,
+            source_revision_id=row.source_revision_id,
+            action=f"hybrid_model_apply:{row.id}",
+        )
+        row.status = "applied"
+        row.decided_by_id = user.id
+        row.decided_at = datetime.now(UTC)
+        row.applied_revision_id = new_revision.id
+        _audit(
+            db,
+            user,
+            matter_id,
+            "drafting.hybrid_generation_applied",
+            "hybrid_generation_run",
+            row.id,
+            {
+                "draft": draft.id,
+                "source_revision": row.source_revision_id,
+                "applied_revision": new_revision.id,
+                "content_sha256": new_revision.content_sha256,
+                "model": row.model,
+            },
+        )
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "The draft changed concurrently; reload and retry.",
+        ) from exc
     return {**_draft_view(db, draft), "hybrid_generation": _run_view(row)}
 
 
