@@ -39,6 +39,7 @@ EXPECTED_TABLES = {
     "pre_deposit_records",
     "draft_section_locks",
     "draft_paragraph_reviews",
+    "hybrid_generation_runs",
 }
 
 

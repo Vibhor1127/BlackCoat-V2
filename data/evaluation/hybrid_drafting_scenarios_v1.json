@@ -1,0 +1,132 @@
+{
+  "evaluation_label": "verified_hybrid_drafting_v1",
+  "notice": "Synthetic evaluation only. No real taxpayer, notice, judgment or authority is represented. Writing quality and legal correctness are not measured here and require independent advocate evaluation.",
+  "scenarios": [
+    {
+      "id": "gst-itc-01",
+      "reference": "HYB-SYN-01",
+      "template_key": "gst_notice_reply",
+      "title": "Synthetic input tax credit notice reply one",
+      "jurisdiction": "India (GST)",
+      "allegation": {
+        "reference": "DRC-SYN-01",
+        "text": "Input tax credit of Rs. 18,000 was availed without proof of receipt of goods for FY 2022-23.",
+        "provision": "Section 16 CGST Act",
+        "amount": "18000.00",
+        "tax_period": "FY 2022-23"
+      },
+      "finding_fact": "The invoice, bank payment and goods receipt are on record for FY 2022-23.",
+      "issue_text": "Whether input tax credit of Rs. 18,000 can be denied when invoice, payment and goods receipt are on record for FY 2022-23.",
+      "ground_text": "The demand of Rs. 18,000 is not supported because invoice, payment and goods receipt are recorded for FY 2022-23.",
+      "remedy_text": "Set aside the demand of Rs. 18,000 and grant a personal hearing.",
+      "evidence_note": "Invoice, bank payment and goods receipt at page 1.",
+      "gst_run": {
+        "tax_period": "FY 2022-23",
+        "result": {
+          "taxable_value": "100000.00",
+          "demand": "18000.00",
+          "summary_note": "Synthetic reconciliation fixture does not certify correctness."
+        }
+      },
+      "passages": [
+        {
+          "key": "statute",
+          "source_type": "statute",
+          "title": "Synthetic CGST Act excerpt",
+          "citation": "Synthetic CGST Act excerpt (synthetic)",
+          "passage_citation": "Section 16, CGST Act (synthetic excerpt)",
+          "anchor": "s16",
+          "text": "Section 16 CGST Act synthetic excerpt: input tax credit requires invoice, payment and receipt of goods.",
+          "linked_initial": true,
+          "role": "supporting"
+        },
+        {
+          "key": "judgment",
+          "source_type": "judgment",
+          "title": "Synthetic Support v. State (2024) SYN 1",
+          "citation": "Synthetic Support v. State (2024) SYN 1",
+          "passage_citation": "Synthetic Support v. State (2024) SYN 1",
+          "anchor": "para-support",
+          "text": "Where invoice, payment and goods receipt are proved, input tax credit cannot be denied under Section 16 CGST Act 2017.",
+          "linked_initial": false,
+          "role": "supporting"
+        },
+        {
+          "key": "adverse",
+          "source_type": "judgment",
+          "title": "Synthetic Adverse v. State (2023) SYN 2",
+          "citation": "Synthetic Adverse v. State (2023) SYN 2",
+          "passage_citation": "Synthetic Adverse v. State (2023) SYN 2",
+          "anchor": "para-adverse",
+          "text": "Input tax credit was denied where goods receipt was not proved despite invoice and payment.",
+          "linked_initial": false,
+          "role": "adverse"
+        }
+      ],
+      "retrieval_query": "input tax credit invoice payment goods receipt"
+    },
+    {
+      "id": "gst-itc-02",
+      "reference": "HYB-SYN-02",
+      "template_key": "gst_notice_reply",
+      "title": "Synthetic input tax credit notice reply two",
+      "jurisdiction": "India (GST)",
+      "allegation": {
+        "reference": "DRC-SYN-02",
+        "text": "Input tax credit of Rs. 24,000 was availed without proof of receipt of goods for FY 2023-24.",
+        "provision": "Section 16 CGST Act",
+        "amount": "24000.00",
+        "tax_period": "FY 2023-24"
+      },
+      "finding_fact": "The invoice, bank payment and goods receipt are on record for FY 2023-24.",
+      "issue_text": "Whether input tax credit of Rs. 24,000 can be denied when invoice, payment and goods receipt are on record for FY 2023-24.",
+      "ground_text": "The demand of Rs. 24,000 is not supported because invoice, payment and goods receipt are recorded for FY 2023-24.",
+      "remedy_text": "Set aside the demand of Rs. 24,000 and grant a personal hearing.",
+      "evidence_note": "Invoice, bank payment and goods receipt at page 2.",
+      "gst_run": {
+        "tax_period": "FY 2023-24",
+        "result": {
+          "taxable_value": "150000.00",
+          "demand": "24000.00",
+          "summary_note": "Synthetic reconciliation fixture does not certify correctness."
+        }
+      },
+      "passages": [
+        {
+          "key": "statute",
+          "source_type": "statute",
+          "title": "Synthetic CGST Act excerpt",
+          "citation": "Synthetic CGST Act excerpt (synthetic)",
+          "passage_citation": "Section 16, CGST Act (synthetic excerpt)",
+          "anchor": "s16",
+          "text": "Section 16 CGST Act synthetic excerpt: input tax credit requires invoice, payment and receipt of goods.",
+          "linked_initial": true,
+          "role": "supporting"
+        },
+        {
+          "key": "judgment",
+          "source_type": "judgment",
+          "title": "Synthetic Support v. State (2024) SYN 1",
+          "citation": "Synthetic Support v. State (2024) SYN 1",
+          "passage_citation": "Synthetic Support v. State (2024) SYN 1",
+          "anchor": "para-support",
+          "text": "Where invoice, payment and goods receipt are proved, input tax credit cannot be denied under Section 16 CGST Act 2017.",
+          "linked_initial": false,
+          "role": "supporting"
+        },
+        {
+          "key": "adverse",
+          "source_type": "judgment",
+          "title": "Synthetic Adverse v. State (2023) SYN 2",
+          "citation": "Synthetic Adverse v. State (2023) SYN 2",
+          "passage_citation": "Synthetic Adverse v. State (2023) SYN 2",
+          "anchor": "para-adverse",
+          "text": "Input tax credit was denied where goods receipt was not proved despite invoice and payment.",
+          "linked_initial": false,
+          "role": "adverse"
+        }
+      ],
+      "retrieval_query": "input tax credit invoice payment goods receipt"
+    }
+  ]
+}

@@ -1167,3 +1167,61 @@ stay, early-hearing and additional-submission templates stay blocked by default 
 law. Application CI dispatch was not available (no `gh` CLI or token) and a branch push does not
 trigger the workflow. Lawful source ingestion remains blocked; pre-deposit and limitation
 conclusions remain blocked.
+
+## Checkpoint — verified hybrid generative drafting foundation (2026-12-19)
+
+**Hybrid pipeline.** `hybrid_generation.py` builds a deterministic case packet from reviewed
+findings, evidence links, allegations, chronology, financial runs, verified authorities and
+adverse assessments; sends an alias-only JSON packet (UUIDs and hashes replaced by short
+aliases with a server-side `_binding` map) to `nvidia/nemotron-3.5-super-vl-120b-a12b` via
+the existing NVIDIA gateway; validates strict structured output; corrects at most twice; and
+persists an immutable `HybridGenerationRun` proposal. It never writes the draft directly.
+Routes cover generate, list, get, reject and apply. Apply requires verified output, latest
+revision, unchanged snapshot and no active locks, then creates a new revision through the
+existing workspace path and normal review/approval gates.
+
+**Independent output verification.** Deterministic checks cover schema, section completeness,
+traceable finding/evidence/authority ids, current version binding, altered figures, dates and
+periods, incorrect party identity, statute/case/act-year citation hallucinations, chronology
+contradictions, liability admissions, material issue coverage, adverse-authority handling,
+prayer relief and remedy traceability. Failure after bounded correction preserves the draft;
+model approval remains impossible.
+
+**Legal knowledge graph.** `legal_graph.py` exposes read-only traversal over existing
+relational links (matter → findings → evidence → versions, findings → authority links →
+passages → source versions/sources → assessments) with adverse-authority and gap reporting.
+No Neo4j or new graph store was added; this is not Graphify's repository graph.
+
+**Learning export.** `learning_export.py` exposes `/matters/{id}/learning/export` with
+instruction-tuning, contrastive-retrieval and learning-to-rank views gated on training
+eligibility, consent, anonymization and provenance. Confidential matters are excluded by
+default; override needs approved classification. No training or fine-tuning is triggered.
+
+**Synthetic three-arm evaluation.** `scripts/evaluate_hybrid_drafting.py` and
+`data/evaluation/hybrid_drafting_scenarios_v1.json` compare deterministic, retrieval-assisted
+and verified hybrid drafting on two identical synthetic GST packets. Offline report
+`data/evaluation/hybrid_drafting_report.json`: deterministic draft completeness 0.0 (missing
+verified judicial authority), retrieval-assisted completeness 1.0 after 2 retrieval-added
+links per scenario, both with factual fidelity 1.0, unsupported claim rate 0.0, financial
+consistency 1.0, citation support 1.0, issue coverage 1.0, contradiction rate 0.0 and
+verification rejection rate 0.0. Verified hybrid arm is marked `blocked_requires_confirm_live`
+in the committed report because the live attempt stopped at the privacy gateway before the
+alias-only packet change and was not re-run; live latency, tokens and cost are **not**
+measured and no hybrid quality advantage is claimed. Writing quality and legal correctness
+remain unmeasured pending blinded advocate evaluation.
+
+**Verification in this checkpoint.** Focused backend tests: `test_hybrid_generation.py`,
+`test_legal_graph_and_learning_export.py` and `test_migrations.py` passed (12 tests including
+7 hybrid route/pipeline/verifier tests, 4 graph/export tests and 1 migration test); Ruff check passed on
+`backend` and the evaluation script; migration drift check passed after aligning the
+`decided_by_id` FK to `ON DELETE SET NULL`. Full backend suite, PostgreSQL migration and
+concurrency rerun, frontend checks and browser review were not rerun in this checkpoint.
+
+**Limits and unfinished work.** Frontend DraftingWorkspace hybrid panel and API wiring are
+not implemented; browser workflows for desktop/mobile and advocate/contributor/viewer accounts
+were not run; live NVIDIA hybrid generation and measurement are still pending; AWS Open Data
+candidate evaluation record is not added yet; Application CI dispatch remains unavailable
+(no `gh` CLI or token); legal-source acquisition for Income Tax/UP GST/IGST stays blocked;
+no main merge, deployment, TaxOS modification, confidential inference, paid overuse, training
+or autonomous filing occurred.
+

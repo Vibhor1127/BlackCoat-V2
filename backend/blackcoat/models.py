@@ -1531,3 +1531,46 @@ class DraftParagraphReview(Base):
     note: Mapped[str] = mapped_column(Text)
     reviewer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+
+
+class HybridGenerationRun(Base):
+    """Controlled generative draft proposal bound to a packet and source revision."""
+
+    __tablename__ = "hybrid_generation_runs"
+    __table_args__ = (
+        Index("ix_hybrid_generation_runs_matter", "matter_id", "created_at"),
+        Index("ix_hybrid_generation_runs_draft", "draft_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    draft_id: Mapped[str] = mapped_column(ForeignKey("draft_documents.id", ondelete="CASCADE"))
+    source_revision_id: Mapped[str] = mapped_column(
+        ForeignKey("draft_revisions.id", ondelete="CASCADE")
+    )
+    template_key: Mapped[str] = mapped_column(String(60))
+    status: Mapped[str] = mapped_column(String(40), default="proposed_pending_review")
+    packet_sha256: Mapped[str] = mapped_column(String(64))
+    source_snapshot_sha256: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(200), default="")
+    requested_model: Mapped[str] = mapped_column(String(200), default="")
+    data_category: Mapped[str] = mapped_column(String(40), default="synthetic")
+    packet_json: Mapped[str] = mapped_column(Text, default="{}")
+    output_json: Mapped[str] = mapped_column(Text, default="{}")
+    verification_json: Mapped[str] = mapped_column(Text, default="{}")
+    unresolved_json: Mapped[str] = mapped_column(Text, default="[]")
+    attempts_json: Mapped[str] = mapped_column(Text, default="[]")
+    correction_attempts: Mapped[int] = mapped_column(Integer, default=0)
+    latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0)
+    estimated_cost_usd: Mapped[str] = mapped_column(String(30), default="0.00")
+    created_by_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)
+    decided_by_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    applied_revision_id: Mapped[str | None] = mapped_column(
+        ForeignKey("draft_revisions.id", ondelete="SET NULL"), nullable=True
+    )

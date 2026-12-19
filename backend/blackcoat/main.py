@@ -16,10 +16,13 @@ from .evaluation import router as evaluation_router
 from .exports import router as exports_router
 from .financial_workspace import router as financial_workspace_router
 from .hardening import router as hardening_router
+from .hybrid_generation import router as hybrid_generation_router
 from .interviews import router as interviews_router
 from .investigation import router as investigation_router
 from .judgments import router as judgments_router
 from .learning import router as learning_router
+from .learning_export import router as learning_export_router
+from .legal_graph import router as legal_graph_router
 from .legal_sources import router as legal_sources_router
 from .matter_understanding import router as matter_understanding_router
 from .matters import router as matters_router
@@ -71,6 +74,9 @@ def create_app() -> FastAPI:
     app.include_router(learning_router, prefix=settings.api_prefix)
     app.include_router(appeal_intelligence_router, prefix=settings.api_prefix)
     app.include_router(matter_understanding_router, prefix=settings.api_prefix)
+    app.include_router(hybrid_generation_router, prefix=settings.api_prefix)
+    app.include_router(legal_graph_router, prefix=settings.api_prefix)
+    app.include_router(learning_export_router, prefix=settings.api_prefix)
     return app
 
 

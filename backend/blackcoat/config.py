@@ -38,7 +38,9 @@ class Settings(BaseSettings):
     nim_retry_backoff_seconds: float = Field(default=0.5, ge=0, le=10)
     nim_max_prompt_chars: int = Field(default=60_000, ge=1)
     nim_input_token_budget: int = Field(default=16_000, ge=1)
-    nim_max_output_tokens: int = Field(default=1024, ge=1)
+    # Hybrid drafting needs room for a complete structured submission. Existing
+    # tests that need a small cap set this explicitly.
+    nim_max_output_tokens: int = Field(default=4096, ge=1)
     nim_request_cost_budget_usd: Decimal = Field(default=Decimal("0.25"), ge=0)
     nim_input_cost_per_1k_usd: Decimal = Field(default=Decimal("0"), ge=0)
     nim_output_cost_per_1k_usd: Decimal = Field(default=Decimal("0"), ge=0)
