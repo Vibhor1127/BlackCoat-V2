@@ -38,6 +38,7 @@ EXPECTED_TABLES = {
     "delay_condonation_records",
     "pre_deposit_records",
     "draft_section_locks",
+    "draft_paragraph_reviews",
 }
 
 

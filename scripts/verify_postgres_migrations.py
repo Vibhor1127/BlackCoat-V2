@@ -78,6 +78,7 @@ EXPECTED_TABLES = {
     "delay_condonation_records",
     "pre_deposit_records",
     "draft_section_locks",
+    "draft_paragraph_reviews",
 }
 
 
@@ -174,7 +175,7 @@ def main() -> int:
         if preserved != 1:
             fail("upgrade from 0020 did not preserve existing rows")
         version = connection.execute(text("select version_num from alembic_version")).scalar()
-        if version != "20261218_0026":
+        if version != "20261219_0027":
             fail(f"unexpected single head after upgrade: {version}")
         matter_columns = {
             column["name"] for column in inspect(connection).get_columns("matters")
@@ -225,7 +226,7 @@ def main() -> int:
         ):
             if table not in set(inspect(connection).get_table_names()):
                 fail(f"table {table} missing after upgrade from 0020")
-        print("upgrade from 0020 with existing data ok; single head 20261218_0026")
+        print("upgrade from 0020 with existing data ok; single head 20261219_0027")
 
         names = {
             constraint["name"]

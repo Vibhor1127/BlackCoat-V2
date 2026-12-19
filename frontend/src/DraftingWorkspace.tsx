@@ -1,12 +1,14 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { AlertTriangle, BookText, CheckCircle2, FileStack, RefreshCw, ShieldAlert } from 'lucide-react'
+import { AlertTriangle, BookText, CheckCircle2, FileStack, GitCompare, Lock, Pencil, RefreshCw, ShieldAlert, Unlock } from 'lucide-react'
 
 import {
   addBundleItem,
   addDraftComment,
+  compareDraftRevisions,
   createBundle,
   createDraft,
   createDraftRevision,
+  editDraftParagraph,
   exportAnnexures,
   exportDraft,
   getDraft,
@@ -14,11 +16,16 @@ import {
   listBundles,
   listDocuments,
   listDrafts,
+  lockDraftSection,
+  regenerateDraftSection,
   requestDraftAiAssist,
   reviewBundle,
+  reviewDraftParagraph,
   reviewDraftRevision,
+  unlockDraftSection,
   type DocumentView,
   type DraftAiSuggestion,
+  type DraftCompareView,
   type DraftDocumentView,
   type DraftParagraphView,
   type DraftTemplateView,
@@ -94,8 +101,17 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
   const [commentKind, setCommentKind] = useState<'staff_comment' | 'advocate_correction'>('staff_comment')
   const [commentParagraphId, setCommentParagraphId] = useState('')
   const [commentText, setCommentText] = useState('')
-  const [reviewDecision, setReviewDecision] = useState<'advocate_approved' | 'changes_requested' | 'rejected'>('advocate_approved')
+  const [reviewDecision, setReviewDecision] = useState<'advocate_approved' | 'changes_requested' | 'rejected' | 'returned_to_staff'>('advocate_approved')
   const [reviewNote, setReviewNote] = useState('')
+  const [editingParagraphId, setEditingParagraphId] = useState<string | null>(null)
+  const [editText, setEditText] = useState('')
+  const [compareFrom, setCompareFrom] = useState('')
+  const [compareTo, setCompareTo] = useState('')
+  const [compareResult, setCompareResult] = useState<DraftCompareView | null>(null)
+  const [compareBusy, setCompareBusy] = useState(false)
+  const [paragraphReviewFor, setParagraphReviewFor] = useState<string | null>(null)
+  const [paragraphReviewDecision, setParagraphReviewDecision] = useState<'approved' | 'changes_requested' | 'rejected'>('approved')
+  const [paragraphReviewNote, setParagraphReviewNote] = useState('')
 
   const [bundleTitle, setBundleTitle] = useState('')
   const [bundleRegime, setBundleRegime] = useState<'gst' | 'income_tax'>('gst')
@@ -124,6 +140,9 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
     ?? selectedDraft?.revisions[selectedDraft.revisions.length - 1]
     ?? null
   const itemDocument = documents.find((row) => row.id === itemDocumentId) ?? null
+  const lockedSections = new Set((selectedDraft?.section_locks ?? []).map((row) => row.section_key))
+  const latestRevisionId = selectedDraft?.revisions[selectedDraft.revisions.length - 1]?.id ?? null
+  const isLatestRevision = Boolean(selectedRevision && selectedRevision.id === latestRevisionId)
 
   function applyWorkspace(
     data: [Awaited<ReturnType<typeof getDraftTemplates>>, DraftDocumentView[], EvidenceBundleView[], DocumentView[]],
@@ -207,6 +226,111 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
     setSelectedDraftId(updated.id)
     const latest = updated.revisions[updated.revisions.length - 1]
     setSelectedRevisionId(latest?.id ?? null)
+  }
+
+  function applyDraftPreservingRevision(updated: DraftDocumentView, revisionId: string | null) {
+    setDrafts((current) => current.map((row) => (row.id === updated.id ? updated : row)))
+    setSelectedDraftId(updated.id)
+    const target = updated.revisions.find((row) => row.id === revisionId)
+      ?? updated.revisions[updated.revisions.length - 1]
+    setSelectedRevisionId(target?.id ?? null)
+  }
+
+  async function saveParagraphEdit(paragraphId: string) {
+    if (!selectedDraft || !selectedRevision) return
+    if (editText.trim().length === 0) {
+      setError('Paragraph text cannot be empty.')
+      return
+    }
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      const updated = await editDraftParagraph(matter.id, selectedDraft.id, selectedRevision.id, paragraphId, {
+        text: editText.trim(),
+      })
+      replaceDraft(updated)
+      setEditingParagraphId(null)
+      setEditText('')
+      setNotice('Paragraph edited. A new revision was created and earlier approvals were invalidated.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save the paragraph edit')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function toggleSectionLock(sectionKey: string, locked: boolean) {
+    if (!selectedDraft) return
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      if (locked) await unlockDraftSection(matter.id, selectedDraft.id, sectionKey)
+      else await lockDraftSection(matter.id, selectedDraft.id, sectionKey)
+      const refreshed = await getDraft(matter.id, selectedDraft.id)
+      applyDraftPreservingRevision(refreshed, selectedRevision?.id ?? null)
+      setNotice(locked ? `Section ${sectionKey} unlocked.` : `Section ${sectionKey} locked. Edits and regeneration are refused until unlock.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not change the section lock')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function regenerateSection(sectionKey: string) {
+    if (!selectedDraft) return
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      const updated = await regenerateDraftSection(matter.id, selectedDraft.id, sectionKey)
+      replaceDraft(updated)
+      setNotice(`Section ${sectionKey} regenerated as a new revision. Earlier approvals were invalidated.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not regenerate the section')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function runCompare() {
+    if (!selectedDraft) return
+    const revisions = selectedDraft.revisions
+    const from = compareFrom || revisions[0]?.id
+    const to = compareTo || revisions[revisions.length - 1]?.id
+    if (!from || !to) {
+      setError('Select two revisions to compare.')
+      return
+    }
+    setCompareBusy(true); setError(null)
+    try {
+      setCompareResult(await compareDraftRevisions(matter.id, selectedDraft.id, from, to))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not compare the revisions')
+    } finally {
+      setCompareBusy(false)
+    }
+  }
+
+  async function submitParagraphReview(event: FormEvent<HTMLFormElement>, paragraph: DraftParagraphView) {
+    event.preventDefault()
+    if (!selectedDraft || !selectedRevision) return
+    if (paragraphReviewNote.trim().length < 3) {
+      setError('Write a paragraph review note of at least three characters.')
+      return
+    }
+    setBusy(true); setError(null); setNotice(null)
+    try {
+      await reviewDraftParagraph(matter.id, selectedDraft.id, selectedRevision.id, paragraph.id, {
+        decision: paragraphReviewDecision,
+        note: paragraphReviewNote.trim(),
+        expected_paragraph_state_sha256: paragraph.state_sha256,
+      })
+      const refreshed = await getDraft(matter.id, selectedDraft.id)
+      applyDraftPreservingRevision(refreshed, selectedRevision.id)
+      setParagraphReviewFor(null)
+      setParagraphReviewNote('')
+      setNotice('Point-wise review recorded for this exact paragraph state. A later change makes it stale.')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not record the paragraph review')
+    } finally {
+      setBusy(false)
+    }
   }
 
   async function submitDraft(event: FormEvent<HTMLFormElement>) {
@@ -519,6 +643,33 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                     {canWrite && <button type="button" className="rd-secondary" onClick={() => { void runDraftExport('pdf', 'preview') }} disabled={busy || exportBusy}>Preview PDF</button>}
                     {canAdvocate && selectedRevision.status === 'advocate_approved' && selectedRevision.source_current && <button type="button" className="rd-secondary" onClick={() => { void runDraftExport('pdf', 'approved') }} disabled={busy || exportBusy}>Export approved PDF</button>}
                   </div>
+                  {selectedDraft.revisions.length > 1 && (
+                    <div className="rd-revision-picker">
+                      <label>Compare from<select value={compareFrom || selectedDraft.revisions[0]?.id || ''} onChange={(event) => setCompareFrom(event.target.value)}>{selectedDraft.revisions.map((row) => <option key={row.id} value={row.id}>Rev {row.revision_number} · {statusLabel(row.status)}</option>)}</select></label>
+                      <label>Compare to<select value={compareTo || selectedDraft.revisions[selectedDraft.revisions.length - 1]?.id || ''} onChange={(event) => setCompareTo(event.target.value)}>{selectedDraft.revisions.map((row) => <option key={row.id} value={row.id}>Rev {row.revision_number} · {statusLabel(row.status)}</option>)}</select></label>
+                      <button type="button" className="rd-secondary" onClick={() => { void runCompare() }} disabled={compareBusy}><GitCompare size={14}/> {compareBusy ? 'Comparing…' : 'Compare revisions'}</button>
+                    </div>
+                  )}
+                  {compareResult && (
+                    <div className="rd-alert">
+                      <GitCompare size={17}/>
+                      <div>
+                        <strong>Revision comparison · rev {compareResult.from_revision_number} → rev {compareResult.to_revision_number}</strong>
+                        <p>{compareResult.changed_count} paragraph change(s). Higher revisions supersede earlier approvals.</p>
+                        {compareResult.changes.length === 0 ? <p>No paragraph text changed between these revisions.</p> : (
+                          <ul>
+                            {compareResult.changes.map((change, index) => (
+                              <li key={index}>
+                                <b>{change.heading ?? change.section_key} · {change.change}</b>
+                                {change.from_text && <p>Before: {change.from_text}</p>}
+                                {change.to_text && <p>After: {change.to_text}</p>}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </div>
+                    </div>
+                  )}
                   {selectedRevision.status === 'preliminary_skeleton' && <div className="rd-alert"><ShieldAlert size={17}/><div><strong>Preliminary skeleton — not an approved draft</strong><p>This revision is working material only. An authorised advocate must approve this exact content hash before it is described as an approved professional draft.</p></div></div>}
                   {selectedRevision.status === 'advocate_approved' && <div className="rd-alert ok"><CheckCircle2 size={17}/><div><strong>Advocate-approved professional draft</strong><p>Approved by professional authority for content hash {selectedRevision.content_sha256.slice(0, 16)}… {selectedRevision.review_note ? `Note: ${selectedRevision.review_note}` : ''}</p></div></div>}
                   {selectedRevision.status === 'invalidated' && <div className="rd-alert blocked"><AlertTriangle size={17}/><div><strong>Approval invalidated</strong><p>{selectedRevision.invalidated_reason ?? 'A material record or annexure change withdrew this revision approval.'} Prepare a new revision from the current record.</p></div></div>}
@@ -555,31 +706,99 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
 
                 <article className="rd-card">
                   <div className="rd-card-head"><div><span className="rd-kicker">Deterministic text</span><h2>Paragraphs and source links</h2></div><span className="rd-pill">{selectedRevision.paragraphs.length} paragraph(s)</span></div>
-                  {groupedParagraphs.map((group) => (
-                    <section key={group.key} className="rd-draft-section">
-                      <h3>{group.title}</h3>
-                      {group.paragraphs.map((paragraph) => (
-                        <div key={paragraph.id} id={`draft-paragraph-${paragraph.id}`} className={`rd-paragraph ${paragraph.blocked ? 'blocked' : ''}`}>
-                          <div className="rd-paragraph-head">
-                            <strong>{paragraph.heading}</strong>
-                            {paragraph.chain_step && <span className="rd-tag">{paragraph.chain_step.replace(/_/g, ' ')}</span>}
-                            {paragraph.blocked && <span className="rd-stale">Blocked</span>}
+                  {groupedParagraphs.map((group) => {
+                    const sectionLocked = lockedSections.has(group.key)
+                    return (
+                      <section key={group.key} className="rd-draft-section">
+                        <div className="rd-card-head">
+                          <h3>{group.title}</h3>
+                          <div className="rd-revision-picker">
+                            {sectionLocked && <span className="rd-tag"><Lock size={12}/> Locked</span>}
+                            {canWrite && isLatestRevision && (
+                              <button type="button" className="rd-secondary" onClick={() => { void toggleSectionLock(group.key, sectionLocked) }} disabled={busy}>
+                                {sectionLocked ? <><Unlock size={13}/> Unlock section</> : <><Lock size={13}/> Lock section</>}
+                              </button>
+                            )}
+                            {canWrite && isLatestRevision && !sectionLocked && (
+                              <button type="button" className="rd-secondary" onClick={() => { void regenerateSection(group.key) }} disabled={busy}>
+                                <RefreshCw size={13}/> Regenerate section
+                              </button>
+                            )}
                           </div>
-                          <p>{paragraph.text}</p>
-                          {(paragraph.finding_ids.length > 0 || paragraph.evidence_links.length > 0 || paragraph.authority_link_ids.length > 0) && (
-                            <div className="rd-links">
-                              {paragraph.finding_ids.length > 0 && <span>Findings: {paragraph.finding_ids.map((id) => id.slice(0, 8)).join(', ')}</span>}
-                              {paragraph.evidence_links.map((link, index) => <span key={index}>Evidence: doc {link.document_id.slice(0, 8)}… v{link.document_version_id.slice(0, 8)}… p.{link.page_number ?? '—'}</span>)}
-                              {paragraph.authority_link_ids.length > 0 && <span>Authorities: {paragraph.authority_link_ids.map((id) => id.slice(0, 8)).join(', ')}</span>}
-                            </div>
-                          )}
-                          {selectedRevision.comments.filter((row) => row.paragraph_id === paragraph.id).map((comment) => (
-                            <div key={comment.id} className={`rd-comment ${comment.kind === 'advocate_correction' ? 'advocate' : ''}`}><b>{comment.kind === 'advocate_correction' ? 'Advocate correction' : 'Staff comment'}</b><p>{comment.text}</p><small>{when(comment.created_at)}</small></div>
-                          ))}
                         </div>
-                      ))}
-                    </section>
-                  ))}
+                        {group.paragraphs.map((paragraph) => {
+                          const paragraphReviews = (selectedRevision.paragraph_reviews ?? []).filter((row) => row.paragraph_id === paragraph.id)
+                          return (
+                            <div key={paragraph.id} id={`draft-paragraph-${paragraph.id}`} className={`rd-paragraph ${paragraph.blocked ? 'blocked' : ''}`}>
+                              <div className="rd-paragraph-head">
+                                <strong>{paragraph.heading}</strong>
+                                {paragraph.chain_step && <span className="rd-tag">{paragraph.chain_step.replace(/_/g, ' ')}</span>}
+                                {paragraph.blocked && <span className="rd-stale">Blocked</span>}
+                              </div>
+                              {editingParagraphId === paragraph.id ? (
+                                <div className="rd-form">
+                                  <label>Edit paragraph<textarea value={editText} onChange={(event) => setEditText(event.target.value)} /></label>
+                                  <div className="rd-revision-picker">
+                                    <button type="button" className="rd-secondary" onClick={() => { void saveParagraphEdit(paragraph.id) }} disabled={busy}>Save as new revision</button>
+                                    <button type="button" className="rd-secondary" onClick={() => { setEditingParagraphId(null); setEditText('') }} disabled={busy}>Cancel</button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <p>{paragraph.text}</p>
+                              )}
+                              {(paragraph.finding_ids.length > 0 || paragraph.evidence_links.length > 0 || paragraph.authority_link_ids.length > 0) && (
+                                <div className="rd-links">
+                                  {paragraph.finding_ids.length > 0 && <span>Findings: {paragraph.finding_ids.map((id) => id.slice(0, 8)).join(', ')}</span>}
+                                  {paragraph.evidence_links.map((link, index) => <span key={index}>Evidence: doc {link.document_id.slice(0, 8)}… v{link.document_version_id.slice(0, 8)}… p.{link.page_number ?? '—'}</span>)}
+                                  {paragraph.authority_link_ids.length > 0 && <span>Authorities: {paragraph.authority_link_ids.map((id) => id.slice(0, 8)).join(', ')}</span>}
+                                </div>
+                              )}
+                              {canWrite && isLatestRevision && selectedRevision.status !== 'invalidated' && (
+                                <div className="rd-revision-picker">
+                                  {!sectionLocked && editingParagraphId !== paragraph.id && (
+                                    <button type="button" className="rd-secondary" onClick={() => { setEditingParagraphId(paragraph.id); setEditText(paragraph.text); setNotice(null); setError(null) }} disabled={busy}>
+                                      <Pencil size={13}/> Edit paragraph
+                                    </button>
+                                  )}
+                                  {canAdvocate && paragraphReviewFor !== paragraph.id && (
+                                    <button type="button" className="rd-secondary" onClick={() => { setParagraphReviewFor(paragraph.id); setParagraphReviewNote(''); setParagraphReviewDecision('approved'); setNotice(null); setError(null) }} disabled={busy}>
+                                      Review paragraph
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                              {paragraphReviews.map((review) => (
+                                <div key={review.id} className={`rd-comment ${review.stale ? '' : 'advocate'}`}>
+                                  <b>Point-wise: {statusLabel(review.decision)} · {review.stale ? 'stale' : 'current'}</b>
+                                  <p>{review.note}</p>
+                                  <small>{when(review.created_at)} · state {review.paragraph_state_sha256.slice(0, 10)}…{review.stale && review.stale_reasons.length > 0 ? ` · ${review.stale_reasons.join(', ')}` : ''}</small>
+                                </div>
+                              ))}
+                              {canAdvocate && paragraphReviewFor === paragraph.id && (
+                                <form className="rd-form" onSubmit={(event) => { void submitParagraphReview(event, paragraph) }}>
+                                  <div className="rd-form-row">
+                                    <label>Point-wise decision<select value={paragraphReviewDecision} onChange={(event) => setParagraphReviewDecision(event.target.value as typeof paragraphReviewDecision)}>
+                                      <option value="approved">Approved</option>
+                                      <option value="changes_requested">Changes requested</option>
+                                      <option value="rejected">Rejected</option>
+                                    </select></label>
+                                  </div>
+                                  <label>Paragraph note<textarea value={paragraphReviewNote} onChange={(event) => setParagraphReviewNote(event.target.value)} placeholder="Bind this review to the exact paragraph, evidence and authority state." /></label>
+                                  <div className="rd-revision-picker">
+                                    <button type="submit" disabled={busy}>Record review on state {paragraph.state_sha256.slice(0, 10)}…</button>
+                                    <button type="button" className="rd-secondary" onClick={() => { setParagraphReviewFor(null); setParagraphReviewNote('') }} disabled={busy}>Cancel</button>
+                                  </div>
+                                </form>
+                              )}
+                              {selectedRevision.comments.filter((row) => row.paragraph_id === paragraph.id).map((comment) => (
+                                <div key={comment.id} className={`rd-comment ${comment.kind === 'advocate_correction' ? 'advocate' : ''}`}><b>{comment.kind === 'advocate_correction' ? 'Advocate correction' : 'Staff comment'}</b><p>{comment.text}</p><small>{when(comment.created_at)}</small></div>
+                              ))}
+                            </div>
+                          )
+                        })}
+                      </section>
+                    )
+                  })}
                   {generalComments.length > 0 && (
                     <div className="rd-comments-general">
                       <h3>Revision comments</h3>
@@ -603,7 +822,7 @@ export function DraftingWorkspace({ matter, user }: { matter: MatterView; user: 
                 {canAdvocate ? (
                   <form className="rd-card rd-form" onSubmit={submitReview}>
                     <div className="rd-card-head"><div><span className="rd-kicker">Professional authority</span><h2>Review revision {selectedRevision.revision_number}</h2></div><span className="rd-pill">Exact hash</span></div>
-                    <label>Decision<select value={reviewDecision} onChange={(event) => setReviewDecision(event.target.value as typeof reviewDecision)}><option value="advocate_approved">Advocate approved</option><option value="changes_requested">Changes requested</option><option value="rejected">Rejected</option></select></label>
+                    <label>Decision<select value={reviewDecision} onChange={(event) => setReviewDecision(event.target.value as typeof reviewDecision)}><option value="advocate_approved">Advocate approved</option><option value="changes_requested">Changes requested</option><option value="rejected">Rejected</option><option value="returned_to_staff">Returned to staff</option></select></label>
                     <label>Advocate note<textarea value={reviewNote} onChange={(event) => setReviewNote(event.target.value)} placeholder="Record the professional reason for approving or returning this exact revision…" maxLength={8000}/></label>
                     <button type="submit" disabled={busy || selectedRevision.status === 'invalidated' || !selectedRevision.source_current}>Record decision on content hash {selectedRevision.content_sha256.slice(0, 12)}…</button>
                     {selectedRevision.blockers.length > 0 && <small>Approval will be refused by the server while blockers remain.</small>}

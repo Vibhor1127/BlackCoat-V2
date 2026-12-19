@@ -334,3 +334,94 @@ def test_new_contradictory_document_evidence_invalidates_approved_draft() -> Non
         headers=headers,
     )
     assert export.status_code == 409
+
+
+def test_financial_reference_formats_and_non_amount_exclusions() -> None:
+    from blackcoat.draft_consistency import extract_financial_references
+
+    text = (
+        "The alleged tax is ₹5,64,000 and Rs. 5,64,000 and INR 564000 and 5,64,000/-. "
+        "The demand of 50000 is disputed. Invoice INV-564000 dated 12/03/2024 under "
+        "section 16 and rule 96B mentions 2 invoices on page 1200."
+    )
+    amounts = {f"{row.amount:.2f}" for row in extract_financial_references(text)}
+    assert "564000.00" in amounts
+    assert "50000.00" in amounts
+    assert "16.00" not in amounts
+    assert "2.00" not in amounts
+    assert "1200.00" not in amounts
+    clean = (
+        "Section 16 and Rule 96B apply. Invoice 123456 dated 12.03.2024. "
+        "There are 3 invoices on page 1200 for FY 2024-25."
+    )
+    assert extract_financial_references(clean) == []
+
+
+def test_pointwise_paragraph_review_binds_exact_state_and_goes_stale() -> None:
+    ids = base.seed()
+    base.add_reviewed_record(ids)
+    owner, headers = base.session("owner-draft@example.test")
+    staff, staff_headers = base.session("staff-draft@example.test")
+    base._add_accepted_bundle(owner, headers, f"{base.BASE}/matters/{ids['matter']}", ids)
+    draft = _created_draft(owner, headers, ids)
+    revision = draft["revisions"][0]
+    paragraph = next(
+        row for row in revision["paragraphs"] if row["section_key"] == "statement_of_facts"
+    )
+    url = (
+        f"{base.BASE}/matters/{ids['matter']}/drafting/drafts/{draft['id']}"
+        f"/revisions/{revision['id']}/paragraphs/{paragraph['id']}/reviews"
+    )
+    forbidden = staff.post(
+        url,
+        json={
+            "decision": "approved",
+            "note": "Staff cannot approve a paragraph.",
+            "expected_paragraph_state_sha256": paragraph["state_sha256"],
+        },
+        headers=staff_headers,
+    )
+    assert forbidden.status_code in {403}
+    wrong_state = owner.post(
+        url,
+        json={
+            "decision": "changes_requested",
+            "note": "Stale state must be refused.",
+            "expected_paragraph_state_sha256": "0" * 64,
+        },
+        headers=headers,
+    )
+    assert wrong_state.status_code == 409
+    recorded = owner.post(
+        url,
+        json={
+            "decision": "changes_requested",
+            "note": "Add the invoice date before approval.",
+            "expected_paragraph_state_sha256": paragraph["state_sha256"],
+        },
+        headers=headers,
+    )
+    assert recorded.status_code == 201, recorded.text
+    fetched = owner.get(
+        f"{base.BASE}/matters/{ids['matter']}/drafting/drafts/{draft['id']}",
+        headers=headers,
+    )
+    stored = next(row for row in fetched.json()["revisions"] if row["id"] == revision["id"])
+    assert stored["paragraph_reviews"][0]["decision"] == "changes_requested"
+    assert stored["paragraph_reviews"][0]["stale"] is False
+    edited = owner.post(
+        f"{base.BASE}/matters/{ids['matter']}/drafting/drafts/{draft['id']}"
+        f"/revisions/{revision['id']}/paragraphs/{paragraph['id']}/edit",
+        json={"text": paragraph["text"] + " Edited."},
+        headers=headers,
+    )
+    assert edited.status_code == 201, edited.text
+    fetched_after = owner.get(
+        f"{base.BASE}/matters/{ids['matter']}/drafting/drafts/{draft['id']}",
+        headers=headers,
+    )
+    old_revision = next(
+        row for row in fetched_after.json()["revisions"] if row["id"] == revision["id"]
+    )
+    assert old_revision["paragraph_reviews"][0]["stale"] is True
+    assert "newer_revision_exists" in old_revision["paragraph_reviews"][0]["stale_reasons"]

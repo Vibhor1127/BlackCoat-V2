@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, Field
@@ -24,12 +24,14 @@ from .drafting import (
     _content_hash,
     _draft,
     _draft_view,
+    _paragraph_state_sha256,
     current_snapshot,
 )
-from .matters import require_matter_access
+from .matters import has_professional_authority, require_matter_access
 from .models import (
     DraftDocument,
     DraftParagraph,
+    DraftParagraphReview,
     DraftRevision,
     DraftSectionLock,
 )
@@ -41,6 +43,12 @@ router = APIRouter(prefix="/matters/{matter_id}/drafting", tags=["drafting-works
 class ParagraphEditRequest(BaseModel):
     text: str = Field(min_length=1, max_length=20000)
     note: str | None = Field(default=None, max_length=1000)
+
+
+class ParagraphReviewRequest(BaseModel):
+    decision: Literal["approved", "changes_requested", "rejected"]
+    note: str = Field(min_length=3, max_length=8000)
+    expected_paragraph_state_sha256: str = Field(min_length=64, max_length=64)
 
 
 def _source_paragraphs(db: DbDependency, revision: DraftRevision) -> list[dict[str, Any]]:
@@ -438,4 +446,90 @@ def compare_revisions(
         "to_revision_number": right.revision_number,
         "changed_count": len(changes),
         "changes": changes,
+    }
+
+
+@router.post(
+    "/drafts/{draft_id}/revisions/{revision_id}/paragraphs/{paragraph_id}/reviews",
+    status_code=status.HTTP_201_CREATED,
+)
+def review_paragraph(
+    matter_id: str,
+    draft_id: str,
+    revision_id: str,
+    paragraph_id: str,
+    payload: ParagraphReviewRequest,
+    db: DbDependency,
+    user: CurrentUser,
+    _csrf: CsrfProtection,
+) -> dict[str, Any]:
+    """Record a point-wise professional review bound to exact paragraph state."""
+    require_matter_access(db, user, matter_id, MatterAction.FINDING_REVIEW)
+    if not has_professional_authority(db, user, matter_id):
+        raise HTTPException(
+            status.HTTP_403_FORBIDDEN,
+            "Professional authority is required to review a draft paragraph",
+        )
+    draft = _draft(db, matter_id, draft_id)
+    revision = _revision(db, draft, revision_id)
+    if revision.invalidated_at is not None:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Draft revision approval was invalidated; prepare a new revision before review",
+        )
+    paragraph = db.scalar(
+        select(DraftParagraph).where(
+            DraftParagraph.id == paragraph_id,
+            DraftParagraph.revision_id == revision.id,
+        )
+    )
+    if paragraph is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Paragraph not found in this revision")
+    state_sha = _paragraph_state_sha256(paragraph)
+    if state_sha != payload.expected_paragraph_state_sha256.casefold():
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Paragraph state changed; reload the revision before recording a review",
+        )
+    row = DraftParagraphReview(
+        matter_id=matter_id,
+        draft_id=draft.id,
+        revision_id=revision.id,
+        paragraph_id=paragraph.id,
+        paragraph_state_sha256=state_sha,
+        revision_content_sha256=revision.content_sha256,
+        decision=payload.decision,
+        note=payload.note.strip(),
+        reviewer_user_id=user.id,
+    )
+    db.add(row)
+    db.flush()
+    _audit(
+        db,
+        user,
+        matter_id,
+        "drafting.paragraph_reviewed",
+        "draft_paragraph_review",
+        row.id,
+        {
+            "draft": draft.id,
+            "revision": revision.id,
+            "paragraph": paragraph.id,
+            "decision": row.decision,
+            "paragraph_state_sha256": state_sha,
+        },
+    )
+    db.commit()
+    return {
+        "id": row.id,
+        "paragraph_id": row.paragraph_id,
+        "revision_id": row.revision_id,
+        "decision": row.decision,
+        "note": row.note,
+        "paragraph_state_sha256": row.paragraph_state_sha256,
+        "revision_content_sha256": row.revision_content_sha256,
+        "reviewer_user_id": row.reviewer_user_id,
+        "created_at": row.created_at,
+        "stale": False,
+        "stale_reasons": [],
     }

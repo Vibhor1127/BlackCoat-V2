@@ -3,12 +3,18 @@
 These checks complement authority verification. They never approve a draft. They
 return explicit blockers when a draft contradicts the persisted record on
 identity, period, figures, chronology or the requested relief.
+
+Financial references are extracted from several common Indian formats (currency
+prefix, ``5,64,000/-`` suffix, two-decimal amounts and keyword-context amounts).
+Section numbers, dates, invoice numbers and ordinary integers are not treated as
+financial amounts unless they carry a financial marker or context.
 """
 
 from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
@@ -27,7 +33,47 @@ from .models import (
 
 GSTIN_RE = re.compile(r"\b\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]\b")
 PAN_RE = re.compile(r"\b[A-Z]{5}\d{4}[A-Z]\b")
-AMOUNT_RE = re.compile(r"(?:Rs\.?|INR|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)")
+
+# 1. Currency-prefixed: Rs 5,64,000, Rs. 564000/-, INR 564000, ₹5,64,000
+PREFIXED_AMOUNT_RE = re.compile(
+    r"(?:₹|Rs\.?\s*|INR\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)(?:\s*/-)?", re.IGNORECASE
+)
+# 2. Indian-grouped or suffix-marked: 5,64,000/- or 564000/-
+SUFFIX_AMOUNT_RE = re.compile(
+    r"\b([0-9]{1,3}(?:,[0-9]{2,3})+(?:\.[0-9]{1,2})?|[0-9]{3,})(?:\s*/-)(?!\d)"
+)
+# 3. Two-decimal amounts: 50000.00, 5,64,000.50
+DECIMAL_AMOUNT_RE = re.compile(r"(?<![\d.])([0-9][0-9,]*\.[0-9]{2})(?![\d.])")
+# 4. Keyword context: "difference of 5,64,000", "demand is 564000"
+CONTEXT_KEYWORDS = (
+    "amount",
+    "demand",
+    "difference",
+    "exposure",
+    "credit",
+    "debit",
+    "tax",
+    "penalty",
+    "interest",
+    "refund",
+    "deposit",
+    "balance",
+    "total",
+    "liability",
+    "value",
+    "turnover",
+    "income",
+    "payment",
+)
+CONTEXT_AMOUNT_RE = re.compile(
+    r"(?i)\b(?:" + "|".join(CONTEXT_KEYWORDS) + r")\b[^\d\n]{0,30}"
+    r"([0-9](?:[0-9,]*[0-9])?(?:\.[0-9]{1,2})?)(?:\s*/-)?"
+)
+# Numbers that are identifiers rather than money when found alone.
+EXCLUDED_PREFIX_RE = re.compile(
+    r"(?i)\b(?:section|sec\.?|s\.|rule|r\.|invoice|inv\.?|challan|utr|notice|order|"
+    r"dated|page|p\.|gstin|pan|cin|phone|year|fy|ay)\b[\s:.-]*$"
+)
 PERIOD_RE = re.compile(
     r"(?i)\b(?:FY|AY|financial\s+year|assessment\s+year)\s*[:\-]?\s*([0-9]{4}\s*[-/]\s*[0-9]{2,4})"
 )
@@ -60,6 +106,7 @@ RELIEF_KEYWORDS: dict[str, tuple[str, ...]] = {
     "gst_first_appeal": ("appeal", "appellate", "set aside", "modify", "quash"),
     "income_tax_first_appeal": ("appeal", "appellate", "set aside", "modify", "quash"),
     "gst_notice_reply": ("reply", "objection", "submit", "set aside", "drop"),
+    "gst_show_cause_reply": ("reply", "objection", "submit", "set aside", "drop"),
     "income_tax_scrutiny_reply": ("reply", "objection", "submit", "set aside", "drop"),
     "rectification": ("rectif", "correct the mistake", "amend the order"),
     "condonation": ("condone", "condonation", "delay"),
@@ -75,11 +122,51 @@ WRONG_RELIEF: dict[str, tuple[str, ...]] = {
 }
 
 
+@dataclass(frozen=True)
+class FinancialReference:
+    raw: str
+    amount: Decimal
+    kind: str
+
+
 def _normal_money(value: str) -> Decimal | None:
     try:
         return Decimal(value.replace(",", "")).quantize(Decimal("0.01"))
     except (InvalidOperation, ValueError):
         return None
+
+
+def extract_financial_references(text: str) -> list[FinancialReference]:
+    """Extract financial amounts without treating ordinary numbers as money."""
+    found: list[FinancialReference] = []
+    seen: set[tuple[int, int, str]] = set()
+
+    def add(start: int, end: int, raw: str, kind: str) -> None:
+        span = (start, end, kind)
+        if span in seen:
+            return
+        amount = _normal_money(raw)
+        if amount is None or amount <= 0:
+            return
+        seen.add(span)
+        found.append(FinancialReference(raw=raw, amount=amount, kind=kind))
+
+    for match in PREFIXED_AMOUNT_RE.finditer(text):
+        add(match.start(1), match.end(1), match.group(1), "prefixed")
+    for match in SUFFIX_AMOUNT_RE.finditer(text):
+        add(match.start(1), match.end(1), match.group(1), "suffix")
+    for match in DECIMAL_AMOUNT_RE.finditer(text):
+        add(match.start(1), match.end(1), match.group(1), "decimal")
+    for match in CONTEXT_AMOUNT_RE.finditer(text):
+        raw = match.group(1)
+        digits = raw.replace(",", "").split(".")[0]
+        if "," not in raw and len(digits) < 4:
+            continue
+        prefix = text[max(0, match.start(1) - 24) : match.start(1)]
+        if EXCLUDED_PREFIX_RE.search(prefix):
+            continue
+        add(match.start(1), match.end(1), raw, "context")
+    return found
 
 
 def _parse_date(match: re.Match[str]) -> str | None:
@@ -119,22 +206,27 @@ def _period_tokens(value: str) -> set[str]:
 
 
 def _walk_amounts(payload: object, out: set[Decimal]) -> None:
+    """Collect structured totals from saved reconciliation/income results."""
     if isinstance(payload, dict):
         for value in payload.values():
             _walk_amounts(value, out)
     elif isinstance(payload, list):
         for value in payload:
             _walk_amounts(value, out)
-    elif isinstance(payload, (int, float, str)):
-        text = str(payload)
-        for match in AMOUNT_RE.finditer(text):
-            amount = _normal_money(match.group(1))
+    elif isinstance(payload, bool):
+        return
+    elif isinstance(payload, (int, float)):
+        amount = _normal_money(str(payload))
+        if amount is not None:
+            out.add(amount)
+    elif isinstance(payload, str):
+        stripped = payload.strip()
+        if re.fullmatch(r"[0-9][0-9,]*(?:\.[0-9]{1,2})?", stripped):
+            amount = _normal_money(stripped)
             if amount is not None:
                 out.add(amount)
-        if isinstance(payload, (int, float)):
-            amount = _normal_money(str(payload))
-            if amount is not None:
-                out.add(amount)
+        for ref in extract_financial_references(payload):
+            out.add(ref.amount)
 
 
 def _source_figures(db: Session, matter_id: str) -> set[Decimal]:
@@ -146,17 +238,13 @@ def _source_figures(db: Session, matter_id: str) -> set[Decimal]:
             amount = _normal_money(str(row.amount))
             if amount is not None:
                 allowed.add(amount)
-        for match in AMOUNT_RE.finditer(row.text):
-            amount = _normal_money(match.group(1))
-            if amount is not None:
-                allowed.add(amount)
+        for ref in extract_financial_references(row.text):
+            allowed.add(ref.amount)
     for row in db.scalars(
         select(InvestigationFinding).where(InvestigationFinding.matter_id == matter_id)
     ).all():
-        for match in AMOUNT_RE.finditer(row.text):
-            amount = _normal_money(match.group(1))
-            if amount is not None:
-                allowed.add(amount)
+        for ref in extract_financial_references(row.text):
+            allowed.add(ref.amount)
     for row in db.scalars(
         select(GstReconciliationRun).where(GstReconciliationRun.matter_id == matter_id)
     ).all():
@@ -244,13 +332,22 @@ def check_draft_consistency(db: Session, matter: Matter, revision: DraftRevision
 
     # 3. Figures must come from the recorded reconciliation or source record.
     allowed_figures = _source_figures(db, matter.id)
+    extracted_refs: list[dict[str, Any]] = []
     if allowed_figures:
         unknown_figures: set[str] = set()
         for paragraph in paragraphs:
-            for match in AMOUNT_RE.finditer(paragraph.text):
-                amount = _normal_money(match.group(1))
-                if amount is not None and amount not in allowed_figures:
-                    unknown_figures.add(f"{amount:.2f}")
+            for ref in extract_financial_references(paragraph.text):
+                extracted_refs.append(
+                    {
+                        "paragraph_id": paragraph.id,
+                        "raw": ref.raw,
+                        "amount": f"{ref.amount:.2f}",
+                        "kind": ref.kind,
+                        "matched": ref.amount in allowed_figures,
+                    }
+                )
+                if ref.amount not in allowed_figures:
+                    unknown_figures.add(f"{ref.amount:.2f}")
         if unknown_figures:
             block(
                 "figure_not_in_reconciliation",
@@ -296,8 +393,8 @@ def check_draft_consistency(db: Session, matter: Matter, revision: DraftRevision
 
     # 6. Unauthorized liability admission language.
     admission_re = re.compile(
-        r"(?i)\b(?:admit(?:s|ted)?\s+(?:the\s+)?liability|liable to pay\s+Rs|"
-        r"hereby concedes?\s+the\s+demand)\b"
+        r"(?i)\b(?:admit(?:s|ted)?\s+(?:the\s+)?liability|liable to pay\s+(?:Rs\.?|INR|₹)?\s*"
+        r"[0-9]|hereby concedes?\s+the\s+demand)\b"
     )
     for paragraph in paragraphs:
         if admission_re.search(paragraph.text):
@@ -318,12 +415,13 @@ def check_draft_consistency(db: Session, matter: Matter, revision: DraftRevision
         block("annexure_reference_missing", "The annexure index has no annexure reference number.")
 
     return {
-        "engine": "draft_consistency_v1",
+        "engine": "draft_consistency_v2",
         "revision_id": revision.id,
         "content_sha256": revision.content_sha256,
         "approval_blocked": bool(blockers),
         "approval_blockers": list(dict.fromkeys(blockers)),
         "findings": findings,
+        "financial_references": extracted_refs,
         "checked_dimensions": [
             "party_and_identity_consistency",
             "financial_year_consistency",

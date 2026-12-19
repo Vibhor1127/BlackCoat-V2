@@ -319,7 +319,7 @@ def test_blocked_draft_needs_reviewed_sources_and_cannot_be_approved() -> None:
 
     templates = owner.get(f"{base}/templates", headers=headers)
     assert templates.status_code == 200
-    assert len(templates.json()["templates"]) == 15
+    assert len(templates.json()["templates"]) == 16
     assert templates.json()["required_chain"] == [
         "FACT",
         "EVIDENCE",

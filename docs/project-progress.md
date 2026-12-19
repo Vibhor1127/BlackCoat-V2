@@ -1108,3 +1108,62 @@ no drift, downgrade to base, second upgrade, upgrade from 0020 with data preserv
 and indexes, concurrent job claims, and PostgreSQL FTS. Frontend: lint, typecheck, 27 Vitest
 tests and production build passed. Remote Application CI was not triggered by this environment
 (no `gh` CLI; workflow triggers only on `workflow_dispatch` or a pull request to `main`).
+
+## 19 December 2026 — professional workspace integration, drafting and consistency hardening
+
+**Matter brief and processing manifest UI.** `frontend/src/MatterBriefPanel.tsx` loads
+`/case-brief`, `/understanding` and `/processing-manifest`. It answers the twelve overview
+questions, expands provenance-classified details, labels extracted identities as unverified,
+and lists every document version and page including unreadable pages and versions without page
+rows. Local-only and no-legal-conclusion flags stay visible on every view.
+
+**GST and Income Tax appeal workspace.** `frontend/src/AppealWorkspace.tsx` connects the
+`appeal-intelligence` routes. Regime selection is explicit: GST, Income-tax Act 1961 or
+Income-tax Act 2025. Procedural branches remain advisory; remedy assessments are not concluded
+until an advocate decides on the exact version; delay records show missing information and no
+limitation conclusion; pre-deposit component totals render with blocked status and named missing
+authority. The Income Tax view shows the missing governed-corpus limitation and never shares
+provisions between the two Acts.
+
+**Draft generation and editor.** Added template `gst_show_cause_reply` (16 templates) and a
+`financial_reconciliation` section that reproduces only scalar fields from saved GST/Income runs
+without certifying correctness. Blocked paragraphs carry `[UNRESOLVED]` markers and keep server
+blockers. `DraftingWorkspace.tsx` now wires paragraph edit, section lock/unlock, section
+regeneration, revision comparison, point-wise paragraph review and `returned_to_staff`. Server
+authorization and exact-hash checks remain authoritative.
+
+**Point-wise review persistence.** Migration `20261219_0027` adds `draft_paragraph_reviews`.
+Each review stores `paragraph_state_sha256` (text plus finding/evidence/authority links) and
+`revision_content_sha256`. Reviews become stale on paragraph change, revision invalidation or a
+newer revision. A current `changes_requested` or `rejected` paragraph review adds
+`paragraph_review_<decision>:<paragraph_id>` to the independent verifier's approval blockers.
+Staff receive 403 and wrong-state submissions receive 409.
+
+**Financial consistency hardening.** `draft_consistency_v2` extracts currency-prefixed
+(`₹`, `Rs.`, `INR`), `5,64,000/-` suffix, two-decimal and financial-keyword-context amounts.
+Dates, section/rule numbers, invoice identifiers, page numbers and ordinary integers are
+excluded. Structured saved-run JSON figures are accepted; differences are blockers, never
+liability admissions. Regression tests cover valid formats and non-amount exclusions.
+
+**Source access recheck and TaxOS contract.** A HEAD-only recheck on 2026-12-19 recorded:
+Income Tax host 403, recorded Gazette URL 404, UP GST and CBIC hostname timeouts, AWS Open Data
+registry 200. No document was downloaded or ingested and no access control was bypassed. The
+TaxOS contract now reflects paragraph reviews, `returned_to_staff`, the new template/section
+and blocked appeal records; no TaxOS code changed.
+
+**Verification (19 December 2026).** Backend full suite: 370 tests collected; 365 passed and
+5 PostgreSQL-only concurrency tests skipped on SQLite; exit 0; coverage 89.36% (85% gate).
+Ruff check and format clean on `backend`. PostgreSQL 17 (WSL, 127.0.0.1:55433):
+`scripts/verify_postgres_migrations.py` passed with 59 tables, no drift, downgrade/re-upgrade,
+upgrade from 0020 with data, constraints/indexes and FTS, single head `20261219_0027`; the 5
+concurrency tests passed against the same instance. Frontend: lint, typecheck, 29 Vitest tests
+(2 new panel tests) and production build passed.
+
+**Limits and remaining work.** Browser verification of the three integrated synthetic matters
+(upload through export, desktop and mobile, separate advocate/contributor/viewer accounts) was
+not performed in this slice; UI behavior was checked by component tests and build only.
+Draft generation remains deterministic evidence-bound generation; condonation, rectification,
+stay, early-hearing and additional-submission templates stay blocked by default pending governed
+law. Application CI dispatch was not available (no `gh` CLI or token) and a branch push does not
+trigger the workflow. Lawful source ingestion remains blocked; pre-deposit and limitation
+conclusions remain blocked.

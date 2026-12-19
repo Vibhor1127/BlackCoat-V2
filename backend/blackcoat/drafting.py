@@ -34,6 +34,7 @@ from .models import (
     DraftComment,
     DraftDocument,
     DraftParagraph,
+    DraftParagraphReview,
     DraftRevision,
     DraftSectionLock,
     EvidenceBundle,
@@ -72,6 +73,7 @@ COMMON_SECTIONS = [
     "grounds_of_appeal",
     "evidence_references",
     "written_submissions",
+    "financial_reconciliation",
     "annexure_index",
     "prayer",
 ]
@@ -82,6 +84,7 @@ SECTION_TITLES = {
     "grounds_of_appeal": "Grounds of appeal",
     "evidence_references": "Evidence references",
     "written_submissions": "Written submissions",
+    "financial_reconciliation": "Financial reconciliation reference",
     "annexure_index": "Annexure index",
     "prayer": "Prayer and relief",
     "jurisdiction_template": "Jurisdiction-specific application",
@@ -94,6 +97,17 @@ TEMPLATES: list[dict[str, Any]] = [
         "family": "primary",
         "description": (
             "Structured reply with preliminary objections, facts, grounds, evidence and prayer."
+        ),
+        "sections": COMMON_SECTIONS,
+        "blocked_by_default": False,
+    },
+    {
+        "key": "gst_show_cause_reply",
+        "label": "GST show-cause notice reply",
+        "family": "primary",
+        "description": (
+            "Structured reply to a show-cause notice linking facts, evidence, issues, "
+            "authorities, grounds and relief."
         ),
         "sections": COMMON_SECTIONS,
         "blocked_by_default": False,
@@ -522,6 +536,8 @@ def _build_paragraphs(
         blocked: bool = False,
     ) -> None:
         nonlocal position
+        if blocked and "[UNRESOLVED" not in text:
+            text = f"[UNRESOLVED] {text}"
         paragraphs.append(
             {
                 "position": position,
@@ -849,6 +865,63 @@ def _build_paragraphs(
             blocked=bool(adverse_unaddressed) or (not adverse_links and not grounds),
         )
 
+    if "financial_reconciliation" in wanted:
+        gst_run = db.scalar(
+            select(GstReconciliationRun)
+            .where(GstReconciliationRun.matter_id == matter_id)
+            .order_by(GstReconciliationRun.created_at.desc())
+            .limit(1)
+        )
+        income_run = db.scalar(
+            select(IncomeTaxRun)
+            .where(IncomeTaxRun.matter_id == matter_id)
+            .order_by(IncomeTaxRun.created_at.desc())
+            .limit(1)
+        )
+        recorded_run = False
+        for label, run in (("GST", gst_run), ("Income Tax", income_run)):
+            if run is None:
+                continue
+            recorded_run = True
+            try:
+                parsed = json.loads(run.result_json or "{}")
+            except json.JSONDecodeError:
+                parsed = {}
+            summary = parsed.get("summary") if isinstance(parsed, dict) else None
+            if not isinstance(summary, dict):
+                summary = (
+                    {
+                        key: value
+                        for key, value in parsed.items()
+                        if isinstance(value, (str, int, float)) and not isinstance(value, bool)
+                    }
+                    if isinstance(parsed, dict)
+                    else {}
+                )
+            lines = [
+                f"{key.replace('_', ' ')}: {value}"
+                for key, value in list(summary.items())[:12]
+                if isinstance(value, (str, int, float)) and not isinstance(value, bool)
+            ]
+            add(
+                "financial_reconciliation",
+                f"{label} reconciliation run {run.id}",
+                "FACT",
+                f"Saved {label} reconciliation record {run.id} is linked. Recorded figures "
+                "are reproduced from the saved result; their correctness is not certified "
+                "by this draft: " + ("; ".join(lines) if lines else "no scalar totals recorded."),
+                blocked=not lines,
+            )
+        if not recorded_run:
+            add(
+                "financial_reconciliation",
+                "Financial reconciliation reference",
+                "FACT",
+                "No saved reconciliation run is recorded. No financial figure is asserted from "
+                "reconciliation in this draft.",
+                blocked=True,
+            )
+
     if "annexure_index" in wanted:
         bundles = db.scalars(
             select(EvidenceBundle)
@@ -933,12 +1006,32 @@ def _content_hash(template_key: str, paragraphs: list[dict[str, Any]]) -> str:
     return _sha256({"template": template_key, "paragraphs": paragraphs})
 
 
+def _paragraph_state_sha256(paragraph: DraftParagraph) -> str:
+    """Hash the exact paragraph text and its evidence/authority link state."""
+    return _sha256(
+        {
+            "id": paragraph.id,
+            "revision_id": paragraph.revision_id,
+            "position": paragraph.position,
+            "section_key": paragraph.section_key,
+            "heading": paragraph.heading,
+            "chain_step": paragraph.chain_step,
+            "text": paragraph.text,
+            "finding_ids": json.loads(paragraph.finding_ids_json),
+            "evidence_links": json.loads(paragraph.evidence_links_json),
+            "authority_link_ids": json.loads(paragraph.authority_link_ids_json),
+            "blocked": paragraph.blocked,
+        }
+    )
+
+
 def _revision_view(
     db: DbDependency,
     row: DraftRevision,
     snapshot_sha: str,
     comments: list[DraftComment],
     paragraphs: list[DraftParagraph],
+    current_revision_number: int = 0,
 ) -> dict[str, Any]:
     source_current = (
         _sha256(json.loads(row.source_snapshot_json).get("payload", {})) == snapshot_sha
@@ -946,6 +1039,36 @@ def _revision_view(
     effective_status = row.status
     if row.invalidated_at is not None or (row.status == "advocate_approved" and not source_current):
         effective_status = "invalidated"
+    state_by_paragraph = {item.id: _paragraph_state_sha256(item) for item in paragraphs}
+    review_rows = db.scalars(
+        select(DraftParagraphReview)
+        .where(DraftParagraphReview.revision_id == row.id)
+        .order_by(DraftParagraphReview.created_at)
+    ).all()
+
+    def review_view(review: DraftParagraphReview) -> dict[str, Any]:
+        stale_reasons: list[str] = []
+        if review.paragraph_state_sha256 != state_by_paragraph.get(review.paragraph_id):
+            stale_reasons.append("paragraph_state_changed")
+        if review.revision_content_sha256 != row.content_sha256:
+            stale_reasons.append("revision_content_changed")
+        if effective_status == "invalidated":
+            stale_reasons.append("revision_invalidated")
+        if current_revision_number and row.revision_number < current_revision_number:
+            stale_reasons.append("newer_revision_exists")
+        return {
+            "id": review.id,
+            "paragraph_id": review.paragraph_id,
+            "decision": review.decision,
+            "note": review.note,
+            "paragraph_state_sha256": review.paragraph_state_sha256,
+            "revision_content_sha256": review.revision_content_sha256,
+            "reviewer_user_id": review.reviewer_user_id,
+            "created_at": review.created_at,
+            "stale": bool(stale_reasons),
+            "stale_reasons": stale_reasons,
+        }
+
     return {
         "id": row.id,
         "draft_id": row.draft_id,
@@ -977,9 +1100,11 @@ def _revision_view(
                 "evidence_links": json.loads(item.evidence_links_json),
                 "authority_link_ids": json.loads(item.authority_link_ids_json),
                 "blocked": item.blocked,
+                "state_sha256": state_by_paragraph[item.id],
             }
             for item in paragraphs
         ],
+        "paragraph_reviews": [review_view(review) for review in review_rows],
         "comments": [
             {
                 "id": comment.id,
@@ -1021,6 +1146,7 @@ def _draft_view(db: DbDependency, draft: DraftDocument) -> dict[str, Any]:
                 snapshot["sha256"],
                 [comment for comment in comments if comment.revision_id == revision.id],
                 paragraphs,
+                draft.current_revision_number,
             )
         )
     latest = result_revisions[-1] if result_revisions else None

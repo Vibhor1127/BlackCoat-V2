@@ -161,5 +161,18 @@
       "acquisition_status": "candidate_dataset_provenance_review_pending"
     }
   ],
+  "access_recheck_2026-12-19": {
+    "method": "HEAD requests only with curl; no CAPTCHA, paywall or access control was bypassed; no document was downloaded or ingested.",
+    "results": [
+      {"url": "https://www.incometaxindia.gov.in/Pages/acts/income-tax-act.aspx", "http_status": 403, "note": "Official host refused the public client; manual acquisition remains required."},
+      {"url": "https://incometaxindia.gov.in/Documents/income-tax-act-1961-as-amended-by-finance-act-2025.pdf", "http_status": 403, "note": "Official host refused the public client; no bypass attempted."},
+      {"url": "https://egazette.gov.in/WriteReadData/2025/265620.pdf", "http_status": 404, "note": "Recorded Gazette URL did not resolve; current official Gazette URL must be verified manually."},
+      {"url": "https://comtax.up.nic.in/en/gst-acts-manuals.html", "http_status": null, "note": "Connection timed out with no HTTP response (curl status 000)."},
+      {"url": "https://taxinformation.cbic.gov.in/content/html/tax_repository/gst/rules/igst_rules/documents/integrated_goods_and_services_tax_rules_2017_31_december_2018.html", "http_status": null, "note": "Connection timed out with no HTTP response (curl status 000)."},
+      {"url": "https://registry.opendata.aws/indian-high-court-judgments/", "http_status": 200, "note": "Registry page reachable. CC BY 4.0 listing still requires provenance, freshness and licence review before ingestion."}
+    ],
+    "ingestion_performed": false,
+    "professional_review_state": "pending"
+  },
   "legal_accuracy_claims": "none; no legal source was ingested or professionally reviewed by this record"
 }

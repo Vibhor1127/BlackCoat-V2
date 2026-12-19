@@ -1509,3 +1509,25 @@ class DraftSectionLock(Base):
         ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     unlocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class DraftParagraphReview(Base):
+    """Point-wise professional review bound to exact paragraph and revision state."""
+
+    __tablename__ = "draft_paragraph_reviews"
+    __table_args__ = (
+        Index("ix_draft_paragraph_reviews_revision", "revision_id", "paragraph_id"),
+        Index("ix_draft_paragraph_reviews_matter", "matter_id", "created_at"),
+    )
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
+    matter_id: Mapped[str] = mapped_column(ForeignKey("matters.id", ondelete="CASCADE"))
+    draft_id: Mapped[str] = mapped_column(ForeignKey("draft_documents.id", ondelete="CASCADE"))
+    revision_id: Mapped[str] = mapped_column(ForeignKey("draft_revisions.id", ondelete="CASCADE"))
+    paragraph_id: Mapped[str] = mapped_column(ForeignKey("draft_paragraphs.id", ondelete="CASCADE"))
+    paragraph_state_sha256: Mapped[str] = mapped_column(String(64))
+    revision_content_sha256: Mapped[str] = mapped_column(String(64))
+    decision: Mapped[str] = mapped_column(String(30), default="approved")
+    note: Mapped[str] = mapped_column(Text)
+    reviewer_user_id: Mapped[str] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now)

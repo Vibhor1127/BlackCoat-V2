@@ -122,3 +122,51 @@ Events: `matter.created`, `document.version_available`,
 
 No integration endpoints, service identity or TaxOS changes exist yet. This
 document is the contract to review before implementation.
+
+## Capability synchronization (19 December 2026)
+
+This section records current BlackCoat capabilities for the draft interface. No
+cross-system authentication, integration endpoint or distributed infrastructure
+is implemented, and the TaxOS repository was not modified.
+
+- Client-to-matter mapping: unchanged; still keyed by `organization_id` and
+  `external_matter_id`.
+- Document references: each reference carries `document_id`,
+  `document_version_id`, `page_number`, `processing_status` and
+  `unresolved_problems`. A version without pages and an unreadable OCR page are
+  reported explicitly; processing failures are never hidden.
+- Matter status: `matter_status` may reference the case-brief overview
+  categories, `page_manifest_summary` (page rows needing review) and
+  `understanding` unresolved extraction problems. These are local preliminary
+  observations, not legal conclusions.
+- Missing-document requirements: may include open investigation checklist items
+  and annexure missing-document entries. Staff task suggestions may reference
+  open checklist items; they never execute actions.
+- Review requests: `subject_type` may also be `draft_paragraph_review`. A
+  paragraph review request carries `revision_id`, `paragraph_id`,
+  `paragraph_state_sha256`, `revision_content_sha256` and `reason`. Only a
+  BlackCoat user with professional authority may decide.
+- Appeal records: `regime` is explicit (`gst`, `income_tax_1961`,
+  `income_tax_2025`). Procedural branches are advisory options. A
+  `remedy_assessment` event carries `suitability=not_concluded` and a separate
+  advocate decision with `version`. A `condonation` record carries
+  `delay_days`, `delay_basis`, `missing_information` and
+  `limitation_conclusion=not_concluded`. A pre-deposit record carries exact
+  component totals, `calculation_status=blocked` and named
+  `missing_authority`; no deposit amount is computed until verification.
+- Draft generation: templates include `gst_show_cause_reply`; common sections
+  include `financial_reconciliation` referencing saved run ids without
+  certifying correctness; unresolved paragraphs carry `[UNRESOLVED]` markers
+  and blockers.
+- Draft status: `approval_state` includes `returned_to_staff` (not approved).
+  Draft revision views expose `paragraph_reviews[]` with `paragraph_state_sha256`,
+  `revision_content_sha256`, `decision`, `note`, `stale` and `stale_reasons`.
+  A current `changes_requested` or `rejected` paragraph review adds a blocking
+  reason `paragraph_review_<decision>:<paragraph_id>`. Revision comparison is
+  available internally through `GET .../drafting/drafts/{id}/compare`.
+- Approval status: whole-revision approval remains required even when all
+  paragraphs are approved. Approval is refused while blockers remain, and any
+  new revision invalidates earlier approvals and makes earlier paragraph
+  reviews stale.
+- Verified deadline references: remain `blocked` until governed, professionally
+  verified statutory sources exist.

@@ -30,6 +30,7 @@ from .legal_versions import VERIFIED_STATES
 from .models import (
     AuthorityAssessment,
     DraftParagraph,
+    DraftParagraphReview,
     DraftRevision,
     LegalAuthorityLink,
     LegalPassage,
@@ -592,6 +593,20 @@ def verify_draft_revision(
         }
     )
     consistency = check_draft_consistency(db, matter, revision)
+    from .drafting import _paragraph_state_sha256
+
+    state_by_paragraph = {item.id: _paragraph_state_sha256(item) for item in paragraphs}
+    paragraph_review_rows = db.scalars(
+        select(DraftParagraphReview).where(DraftParagraphReview.revision_id == revision.id)
+    ).all()
+    for review in paragraph_review_rows:
+        if review.decision not in {"changes_requested", "rejected"}:
+            continue
+        if review.revision_content_sha256 != revision.content_sha256:
+            continue
+        if review.paragraph_state_sha256 != state_by_paragraph.get(review.paragraph_id):
+            continue
+        approval_blockers.append(f"paragraph_review_{review.decision}:{review.paragraph_id}")
     return {
         "engine": ENGINE,
         "notice": NOTICE,

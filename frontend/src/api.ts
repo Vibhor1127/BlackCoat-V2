@@ -1817,6 +1817,27 @@ export interface DraftParagraphView {
   }>
   authority_link_ids: string[]
   blocked: boolean
+  state_sha256: string
+}
+
+export interface DraftParagraphReviewView {
+  id: string
+  paragraph_id: string
+  decision: 'approved' | 'changes_requested' | 'rejected'
+  note: string
+  paragraph_state_sha256: string
+  revision_content_sha256: string
+  reviewer_user_id: string
+  created_at: string
+  stale: boolean
+  stale_reasons: string[]
+}
+
+export interface DraftSectionLockView {
+  id: string
+  section_key: string
+  locked_by_id: string
+  locked_at: string
 }
 
 export interface DraftCommentView {
@@ -1848,6 +1869,7 @@ export interface DraftRevisionView {
   created_by_id: string
   created_at: string
   paragraphs: DraftParagraphView[]
+  paragraph_reviews: DraftParagraphReviewView[]
   comments: DraftCommentView[]
 }
 
@@ -1866,6 +1888,7 @@ export interface DraftDocumentView {
   filing_ready: boolean
   filing_permitted: boolean
   notice: string
+  section_locks?: DraftSectionLockView[]
   revisions: DraftRevisionView[]
 }
 
@@ -1893,7 +1916,7 @@ export function reviewDraftRevision(
   matterId: string,
   draftId: string,
   revisionId: string,
-  payload: { decision: 'advocate_approved' | 'changes_requested' | 'rejected'; note: string; expected_content_sha256: string },
+  payload: { decision: 'advocate_approved' | 'changes_requested' | 'rejected' | 'returned_to_staff'; note: string; expected_content_sha256: string },
 ): Promise<DraftDocumentView> {
   return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions/${revisionId}/review`, payload)
 }
@@ -2239,4 +2262,312 @@ export function createLearningReview(
   },
 ): Promise<LearningReviewView> {
   return postJson(`/api/v1/matters/${matterId}/learning/reviews`, payload)
+}
+
+// --- Matter case brief and processing manifest ------------------------------
+
+export interface PageManifestRow {
+  document_id: string
+  document_version_id: string
+  version_number: number
+  original_filename: string
+  page_number: number | null
+  extraction_method: string | null
+  extractor: string | null
+  extraction_confidence: number | null
+  processing_status: string
+  evidence_references: string[]
+  unresolved_problems: string[]
+}
+
+export interface ProcessingManifestView {
+  matter_id: string
+  generated_at: string
+  documents: PageManifestRow[]
+  summary: {
+    document_count: number
+    version_count: number
+    page_rows: number
+    pages_needing_review: number
+    by_status: Record<string, number>
+  }
+  never_silently_ignore_page: boolean
+}
+
+export interface BriefOverviewItem {
+  summary: string
+  provenance?: string
+  [key: string]: unknown
+}
+
+export interface CaseBriefView {
+  matter_id: string
+  generated_at: string
+  progressive_disclosure: boolean
+  overview: Record<string, BriefOverviewItem>
+  details: Record<string, unknown>
+  provenance_classes: string[]
+  notice: string
+  human_review_required: boolean
+  legal_conclusions_made: boolean
+}
+
+export interface MatterUnderstandingView {
+  matter_id: string
+  generated_at: string
+  provenance_classes: string[]
+  identities: Record<string, unknown>
+  periods: { recorded_periods: string[] }
+  proceedings: Array<Record<string, unknown>>
+  departmental_allegations: Array<Record<string, unknown>>
+  chronology: Array<Record<string, unknown>>
+  demand_breakup: Record<string, unknown>
+  documentary_evidence: Record<string, unknown>
+  contradictions: Array<Record<string, unknown>>
+  missing_information: string[]
+  potential_issues: { procedural: Array<Record<string, unknown>>; substantive: Array<Record<string, unknown>> }
+  financial_reconciliation: Record<string, unknown>
+  page_manifest_summary: Record<string, unknown>
+  unresolved_extraction_problems: Array<Record<string, unknown>>
+  checklist_open_items: Array<Record<string, unknown>>
+  local_processing_only: boolean
+  external_model_used: boolean
+  human_review_required: boolean
+  legal_conclusions_made: boolean
+}
+
+export function getProcessingManifest(matterId: string): Promise<ProcessingManifestView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/processing-manifest`)
+}
+
+export function getCaseBrief(matterId: string): Promise<CaseBriefView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/case-brief`)
+}
+
+export function getMatterUnderstanding(matterId: string): Promise<MatterUnderstandingView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/understanding`)
+}
+
+// --- Appeal intelligence ----------------------------------------------------
+
+export type AppealRegime = 'gst' | 'income_tax_1961' | 'income_tax_2025'
+
+export interface AppealBranch {
+  key: string
+  label: string
+  stage: string
+}
+
+export interface AppealBranchesView {
+  regime: string
+  branches: Record<string, AppealBranch[]>
+  sequence_is_mandatory: boolean
+  notice: string
+}
+
+export interface RemedyAssessmentView {
+  id: string
+  matter_id: string
+  regime: string
+  proceeding_stage: string
+  remedy_option: string
+  suitability: string
+  reasons: string[]
+  supporting_evidence: string[]
+  unresolved_requirements: string[]
+  professional_decision: string
+  decision_note: string | null
+  decided_by_id: string | null
+  decided_at: string | null
+  version: number
+  created_by_id: string
+  created_at: string
+  remedy_selected_automatically: boolean
+}
+
+export interface DelayCondonationView {
+  id: string
+  remedy_assessment_id: string | null
+  order_date: string
+  communication_date: string
+  statutory_version: string
+  actual_filing_date: string
+  proposed_filing_date: string
+  delay_days: number | null
+  delay_basis: string
+  reasons: string[]
+  supporting_evidence: string[]
+  affidavit_required: boolean
+  affidavit_facts_recorded: boolean
+  advocate_review_state: string
+  missing_information: string[]
+  limitation_conclusion: string
+  rectification_does_not_extend_limitation_presumed: boolean
+  created_at: string
+}
+
+export interface PreDepositRecordView {
+  id: string
+  regime: string
+  proceeding_stage: string
+  tax_period: string
+  tax_head: string
+  component: string
+  admitted_amount: string
+  disputed_amount: string
+  previous_deposit_amount: string
+  demand_total: string
+  calculated_deposit: string | null
+  calculation_status: string
+  missing_authority: string[]
+  created_at: string
+}
+
+export interface PreDepositCalculationView {
+  regime: string
+  proceeding_stage: string
+  tax_period: string
+  calculation_status: string
+  calculated_deposit: string | null
+  missing_authority: string[]
+  totals: {
+    admitted_amount: string
+    disputed_amount: string
+    previous_deposit_amount: string
+    demand_total: string
+    by_tax_head: Record<string, string>
+    by_component: Record<string, string>
+  }
+  records: PreDepositRecordView[]
+  notice: string
+}
+
+export function listAppealBranches(matterId: string, regime: AppealRegime): Promise<AppealBranchesView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/branches?regime=${encodeURIComponent(regime)}`)
+}
+
+export function listRemedyAssessments(matterId: string): Promise<RemedyAssessmentView[]> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/remedy-assessments`)
+}
+
+export function createRemedyAssessment(
+  matterId: string,
+  payload: {
+    regime: AppealRegime
+    proceeding_stage: string
+    remedy_option: string
+    reasons: string[]
+    supporting_evidence: string[]
+    unresolved_requirements: string[]
+  },
+): Promise<RemedyAssessmentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/remedy-assessments`, payload)
+}
+
+export function decideRemedyAssessment(
+  matterId: string,
+  assessmentId: string,
+  payload: { decision: 'supported_by_advocate' | 'not_preferred' | 'deferred'; note: string; expected_version: number },
+): Promise<RemedyAssessmentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/remedy-assessments/${assessmentId}/decision`, payload)
+}
+
+export function listDelayCondonation(matterId: string): Promise<DelayCondonationView[]> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/delay-condonation`)
+}
+
+export function createDelayCondonation(
+  matterId: string,
+  payload: {
+    remedy_assessment_id?: string | null
+    order_date: string
+    communication_date: string
+    statutory_version: string
+    actual_filing_date: string
+    proposed_filing_date: string
+    reasons: string[]
+    supporting_evidence: string[]
+    affidavit_facts_recorded: boolean
+  },
+): Promise<DelayCondonationView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/delay-condonation`, payload)
+}
+
+export function listPreDeposit(matterId: string): Promise<PreDepositRecordView[]> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/pre-deposit`)
+}
+
+export function calculatePreDeposit(
+  matterId: string,
+  payload: {
+    regime: AppealRegime
+    proceeding_stage: string
+    tax_period: string
+    lines: Array<{
+      tax_head: string
+      component: string
+      admitted_amount: string
+      disputed_amount: string
+      previous_deposit_amount: string
+    }>
+  },
+): Promise<PreDepositCalculationView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/appeal-intelligence/pre-deposit/calculate`, payload)
+}
+
+// --- Draft workspace: edits, locks, regeneration, compare, paragraph review --
+
+export interface DraftCompareChange {
+  section_key: string
+  occurrence: number
+  heading: string | null
+  from_text: string | null
+  to_text: string | null
+  change: 'added' | 'removed' | 'changed'
+}
+
+export interface DraftCompareView {
+  draft_id: string
+  from_revision_id: string
+  to_revision_id: string
+  from_revision_number: number
+  to_revision_number: number
+  changed_count: number
+  changes: DraftCompareChange[]
+}
+
+export function editDraftParagraph(
+  matterId: string,
+  draftId: string,
+  revisionId: string,
+  paragraphId: string,
+  payload: { text: string; note?: string | null },
+): Promise<DraftDocumentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions/${revisionId}/paragraphs/${paragraphId}/edit`, payload)
+}
+
+export function regenerateDraftSection(matterId: string, draftId: string, sectionKey: string): Promise<DraftDocumentView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/sections/${encodeURIComponent(sectionKey)}/regenerate`, {})
+}
+
+export function lockDraftSection(matterId: string, draftId: string, sectionKey: string): Promise<{ id: string; section_key: string; already_locked: boolean }> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/sections/${encodeURIComponent(sectionKey)}/lock`, {})
+}
+
+export function unlockDraftSection(matterId: string, draftId: string, sectionKey: string): Promise<{ id: string; section_key: string; locked: boolean }> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/sections/${encodeURIComponent(sectionKey)}/unlock`, {})
+}
+
+export function compareDraftRevisions(matterId: string, draftId: string, fromRevision: string, toRevision: string): Promise<DraftCompareView> {
+  return api(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/compare?from_revision=${encodeURIComponent(fromRevision)}&to_revision=${encodeURIComponent(toRevision)}`)
+}
+
+export function reviewDraftParagraph(
+  matterId: string,
+  draftId: string,
+  revisionId: string,
+  paragraphId: string,
+  payload: { decision: 'approved' | 'changes_requested' | 'rejected'; note: string; expected_paragraph_state_sha256: string },
+): Promise<DraftParagraphReviewView> {
+  return postJson(`/api/v1/matters/${encodeURIComponent(matterId)}/drafting/drafts/${draftId}/revisions/${revisionId}/paragraphs/${paragraphId}/reviews`, payload)
 }
