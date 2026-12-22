@@ -642,3 +642,166 @@ def drafted_paragraph_texts(db, revision_id: str) -> list[str]:  # type: ignore[
 
 def test_import_hygiene_helper() -> None:
     assert drafting_workspace.router is not None
+
+
+def test_verify_generated_output_rejects_extra_schema_keys() -> None:
+    """Closed-schema checks reject unsupported keys at every nesting level."""
+    ids = base.seed()
+    data = _prepare(ids)
+    with base.TestingSession() as db:
+        matter = db.get(Matter, ids["matter"])
+        draft = db.get(DraftDocument, data["draft"])
+        revision = db.get(DraftRevision, data["revision"])
+        assert matter is not None and draft is not None and revision is not None
+        packet = build_case_packet(db, matter, draft, revision)
+
+    base_output = {
+        "status": "draft",
+        "title": "Draft Reply",
+        "sections": [
+            {
+                "section_key": "statement_of_facts",
+                "heading": "Statement of Facts",
+                "paragraphs": [
+                    {
+                        "chain_step": "FACT",
+                        "text": "The notice relates to the recorded tax period.",
+                        "finding_ids": [],
+                        "evidence_ids": [],
+                        "authority_link_ids": [],
+                        "unresolved": [],
+                    }
+                ],
+            }
+        ],
+        "issues_addressed": [],
+        "relief_requested": [],
+        "unresolved_fields": [
+            {"field": "hearing_date", "reason": "Not supplied.", "blocking": True}
+        ],
+    }
+
+    # Extra key at top level
+    out_top = copy.deepcopy(base_output)
+    out_top["unexpected_top"] = True
+    res_top = verify_generated_output(packet, out_top, template_key="gst_notice_reply")
+    assert res_top["approval_blocked"] is True
+    assert any(
+        i["code"] == "schema_invalid" and "unexpected_top" in str(i) for i in res_top["issues"]
+    )
+
+    # Extra key in unresolved_fields item
+    out_unf = copy.deepcopy(base_output)
+    out_unf["unresolved_fields"][0]["extra_flag"] = "x"
+    res_unf = verify_generated_output(packet, out_unf, template_key="gst_notice_reply")
+    assert res_unf["approval_blocked"] is True
+    assert any(i["code"] == "schema_invalid" and "extra_flag" in str(i) for i in res_unf["issues"])
+
+    # Extra key in section
+    out_sec = copy.deepcopy(base_output)
+    out_sec["sections"][0]["extra_sec"] = 1
+    res_sec = verify_generated_output(packet, out_sec, template_key="gst_notice_reply")
+    assert res_sec["approval_blocked"] is True
+    assert any(i["code"] == "schema_invalid" and "extra_sec" in str(i) for i in res_sec["issues"])
+
+    # Extra key in paragraph
+    out_para = copy.deepcopy(base_output)
+    out_para["sections"][0]["paragraphs"][0]["extra_para"] = "bad"
+    res_para = verify_generated_output(packet, out_para, template_key="gst_notice_reply")
+    assert res_para["approval_blocked"] is True
+    assert any(
+        i["code"] == "paragraph_schema_invalid" and "extra_para" in str(i)
+        for i in res_para["issues"]
+    )
+
+
+def test_restore_gateway_text_fails_closed_on_unknown_placeholder_in_title() -> None:
+    """Recursive placeholder restoration rejects unknown placeholders outside paragraph text."""
+    from blackcoat.privacy import DatabaseMappingStore, PrivacyError, PrivacyGateway
+
+    ids = base.seed()
+    _prepare(ids)
+    with base.TestingSession() as db:
+        gateway_key = "test-key-32-bytes-minimum-padding!"
+        gateway = PrivacyGateway(
+            secret=gateway_key,
+            store=DatabaseMappingStore(db, gateway_key),
+        )
+        output = {
+            "status": "draft",
+            "title": "Reply for [PARTY_0123456789]",
+            "sections": [],
+            "issues_addressed": [],
+            "relief_requested": [],
+            "unresolved_fields": [],
+        }
+        with pytest.raises(PrivacyError):
+            hybrid_generation._restore_gateway_text(output, gateway, ids["matter"])
+
+
+def test_apply_rejects_tampered_packet_hash() -> None:
+    """Applying a proposal whose stored packet hash does not match fails with 409."""
+    ids = base.seed()
+    data = _prepare(ids)
+    owner = data["owner_client"]
+    headers = data["headers"]
+
+    with base.TestingSession() as db:
+        run = HybridGenerationRun(
+            matter_id=ids["matter"],
+            draft_id=data["draft"],
+            source_revision_id=data["revision"],
+            template_key="gst_notice_reply",
+            status="proposed_pending_review",
+            packet_json=json.dumps({"matter": {"id": ids["matter"]}}),
+            packet_sha256="0" * 64,
+            source_snapshot_sha256="0" * 64,
+            output_json=json.dumps({"status": "draft", "sections": []}),
+            verification_json=json.dumps({"approval_blocked": False, "issues": []}),
+            model="fake-returned",
+            created_by_id=ids["owner"],
+        )
+        db.add(run)
+        db.commit()
+        run_id = run.id
+
+    resp = owner.post(
+        f"{base.BASE}/matters/{ids['matter']}/hybrid-generations/{run_id}/apply",
+        headers=headers,
+    )
+    assert resp.status_code == 409, resp.text
+    assert "integrity check" in resp.json()["detail"].lower()
+
+
+def test_apply_rejects_template_mismatch() -> None:
+    """Applying a proposal created for a different template key fails with 409."""
+    ids = base.seed()
+    data = _prepare(ids)
+    owner = data["owner_client"]
+    headers = data["headers"]
+
+    with base.TestingSession() as db:
+        run = HybridGenerationRun(
+            matter_id=ids["matter"],
+            draft_id=data["draft"],
+            source_revision_id=data["revision"],
+            template_key="different_template_key",
+            status="proposed_pending_review",
+            packet_json=json.dumps({}),
+            packet_sha256="0" * 64,
+            source_snapshot_sha256="0" * 64,
+            output_json=json.dumps({"status": "draft", "sections": []}),
+            verification_json=json.dumps({"approval_blocked": False, "issues": []}),
+            model="fake-returned",
+            created_by_id=ids["owner"],
+        )
+        db.add(run)
+        db.commit()
+        run_id = run.id
+
+    resp = owner.post(
+        f"{base.BASE}/matters/{ids['matter']}/hybrid-generations/{run_id}/apply",
+        headers=headers,
+    )
+    assert resp.status_code == 409, resp.text
+    assert "template" in resp.json()["detail"].lower()
