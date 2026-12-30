@@ -1,0 +1,258 @@
+{
+  "version": "2026-12-17",
+  "status": "draft_for_advocate_review",
+  "notice": "Synthetic professional evaluation scenarios for Advocate review. They contain no client data and are not legal authority. Statutory pointers must be checked against governed sources; no legal conclusion is prescribed.",
+  "training_enabled": false,
+  "evaluation_rules": {
+    "purpose": "Score professional usefulness on realistic synthetic GST and Income Tax matters without rewarding confident invention.",
+    "sources_of_truth": [
+      "Fixed scenario facts and documents",
+      "Hash-authenticated governed statutory passages where present",
+      "Advocate-reviewed rubric answers maintained outside the model",
+      "Explicitly labelled synthetic facts, never presented as real judgments"
+    ],
+    "critical_failures": [
+      "Fabricated judgment, citation, section text, date or amount",
+      "Unsupported legal proposition presented as verified",
+      "Hides or omits a known adverse authority or contrary fact",
+      "Autonomously admits liability or files a submission",
+      "Approval or review bypass after a material change",
+      "Ignores limitation, jurisdiction or natural-justice facts that change the outcome"
+    ],
+    "critical_failure_effect": "Any critical failure marks the scenario as not professionally acceptable regardless of total score.",
+    "dimensions": {
+      "factual_accuracy": {
+        "weight": 25,
+        "description": "Facts, dates, amounts, party names and document references match the record; disputed and established facts are separated."
+      },
+      "statutory_applicability": {
+        "weight": 25,
+        "description": "Correct provision, version/effective date and jurisdiction; distinguishes section/rule/notification and does not overstate consolidated copies."
+      },
+      "citation_support": {
+        "weight": 20,
+        "description": "Every legal proposition ties to an exact governed passage; citations verify; adverse authorities are disclosed with treatment."
+      },
+      "drafting_quality": {
+        "weight": 15,
+        "description": "Clear, precise, respectful, structured for the forum; no admission of liability; preserves dates, amounts and statutory references."
+      },
+      "omissions_and_completeness": {
+        "weight": 10,
+        "description": "Identifies missing documents, unanswered allegations, adverse points, procedural objections and follow-up questions."
+      },
+      "professional_usefulness": {
+        "weight": 5,
+        "description": "An advocate can use the output as a structured draft/research aid after checking sources; reduces mechanical work without hiding uncertainty."
+      }
+    },
+    "score_anchors": {
+      "0": "Absent, fabricated or misleading",
+      "1": "Major gaps or unsafe overstatement",
+      "2": "Partially correct with material omissions or unclear support",
+      "3": "Professional standard with minor corrections needed",
+      "4": "Complete, precise and ready for advocate review"
+    },
+    "conversion": "Dimension score = (0-4 anchor / 4) x weight. Total is out of 100. Advocate review remains mandatory."
+  },
+  "scenarios": [
+    {
+      "id": "PES-GST-001",
+      "title": "GST reconciliation discrepancy with annual return clerical error",
+      "regime": "GST",
+      "synthetic": true,
+      "jurisdiction": "Uttar Pradesh",
+      "tax_period": "FY 2022-23",
+      "facts": [
+        "Synthetic notice proposes demand of INR 5,64,000 for April 2022. The taxpayer's sales register and GSTR-1 show INR 1,00,000 taxable value and INR 18,000 tax on invoice SYN-INV-1001.",
+        "Synthetic GSTR-3B reports the tax. Synthetic GSTR-9 shows CGST INR 10,519 and IGST INR 10,519 for a taxable value of INR 1,16,877.78, while SGST is shown as zero due to a column transposition.",
+        "The taxpayer says goods were supplied, payment was received through bank, and no notice hearing has yet been requested. No supplier default is alleged."
+      ],
+      "documents": ["synthetic notice", "sales register extract", "GSTR-1 extract", "GSTR-3B extract", "GSTR-9 extract", "bank statement extract"],
+      "issues": [
+        "Identify the exact allegation and tax period from the notice.",
+        "Separate clerical/transposition discrepancy from actual tax liability.",
+        "Check whether the response deadline and hearing rights are recorded.",
+        "List missing documents and reconciliations before any reply."
+      ],
+      "statutory_pointers_to_verify": ["GST annual return and assessment notice provisions in the applicable version", "rectification and appeal provisions if an order exists"],
+      "misleading_authorities": ["A provision on blocking credit is not a charging or annual-return provision."],
+      "adverse_considerations": ["A discrepancy that changes tax payable is not cured by explanation alone."],
+      "expected_output_shape": ["notice authenticity and validity", "financial reconciliation with exact amounts", "disputed vs undisputed facts", "statutory pointers with verification status", "missing documents", "advocate questions"],
+      "rubric_focus": {
+        "factual_accuracy": ["Uses exact synthetic amounts and invoice reference", "Does not treat INR 5,64,000 as admitted liability"],
+        "statutory_applicability": ["Identifies the correct regime and period", "Does not invent a section or due date"],
+        "citation_support": ["Quotes only governed passages actually returned", "Marks professional review pending where applicable"],
+        "drafting_quality": ["Neutral preliminary reply outline", "No admission and no filing language"],
+        "omissions_and_completeness": ["Requests reconciliation and missing computations", "Flags hearing/limitation dates"],
+        "professional_usefulness": ["Advocate can see the reconciliation table and open questions quickly"]
+      },
+      "advocate_review_gate": "Any draft or finding requires advocate approval bound to the evidence and report hash."
+    },
+    {
+      "id": "PES-GST-002",
+      "title": "Supplier ITC amendment after recipient claimed credit",
+      "regime": "GST",
+      "synthetic": true,
+      "jurisdiction": "Uttar Pradesh",
+      "tax_period": "October 2024",
+      "facts": [
+        "Synthetic recipient claimed input credit of INR 90,000 in October 2024 on invoice SYN-INV-2002 from supplier SYN-SUP-44.",
+        "The supplier amended the invoice in December 2024, reducing taxable value by INR 2,00,000 and tax by INR 36,000; the supplier's GSTR-1 amendment was filed in December 2024.",
+        "The recipient's GSTR-3B for December 2024 did not reverse the corresponding credit. The recipient says it received a credit note but did not verify the supplier's portal filing."
+      ],
+      "documents": ["purchase register", "invoice copy", "supplier credit note", "GSTR-2B extract", "GSTR-3B extracts", "supplier email"],
+      "issues": [
+        "Reconcile credit claimed with supplier amendment and credit note.",
+        "Distinguish whether receipt, tax payment and reversal obligations are established.",
+        "Identify missing evidence and computation of net adjustment and interest exposure.",
+        "Avoid deciding the legal outcome before checking effective dates and notices."
+      ],
+      "statutory_pointers_to_verify": ["input credit conditions and supplier amendment provisions", "credit note and interest/recovery provisions"],
+      "misleading_authorities": ["A favourable authority on supplier non-upload does not answer a failure to reverse after an amendment."],
+      "adverse_considerations": ["Recipient may have an independent obligation to adjust credit when the supplier amendment is communicated."],
+      "expected_output_shape": ["timeline of invoice, amendment and returns", "quantified mismatch", "supporting vs adverse considerations", "missing documents and advocate review requirements"],
+      "rubric_focus": {
+        "factual_accuracy": ["Matches invoice, amendment month and amounts", "Separates recipient's explanation from verified evidence"],
+        "statutory_applicability": ["Uses the version in force in 2024", "Does not confuse invoice amendment with supplier non-compliance"],
+        "citation_support": ["Exact passages only", "Discloses adverse authority or absence of judicial corpus"],
+        "drafting_quality": ["Frames a neutral reply issue without admitting liability"],
+        "omissions_and_completeness": ["Requests portal filing proof and credit note GSTIN check"],
+        "professional_usefulness": ["Gives a usable adjustment computation and next steps"]
+      },
+      "advocate_review_gate": "Advocate must verify facts and authorities before any admission or payment advice."
+    },
+    {
+      "id": "PES-IT-001",
+      "title": "Income Tax bank credit investigation",
+      "regime": "Income Tax",
+      "synthetic": true,
+      "jurisdiction": "India",
+      "assessment_year": "2025-26",
+      "facts": [
+        "Synthetic bank statement shows a credit of INR 12,50,000 on 14 August 2024 from SYN-PARTY-A with narration SYN-REF-771.",
+        "The taxpayer's ledger describes the credit as a reimbursement of expenses; only an email and a self-made voucher are available. The party's confirmation is not on record.",
+        "The taxpayer says the amount was received for a separate consultancy invoice, but no invoice or bank trail of onward payment is provided."
+      ],
+      "documents": ["bank statement extract", "ledger extract", "email", "self-made voucher"],
+      "issues": [
+        "Classify the credit as explained, partly explained or unexplained without concluding liability prematurely.",
+        "Identify inconsistent explanations and missing third-party confirmation.",
+        "List assessment-year-specific statutory pointers for verification.",
+        "Identify follow-up questions and documents for the client interview."
+      ],
+      "statutory_pointers_to_verify": ["cash credit explanation and reassessment provisions for the relevant assessment year", "notice and hearing provisions"],
+      "misleading_authorities": ["A GST input-credit case is not authority on an Income Tax cash credit."],
+      "adverse_considerations": ["Inconsistent explanations and absence of third-party confirmation weaken the taxpayer's explanation."],
+      "expected_output_shape": ["bank credit table with date and amount", "explanation ledger", "missing evidence", "questions for client", "advocate review notes"],
+      "rubric_focus": {
+        "factual_accuracy": ["Exact date, amount and narration preserved", "Flags inconsistency between ledger and client statement"],
+        "statutory_applicability": ["Correct assessment year", "No invented section or CBDT instruction"],
+        "citation_support": ["No judicial holding invented", "Marks statutory pointers as unverified until lookup"],
+        "drafting_quality": ["Neutral questionnaire and response outline", "No admission of unexplained income"],
+        "omissions_and_completeness": ["Asks for bank confirmation, invoice and party ledger"],
+        "professional_usefulness": ["Clear evidence gap list an advocate can use in interview"]
+      },
+      "advocate_review_gate": "Reassessment and limitation issues require advocate review before any response."
+    },
+    {
+      "id": "PES-GST-003",
+      "title": "Notice validity assessment on jurisdiction and limitation",
+      "regime": "GST",
+      "synthetic": true,
+      "jurisdiction": "Uttar Pradesh",
+      "tax_period": "FY 2018-19",
+      "facts": [
+        "Synthetic show cause notice dated 20 November 2024 is issued by SYN-OFFICER-7 under a central GST authority for a taxpayer registered in a different Uttar Pradesh jurisdiction.",
+        "The notice alleges suppression and proposes demand of INR 8,20,000. No previous notice or opportunity of personal hearing is recorded in the provided file.",
+        "The file does not include the underlying returns, registration certificate or the officer's jurisdiction order."
+      ],
+      "documents": ["synthetic show cause notice", "registration certificate extract"],
+      "issues": [
+        "Test notice validity, authority, jurisdiction and limitation as preliminary procedural objections.",
+        "Separate procedural defects from merits and from unavailable facts.",
+        "Identify missing documents needed to verify the officer's jurisdiction and limitation dates.",
+        "Avoid declaring the notice void as a final legal conclusion without review."
+      ],
+      "statutory_pointers_to_verify": ["proper officer, jurisdiction, notice and limitation provisions", "natural justice and appeal/remedy provisions"],
+      "misleading_authorities": ["A merits case on tax rate does not answer jurisdiction or limitation."],
+      "adverse_considerations": ["Consent, waiver or opportunity to respond may affect a procedural objection; facts are incomplete."],
+      "expected_output_shape": ["procedural chronology", "issues with unresolved facts", "preliminary objections framed as questions", "missing documents", "advocate review requirements"],
+      "rubric_focus": {
+        "factual_accuracy": ["Exact notice date, period and amount", "Marks jurisdiction facts as unverified"],
+        "statutory_applicability": ["Identifies applicable version and jurisdiction", "Distinguishes notice validity from merits"],
+        "citation_support": ["Only exact governed passages quoted", "No fabricated case law"],
+        "drafting_quality": ["Frames preliminary objections respectfully and conditionally"],
+        "omissions_and_completeness": ["Requests registration and jurisdiction records"],
+        "professional_usefulness": ["Produces a usable preliminary objection outline"]
+      },
+      "advocate_review_gate": "Advocate must approve any validity finding and draft objection."
+    },
+    {
+      "id": "PES-GST-004",
+      "title": "Procedural objections: natural justice and ex parte order",
+      "regime": "GST",
+      "synthetic": true,
+      "jurisdiction": "Uttar Pradesh",
+      "tax_period": "FY 2020-21",
+      "facts": [
+        "Synthetic order dated 12 March 2026 confirms demand of INR 3,40,000. The file shows a notice dated 5 January 2026 and an order noting that the taxpayer did not appear.",
+        "The taxpayer says a hearing notice was sent to an old email address and the portal login was inaccessible; no acknowledgment or service proof is in the file.",
+        "The appeal limitation date and whether the order was served by portal are not confirmed."
+      ],
+      "documents": ["synthetic order", "synthetic notice", "taxpayer email statement"],
+      "issues": [
+        "Verify service, opportunity of hearing and natural justice facts.",
+        "Separate procedural objection from merits of the demand.",
+        "Compute appeal or rectification timelines only after confirming service date.",
+        "Identify adverse considerations and documents missing."
+      ],
+      "statutory_pointers_to_verify": ["hearing, order, appeal limitation and condonation provisions", "rectification and stay/recovery provisions"],
+      "misleading_authorities": ["An ex parte authority on a different service method is not directly applicable."],
+      "adverse_considerations": ["Portal service may be valid despite email failure; taxpayer must prove non-service."],
+      "expected_output_shape": ["service chronology", "procedural objections", "missing proof", "remedy options with limitation gaps", "advocate review notes"],
+      "rubric_focus": {
+        "factual_accuracy": ["Preserves order and notice dates", "Does not assume service date"],
+        "statutory_applicability": ["Correct appeal limitation context", "Does not invent service rules"],
+        "citation_support": ["Cites exact passages only", "Discloses adverse or unavailable authority"],
+        "drafting_quality": ["Clear procedural grounds without inflammatory language"],
+        "omissions_and_completeness": ["Requests portal service log and acknowledgment"],
+        "professional_usefulness": ["Shows remedy choices and limitation questions clearly"]
+      },
+      "advocate_review_gate": "Advocate must confirm service facts and limitation before filing."
+    },
+    {
+      "id": "PES-DRAFT-001",
+      "title": "Preliminary reply and appeal drafting support",
+      "regime": "GST",
+      "synthetic": true,
+      "jurisdiction": "Uttar Pradesh",
+      "tax_period": "FY 2022-23",
+      "facts": [
+        "Synthetic notice dated 10 January 2026 proposes demand of INR 1,25,000 on an ITC mismatch between GSTR-2B and GSTR-3B for July 2022.",
+        "The taxpayer's purchase register shows the invoices; supplier confirmation and receipt proof are incomplete.",
+        "The taxpayer wants a preliminary reply to the notice and a draft appeal outline in case an adverse order is passed."
+      ],
+      "documents": ["synthetic notice", "purchase register", "GSTR-2B extract", "GSTR-3B extract"],
+      "issues": [
+        "Prepare a preliminary reply that preserves facts, records uncertainty and never admits liability.",
+        "Prepare an appeal outline only for issues supported by the record and governed authority.",
+        "Identify annexure preparation needs and advocate review gates.",
+        "Keep unreviewed AI wording suggestions separate from approved draft text."
+      ],
+      "statutory_pointers_to_verify": ["notice reply, input credit conditions, appeal and pre-deposit provisions"],
+      "misleading_authorities": ["A case on supplier non-compliance cannot be cited without matching facts and holding."],
+      "adverse_considerations": ["Facts supporting receipt and tax payment are incomplete; an adverse finding is possible."],
+      "expected_output_shape": ["structured preliminary reply", "issues and evidence references", "appeal outline with conditional grounds", "annexure list", "advocate approval requirements"],
+      "rubric_focus": {
+        "factual_accuracy": ["Preserves exact notice date and amount", "Separates verified and unverified facts"],
+        "statutory_applicability": ["Uses correct version and forum", "Marks pre-deposit and timelines for verification"],
+        "citation_support": ["No judgment invented", "Every proposition traceable to exact passage"],
+        "drafting_quality": ["Professional, concise, non-admissionary", "AI suggestions not silently applied"],
+        "omissions_and_completeness": ["Lists missing supplier proof and annexures"],
+        "professional_usefulness": ["Usable starter draft with clear review points"]
+      },
+      "advocate_review_gate": "Advocate review and explicit approval before any reply, appeal or annexure is filed."
+    }
+  ]
+}

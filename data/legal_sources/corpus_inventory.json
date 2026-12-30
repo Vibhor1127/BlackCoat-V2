@@ -1,0 +1,99 @@
+{
+  "generated_at": "2026-12-17T06:16:49.631868+00:00",
+  "database_url_scheme": "sqlite",
+  "sources": [
+    {
+      "source_key": "in:parliament:cgst-act:2017",
+      "source_type": "statute",
+      "title": "The Central Goods and Services Tax Act, 2017",
+      "jurisdiction": "India (Central)",
+      "verification_state": "source_authentic",
+      "canonical_url": "https://www.indiacode.nic.in/handle/123456789/15689",
+      "license_status": "official_publication_review_pending",
+      "reuse_allowed": false,
+      "versions": [
+        {
+          "version_id": "cbead894-37fd-4838-b6df-71089580a62b",
+          "version_label": "India Code as on 2026-06-11",
+          "sha256": "c4dbd51f0355360e63d8a25560547f9e7e00b3af349d8666265ab60b4610cf24",
+          "source_url": "https://www.indiacode.nic.in/bitstream/123456789/15689/1/A2017-12.pdf",
+          "effective_from": "2017-07-01T00:00:00",
+          "effective_to": null,
+          "version_status": "current",
+          "verification_state": "source_authentic",
+          "professional_review_state": "pending",
+          "passages": 746,
+          "pending_passage_reviews": 746,
+          "version_review_records": 0,
+          "passage_review_records": 0,
+          "original_file_present": true
+        }
+      ]
+    },
+    {
+      "source_key": "in:cbic:cgst-rules:2017",
+      "source_type": "rules",
+      "title": "The Central Goods and Services Tax Rules, 2017",
+      "jurisdiction": "India (Central)",
+      "verification_state": "source_authentic",
+      "canonical_url": "https://cbic-gst.gov.in/gst-rules.html",
+      "license_status": "official_publication_review_pending",
+      "reuse_allowed": false,
+      "versions": [
+        {
+          "version_id": "791de088-3657-488b-b77e-253763822eb0",
+          "version_label": "CBIC consolidated text as amended up to 2022-01-01",
+          "sha256": "9b617a6503706f98bf3e560b5f0e64c45c68df5c6221c1f8b73ba94bfe782aee",
+          "source_url": "https://cbic-gst.gov.in/pdf/01012022-CGST-Rules-2017-amended_Part-A.pdf",
+          "effective_from": "2017-06-22T00:00:00",
+          "effective_to": null,
+          "version_status": "current",
+          "verification_state": "source_authentic",
+          "professional_review_state": "pending",
+          "passages": 774,
+          "pending_passage_reviews": 774,
+          "version_review_records": 0,
+          "passage_review_records": 0,
+          "original_file_present": true
+        }
+      ]
+    },
+    {
+      "source_key": "in:parliament:igst-act:2017",
+      "source_type": "statute",
+      "title": "The Integrated Goods and Services Tax Act, 2017",
+      "jurisdiction": "India (Central)",
+      "verification_state": "source_authentic",
+      "canonical_url": "https://www.indiacode.nic.in/handle/123456789/2251",
+      "license_status": "official_publication_review_pending",
+      "reuse_allowed": false,
+      "versions": [
+        {
+          "version_id": "3ada78e3-1a81-439e-a1d8-e6149db9bc22",
+          "version_label": "India Code as on 2026-09-01",
+          "sha256": "a4bf7a7a5068f2f5b76e550f501ce9f0e490a83af14acfb5a286a15daeb79ba9",
+          "source_url": "https://indiacode.gov.in/server/api/core/bitstreams/c34dadd9-0609-4cd5-89c5-2f6750daa70b/content",
+          "effective_from": "2017-07-01T00:00:00",
+          "effective_to": null,
+          "version_status": "current",
+          "verification_state": "source_authentic",
+          "professional_review_state": "pending",
+          "passages": 113,
+          "pending_passage_reviews": 113,
+          "version_review_records": 0,
+          "passage_review_records": 0,
+          "original_file_present": true
+        }
+      ]
+    }
+  ],
+  "totals": {
+    "sources": 3,
+    "source_versions": 3,
+    "passages": 1633,
+    "version_review_records": 0,
+    "passage_review_records": 0,
+    "judicial_decisions": 0
+  },
+  "reconciliation_note": "Ingested originals with matching hashes are not professionally reviewed. Professional review records remain zero until a qualified reviewer approves the source and passage. Unlisted sources remain acquisition work, not implied coverage."
+}

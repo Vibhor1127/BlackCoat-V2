@@ -1,0 +1,937 @@
+{
+  "status": "completed",
+  "checked_at": "2026-12-17T06:22:21.525105+00:00",
+  "notice": "Synthetic evaluation corpus only. These are not real statutes and carry no legal authority. They exist to measure lexical, semantic and hybrid retrieval behaviour without client data.",
+  "model": {
+    "key": "nvidia/nemotron-3.5-embed-1b",
+    "revision": "preview-api-2026-10-20",
+    "dimension": 2048,
+    "fingerprint": "nvidia/nemotron-3.5-embed-1b@preview-api-2026-10-20:2048"
+  },
+  "corpus": {
+    "passages": 33,
+    "queries": 26
+  },
+  "usage": {
+    "embedding_requests": 59,
+    "passage_tokens": {
+      "prompt_tokens": 1597,
+      "total_tokens": 1597
+    },
+    "query_prompt_tokens": 290,
+    "mean_query_embedding_latency_ms": 1536.4
+  },
+  "metrics": {
+    "lexical": {
+      "retriever": "lexical_fts",
+      "corpus_passages": 33,
+      "queries": 26,
+      "answerable_queries": 24,
+      "unanswerable_queries": 2,
+      "mean_latency_ms": 16.29,
+      "p95_latency_ms": 20.81,
+      "mrr": 0.8347,
+      "recall": {
+        "@1": 0.6667,
+        "@3": 0.8958,
+        "@5": 0.9375,
+        "@10": 0.9375
+      },
+      "precision": {
+        "@1": 0.75,
+        "@3": 0.3611,
+        "@5": 0.225,
+        "@10": 0.1125
+      },
+      "judged_precision": {
+        "@1": 0.75,
+        "@3": 0.8958,
+        "@5": 0.9375,
+        "@10": 0.9375
+      },
+      "ndcg": {
+        "@1": 0.75,
+        "@3": 0.8395,
+        "@5": 0.8556,
+        "@10": 0.8556
+      },
+      "recall_by_category": {
+        "adverse_authority": 1.0,
+        "annual_return_discrepancy": 1.0,
+        "favourable_authority": 1.0,
+        "jurisdiction_filter": 1.0,
+        "jurisdiction_relevance": 0.75,
+        "misleading_authority": 1.0,
+        "multi_relevant": 1.0,
+        "natural_justice": 1.0,
+        "procedural_lookup": 1.0,
+        "semantic_paraphrase": 0.8889,
+        "statutory_lookup": 1.0,
+        "supplier_amendment": 1.0
+      },
+      "misleading_hits_at_10": 10,
+      "failed_queries": [
+        "deadline for claiming credit after invoice"
+      ]
+    },
+    "semantic": {
+      "retriever": "semantic_embed_1b",
+      "corpus_passages": 33,
+      "queries": 26,
+      "answerable_queries": 24,
+      "unanswerable_queries": 2,
+      "mean_latency_ms": 78.64,
+      "p95_latency_ms": 120.75,
+      "mrr": 0.9722,
+      "recall": {
+        "@1": 0.8542,
+        "@3": 0.9792,
+        "@5": 1.0,
+        "@10": 1.0
+      },
+      "precision": {
+        "@1": 0.9583,
+        "@3": 0.3889,
+        "@5": 0.2417,
+        "@10": 0.1208
+      },
+      "judged_precision": {
+        "@1": 0.9583,
+        "@3": 0.9792,
+        "@5": 1.0,
+        "@10": 1.0
+      },
+      "ndcg": {
+        "@1": 0.9583,
+        "@3": 0.963,
+        "@5": 0.9729,
+        "@10": 0.9729
+      },
+      "recall_by_category": {
+        "adverse_authority": 1.0,
+        "annual_return_discrepancy": 1.0,
+        "favourable_authority": 1.0,
+        "jurisdiction_filter": 1.0,
+        "jurisdiction_relevance": 1.0,
+        "misleading_authority": 1.0,
+        "multi_relevant": 1.0,
+        "natural_justice": 1.0,
+        "procedural_lookup": 1.0,
+        "semantic_paraphrase": 1.0,
+        "statutory_lookup": 1.0,
+        "supplier_amendment": 1.0
+      },
+      "misleading_hits_at_10": 12,
+      "failed_queries": []
+    },
+    "hybrid": {
+      "retriever": "hybrid_rrf_lexical_semantic",
+      "corpus_passages": 33,
+      "queries": 26,
+      "answerable_queries": 24,
+      "unanswerable_queries": 2,
+      "mean_latency_ms": 99.38,
+      "p95_latency_ms": 131.88,
+      "mrr": 0.9421,
+      "recall": {
+        "@1": 0.8125,
+        "@3": 0.9375,
+        "@5": 0.9375,
+        "@10": 1.0
+      },
+      "precision": {
+        "@1": 0.9167,
+        "@3": 0.375,
+        "@5": 0.225,
+        "@10": 0.1208
+      },
+      "judged_precision": {
+        "@1": 0.9167,
+        "@3": 0.9375,
+        "@5": 0.9375,
+        "@10": 1.0
+      },
+      "ndcg": {
+        "@1": 0.9167,
+        "@3": 0.9268,
+        "@5": 0.9268,
+        "@10": 0.9471
+      },
+      "recall_by_category": {
+        "adverse_authority": 1.0,
+        "annual_return_discrepancy": 1.0,
+        "favourable_authority": 1.0,
+        "jurisdiction_filter": 1.0,
+        "jurisdiction_relevance": 1.0,
+        "misleading_authority": 1.0,
+        "multi_relevant": 1.0,
+        "natural_justice": 1.0,
+        "procedural_lookup": 1.0,
+        "semantic_paraphrase": 1.0,
+        "statutory_lookup": 1.0,
+        "supplier_amendment": 1.0
+      },
+      "misleading_hits_at_10": 13,
+      "failed_queries": []
+    }
+  },
+  "splits": {
+    "dev": {
+      "queries": 14,
+      "diagnostic_only": false,
+      "lexical": {
+        "retriever": "lexical_fts",
+        "corpus_passages": 33,
+        "queries": 14,
+        "answerable_queries": 13,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 12.32,
+        "p95_latency_ms": 15.36,
+        "mrr": 0.7333,
+        "recall": {
+          "@1": 0.6154,
+          "@3": 0.8462,
+          "@5": 0.9231,
+          "@10": 0.9231
+        },
+        "precision": {
+          "@1": 0.6154,
+          "@3": 0.2821,
+          "@5": 0.1846,
+          "@10": 0.0923
+        },
+        "judged_precision": {
+          "@1": 0.6154,
+          "@3": 0.8462,
+          "@5": 0.9231,
+          "@10": 0.9231
+        },
+        "ndcg": {
+          "@1": 0.6154,
+          "@3": 0.7509,
+          "@5": 0.7807,
+          "@10": 0.7807
+        },
+        "recall_by_category": {
+          "jurisdiction_filter": 1.0,
+          "misleading_authority": 1.0,
+          "semantic_paraphrase": 0.8889,
+          "statutory_lookup": 1.0
+        },
+        "misleading_hits_at_10": 4,
+        "failed_queries": [
+          "deadline for claiming credit after invoice"
+        ]
+      },
+      "semantic": {
+        "retriever": "semantic_embed_1b",
+        "corpus_passages": 33,
+        "queries": 14,
+        "answerable_queries": 13,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 72.51,
+        "p95_latency_ms": 118.96,
+        "mrr": 0.9487,
+        "recall": {
+          "@1": 0.9231,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 0.9231,
+          "@3": 0.3333,
+          "@5": 0.2,
+          "@10": 0.1
+        },
+        "judged_precision": {
+          "@1": 0.9231,
+          "@3": 1.0,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 0.9231,
+          "@3": 0.9615,
+          "@5": 0.9615,
+          "@10": 0.9615
+        },
+        "recall_by_category": {
+          "jurisdiction_filter": 1.0,
+          "misleading_authority": 1.0,
+          "semantic_paraphrase": 1.0,
+          "statutory_lookup": 1.0
+        },
+        "misleading_hits_at_10": 4,
+        "failed_queries": []
+      },
+      "hybrid": {
+        "retriever": "hybrid_rrf_lexical_semantic",
+        "corpus_passages": 33,
+        "queries": 14,
+        "answerable_queries": 13,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 88.34,
+        "p95_latency_ms": 136.27,
+        "mrr": 0.8932,
+        "recall": {
+          "@1": 0.8462,
+          "@3": 0.9231,
+          "@5": 0.9231,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 0.8462,
+          "@3": 0.3077,
+          "@5": 0.1846,
+          "@10": 0.1
+        },
+        "judged_precision": {
+          "@1": 0.8462,
+          "@3": 0.9231,
+          "@5": 0.9231,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 0.8462,
+          "@3": 0.8947,
+          "@5": 0.8947,
+          "@10": 0.9178
+        },
+        "recall_by_category": {
+          "jurisdiction_filter": 1.0,
+          "misleading_authority": 1.0,
+          "semantic_paraphrase": 1.0,
+          "statutory_lookup": 1.0
+        },
+        "misleading_hits_at_10": 5,
+        "failed_queries": []
+      }
+    },
+    "heldout": {
+      "queries": 12,
+      "diagnostic_only": true,
+      "lexical": {
+        "retriever": "lexical_fts",
+        "corpus_passages": 33,
+        "queries": 12,
+        "answerable_queries": 11,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 13.26,
+        "p95_latency_ms": 16.05,
+        "mrr": 0.9545,
+        "recall": {
+          "@1": 0.7273,
+          "@3": 0.9545,
+          "@5": 0.9545,
+          "@10": 0.9545
+        },
+        "precision": {
+          "@1": 0.9091,
+          "@3": 0.4545,
+          "@5": 0.2727,
+          "@10": 0.1364
+        },
+        "judged_precision": {
+          "@1": 0.9091,
+          "@3": 0.9545,
+          "@5": 0.9545,
+          "@10": 0.9545
+        },
+        "ndcg": {
+          "@1": 0.9091,
+          "@3": 0.9443,
+          "@5": 0.9443,
+          "@10": 0.9443
+        },
+        "recall_by_category": {
+          "adverse_authority": 1.0,
+          "annual_return_discrepancy": 1.0,
+          "favourable_authority": 1.0,
+          "jurisdiction_relevance": 0.75,
+          "misleading_authority": 1.0,
+          "multi_relevant": 1.0,
+          "natural_justice": 1.0,
+          "procedural_lookup": 1.0,
+          "supplier_amendment": 1.0
+        },
+        "misleading_hits_at_10": 6,
+        "failed_queries": []
+      },
+      "semantic": {
+        "retriever": "semantic_embed_1b",
+        "corpus_passages": 33,
+        "queries": 12,
+        "answerable_queries": 11,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 80.75,
+        "p95_latency_ms": 117.42,
+        "mrr": 1.0,
+        "recall": {
+          "@1": 0.7727,
+          "@3": 0.9545,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 1.0,
+          "@3": 0.4545,
+          "@5": 0.2909,
+          "@10": 0.1455
+        },
+        "judged_precision": {
+          "@1": 1.0,
+          "@3": 0.9545,
+          "@5": 1.0,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 1.0,
+          "@3": 0.9648,
+          "@5": 0.9864,
+          "@10": 0.9864
+        },
+        "recall_by_category": {
+          "adverse_authority": 1.0,
+          "annual_return_discrepancy": 1.0,
+          "favourable_authority": 1.0,
+          "jurisdiction_relevance": 1.0,
+          "misleading_authority": 1.0,
+          "multi_relevant": 1.0,
+          "natural_justice": 1.0,
+          "procedural_lookup": 1.0,
+          "supplier_amendment": 1.0
+        },
+        "misleading_hits_at_10": 8,
+        "failed_queries": []
+      },
+      "hybrid": {
+        "retriever": "hybrid_rrf_lexical_semantic",
+        "corpus_passages": 33,
+        "queries": 12,
+        "answerable_queries": 11,
+        "unanswerable_queries": 1,
+        "mean_latency_ms": 97.07,
+        "p95_latency_ms": 136.13,
+        "mrr": 1.0,
+        "recall": {
+          "@1": 0.7727,
+          "@3": 0.9545,
+          "@5": 0.9545,
+          "@10": 1.0
+        },
+        "precision": {
+          "@1": 1.0,
+          "@3": 0.4545,
+          "@5": 0.2727,
+          "@10": 0.1455
+        },
+        "judged_precision": {
+          "@1": 1.0,
+          "@3": 0.9545,
+          "@5": 0.9545,
+          "@10": 1.0
+        },
+        "ndcg": {
+          "@1": 1.0,
+          "@3": 0.9648,
+          "@5": 0.9648,
+          "@10": 0.9816
+        },
+        "recall_by_category": {
+          "adverse_authority": 1.0,
+          "annual_return_discrepancy": 1.0,
+          "favourable_authority": 1.0,
+          "jurisdiction_relevance": 1.0,
+          "misleading_authority": 1.0,
+          "multi_relevant": 1.0,
+          "natural_justice": 1.0,
+          "procedural_lookup": 1.0,
+          "supplier_amendment": 1.0
+        },
+        "misleading_hits_at_10": 8,
+        "failed_queries": []
+      }
+    }
+  },
+  "critical_failures": {
+    "definition": "Misleading-authority retrieval at depth 10 is a critical evaluation failure. Held-out scores are diagnostic and are not used to tune thresholds. Unsupported legal conclusions are measured separately by the grounded-answer proposition checks, not by this retrieval-only benchmark.",
+    "misleading_authority_cases": [
+      {
+        "split": "dev",
+        "retriever": "lexical",
+        "query": "spending that cannot be used for input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "lexical",
+        "query": "correcting an error that is clear from the order record",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "lexical",
+        "query": "time limit to challenge an order before the appellate authority",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "lexical",
+        "query": "tax invoice particulars and taxable value",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "semantic",
+        "query": "spending that cannot be used for input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "semantic",
+        "query": "when registration becomes mandatory by turnover",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "semantic",
+        "query": "time limit to challenge an order before the appellate authority",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "semantic",
+        "query": "tax invoice particulars and taxable value",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "hybrid",
+        "query": "spending that cannot be used for input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "hybrid",
+        "query": "when registration becomes mandatory by turnover",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "hybrid",
+        "query": "correcting an error that is clear from the order record",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "hybrid",
+        "query": "time limit to challenge an order before the appellate authority",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "dev",
+        "retriever": "hybrid",
+        "query": "tax invoice particulars and taxable value",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "ex parte order passed without opportunity of hearing",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "notice issued by officer lacking jurisdiction is void",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "supplier amends invoice after recipient claimed input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "minor clerical mismatch in e-way bill during detention of goods",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "ex parte order passed without opportunity of hearing",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "notice issued by officer lacking jurisdiction is void",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "GSTR-9 clerical discrepancy in annual return that does not change tax payable",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "supplier amends invoice after recipient claimed input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "minor clerical mismatch in e-way bill during detention of goods",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "conditions for claiming state input credit and state invoice particulars",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "ex parte order passed without opportunity of hearing",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "notice issued by officer lacking jurisdiction is void",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "GSTR-9 clerical discrepancy in annual return that does not change tax payable",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "supplier amends invoice after recipient claimed input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "minor clerical mismatch in e-way bill during detention of goods",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "conditions for claiming state input credit and state invoice particulars",
+        "misleading_hits_at_10": 1
+      }
+    ],
+    "heldout_misleading_authority_cases": [
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "ex parte order passed without opportunity of hearing",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "notice issued by officer lacking jurisdiction is void",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "supplier amends invoice after recipient claimed input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "lexical",
+        "query": "minor clerical mismatch in e-way bill during detention of goods",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "ex parte order passed without opportunity of hearing",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "notice issued by officer lacking jurisdiction is void",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "GSTR-9 clerical discrepancy in annual return that does not change tax payable",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "supplier amends invoice after recipient claimed input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "minor clerical mismatch in e-way bill during detention of goods",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "semantic",
+        "query": "conditions for claiming state input credit and state invoice particulars",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "ex parte order passed without opportunity of hearing",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "notice issued by officer lacking jurisdiction is void",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "GSTR-9 clerical discrepancy in annual return that does not change tax payable",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "supplier amends invoice after recipient claimed input credit",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "supplier did not upload invoice but recipient proves receipt and tax payment",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "minor clerical mismatch in e-way bill during detention of goods",
+        "misleading_hits_at_10": 1
+      },
+      {
+        "split": "heldout",
+        "retriever": "hybrid",
+        "query": "conditions for claiming state input credit and state invoice particulars",
+        "misleading_hits_at_10": 1
+      }
+    ]
+  },
+  "semantic_abstention": {
+    "threshold": 0.25,
+    "cases": 26,
+    "abstained_unanswerable": [
+      "criminal bail procedure for cheque bounce prosecution",
+      "patent infringement damages for a pharmaceutical composition"
+    ],
+    "false_abstentions": [],
+    "best_similarity_by_query": {
+      "documents required to claim input tax credit": 0.4961,
+      "spending that cannot be used for input credit": 0.3903,
+      "deadline for claiming credit after invoice": 0.3836,
+      "reducing tax by issuing a note to the buyer": 0.4692,
+      "when registration becomes mandatory by turnover": 0.4967,
+      "correcting an error that is clear from the order record": 0.4013,
+      "time limit to challenge an order before the appellate authority": 0.411,
+      "when recovery action can be paused": 0.4311,
+      "deduction mismatch between employer records and return": 0.4167,
+      "quarterly advance tax payment shortfall and interest": 0.5989,
+      "listed shares held less than one year tax treatment": 0.5884,
+      "criminal bail procedure for cheque bounce prosecution": 0.1487,
+      "tax invoice particulars and taxable value": 0.6035,
+      "assessment notice response time": 0.4155,
+      "e-way bill cancellation when goods are not transported": 0.5855,
+      "ex parte order passed without opportunity of hearing": 0.6255,
+      "notice issued by officer lacking jurisdiction is void": 0.6117,
+      "GSTR-9 clerical discrepancy in annual return that does not change tax payable": 0.6233,
+      "supplier amends invoice after recipient claimed input credit": 0.7295,
+      "recipient cannot prove receipt of goods or payment of tax but invoice appears on portal": 0.619,
+      "supplier did not upload invoice but recipient proves receipt and tax payment": 0.57,
+      "minor clerical mismatch in e-way bill during detention of goods": 0.6537,
+      "conditions for claiming state input credit and state invoice particulars": 0.5928,
+      "time allowed to respond to assessment notice and submit documents electronically": 0.5221,
+      "deduction credit mismatch reconciliation with certificate and counterparty return": 0.6491,
+      "patent infringement damages for a pharmaceutical composition": 0.0863
+    },
+    "calibration": {
+      "0.25": {
+        "threshold": 0.25,
+        "abstained_unanswerable": [
+          "criminal bail procedure for cheque bounce prosecution",
+          "patent infringement damages for a pharmaceutical composition"
+        ],
+        "false_abstentions": []
+      },
+      "0.4": {
+        "threshold": 0.4,
+        "abstained_unanswerable": [
+          "criminal bail procedure for cheque bounce prosecution",
+          "patent infringement damages for a pharmaceutical composition"
+        ],
+        "false_abstentions": [
+          "spending that cannot be used for input credit",
+          "deadline for claiming credit after invoice"
+        ]
+      }
+    }
+  },
+  "metadata_temporal": {
+    "historical_version_checks": [
+      {
+        "query": "tax invoice invoice date",
+        "historical_date": "2025-01-01",
+        "historical_hits": [
+          "syn-ct-10-old"
+        ],
+        "current_hits": [
+          "syn-ct-10",
+          "syn-ct-11",
+          "syn-ct-28",
+          "syn-dig-1",
+          "syn-dig-2",
+          "syn-ct-14",
+          "syn-it-25",
+          "syn-it-26",
+          "syn-ct-13",
+          "syn-ct-32"
+        ],
+        "historical_filter_passed": true,
+        "current_filter_passed": true,
+        "no_historical_marked_current": true
+      },
+      {
+        "query": "appeal filed within days of service of order",
+        "historical_date": "2025-01-01",
+        "historical_hits": [
+          "syn-ct-23-old"
+        ],
+        "current_hits": [
+          "syn-it-23",
+          "syn-ct-15",
+          "syn-ct-19",
+          "syn-it-22",
+          "syn-ct-30",
+          "syn-ct-10",
+          "syn-ct-11",
+          "syn-ct-12",
+          "syn-dig-4",
+          "syn-ct-16"
+        ],
+        "historical_filter_passed": true,
+        "current_filter_passed": true,
+        "no_historical_marked_current": true
+      }
+    ],
+    "jurisdiction_filter_excludes_other_jurisdiction": true,
+    "jurisdiction_hits": [
+      "syn-ct-10",
+      "syn-ct-14",
+      "syn-ct-11",
+      "syn-ct-28",
+      "syn-dig-1",
+      "syn-dig-2",
+      "syn-it-25",
+      "syn-ct-32",
+      "syn-ct-16",
+      "syn-ct-17"
+    ],
+    "historical_as_of_lexical": [
+      "syn-ct-10-old"
+    ],
+    "historical_as_of_semantic": [
+      "syn-ct-10-old",
+      "syn-ct-23-old"
+    ],
+    "historical_expected_passage_id": "syn-ct-10-old",
+    "current_expected_passage_id": "syn-ct-10",
+    "historical_filter_passed": true,
+    "no_historical_marked_current": true
+  },
+  "decision": "Keep lexical FTS as default unless hybrid shows a clear measured gain on reviewed cases. Hybrid remains selectable, not silently promoted."
+}

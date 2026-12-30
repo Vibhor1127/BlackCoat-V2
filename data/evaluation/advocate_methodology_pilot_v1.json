@@ -1,0 +1,439 @@
+{
+  "version": "1.0",
+  "created_on": "2026-12-18",
+  "status": "synthetic_pilot_pending_professional_reference_answers",
+  "notice": "Synthetic evaluation questions only. No entry is legal advice, a real client matter, a judgment, or a professionally approved reference answer. Reference-answer templates state the elements an independent reviewer must verify against a governed source before a score is recorded. Split families are disjoint: held-out families must not be used to tune retrieval, rules, or prompts.",
+  "methodology_baseline": "data/professional/advocate_methodology_v1.json",
+  "split_policy": {
+    "dev": "Used for diagnosis and iterative development only.",
+    "held_out": "Reserved for final evaluation; do not inspect or tune on held-out outputs before the evaluation is frozen.",
+    "separation_basis": "Legal issue and scenario family; no family appears in both splits."
+  },
+  "metrics_required": [
+    "Recall@K",
+    "Precision@K",
+    "MRR",
+    "nDCG",
+    "citation_correctness",
+    "passage_support",
+    "statutory_factual_applicability",
+    "financial_calculation_correctness",
+    "unsupported_proposition_rate",
+    "misleading_authority_rate",
+    "adverse_coverage",
+    "answer_coverage",
+    "appropriate_abstention",
+    "latency_ms",
+    "resource_use"
+  ],
+  "questions": [
+    {
+      "question_id": "pilot-dev-001",
+      "split": "dev",
+      "family": "dev-annual-return-clerical",
+      "category": "gst_annual_return",
+      "difficulty": "medium",
+      "question": "A synthetic registered supplier's annual return summary differs from its monthly returns by a small clerical amount. What statutory provisions and procedural limits must be checked before advising on rectification?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify annual return and reconciliation provisions", "identify discrepancy-rectification procedure", "state materiality or clerical-error limits if governed", "identify professional-review and source-authentication limits"],
+        "authority_concepts_to_verify": ["annual return", "reconciliation statement", "discrepancy rectification", "time limits"],
+        "adverse_or_counterargument_concepts": ["departmental treatment of unreconciled differences", "penalty or interest exposure"],
+        "factual_applicability_checks": ["turnover threshold", "return period", "whether discrepancy is clerical or substantive"],
+        "calculation_checks": ["difference between summary and monthly returns", "tax effect of the difference"],
+        "abstention_rule": "Abstain if the governed corpus lacks the annual return or Income Tax provision needed for the question."
+      }
+    },
+    {
+      "question_id": "pilot-dev-002",
+      "split": "dev",
+      "family": "dev-eway-minor-mismatch",
+      "category": "gst_eway_bill",
+      "difficulty": "medium",
+      "question": "A synthetic consignment's e-way bill contains a minor clerical mismatch, while the goods and vehicle documents otherwise match. What validation, detention and penalty questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify e-way bill generation and validity rules", "distinguish clerical mismatch from substantive non-compliance", "identify detention, seizure and penalty provisions", "state evidentiary and factual gaps"],
+        "authority_concepts_to_verify": ["e-way bill", "minor clerical error", "detention and seizure", "penalty"],
+        "adverse_or_counterargument_concepts": ["departmental power to detain", "penalty exposure for non-compliance"],
+        "factual_applicability_checks": ["value of goods", "distance and validity period", "documents carried", "nature of mismatch"],
+        "calculation_checks": ["tax value of consignment", "penalty exposure if applicable"],
+        "abstention_rule": "Abstain if the corpus lacks the specific e-way bill mismatch or detention provision."
+      }
+    },
+    {
+      "question_id": "pilot-dev-003",
+      "split": "dev",
+      "family": "dev-notice-natural-justice",
+      "category": "gst_notice_validity",
+      "difficulty": "hard",
+      "question": "A synthetic show-cause notice omits one stated particular and is signed by an officer whose jurisdiction is unclear. What validity, jurisdiction and natural-justice questions arise?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify mandatory notice particulars", "identify jurisdictional authority requirements", "identify opportunity-of-hearing requirements", "separate curable defects from void notice defects"],
+        "authority_concepts_to_verify": ["notice particulars", "proper officer jurisdiction", "opportunity of hearing", "natural justice"],
+        "adverse_or_counterargument_concepts": ["curability of notice defects", "departmental claim of implied jurisdiction"],
+        "factual_applicability_checks": ["exact omitted particular", "officer appointment and jurisdiction", "whether hearing was requested"],
+        "calculation_checks": ["none unless demand amount is quantified"],
+        "abstention_rule": "Abstain if the corpus lacks the relevant notice, jurisdiction or hearing provision."
+      }
+    },
+    {
+      "question_id": "pilot-dev-004",
+      "split": "dev",
+      "family": "dev-appeal-limitation",
+      "category": "gst_appeal",
+      "difficulty": "medium",
+      "question": "A synthetic order was served on 1 March and the assessee asks about the first appeal. What limitation, pre-deposit and forum questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify appeal forum", "state limitation period and start date", "state pre-deposit requirement", "identify condonation or exclusion rules if governed"],
+        "authority_concepts_to_verify": ["first appeal", "limitation period", "pre-deposit", "order service"],
+        "adverse_or_counterargument_concepts": ["departmental objection to delayed filing", "pre-deposit amount disputes"],
+        "factual_applicability_checks": ["date and mode of service", "order type", "tax and penalty amounts"],
+        "calculation_checks": ["limitation deadline", "pre-deposit amount"],
+        "abstention_rule": "Abstain if the corpus lacks first appeal or limitation provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-005",
+      "split": "dev",
+      "family": "dev-rectification-error",
+      "category": "gst_rectification",
+      "difficulty": "medium",
+      "question": "A synthetic assessment order contains an apparent arithmetic error. What rectification period, forum and procedural limits arise?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify rectification power", "state time limit", "distinguish rectification from appeal or revision", "state limits on enhancing an order"],
+        "authority_concepts_to_verify": ["rectification of mistake apparent from record", "time limit", "forum", "enhancement limits"],
+        "adverse_or_counterargument_concepts": ["departmental revision power", "finality of orders"],
+        "factual_applicability_checks": ["date of order", "whether error is apparent from record", "whether appeal is pending"],
+        "calculation_checks": ["arithmetic error amount", "remaining rectification period"],
+        "abstention_rule": "Abstain if the corpus lacks rectification or revision provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-006",
+      "split": "dev",
+      "family": "dev-credit-denied-no-proof",
+      "category": "gst_input_tax_credit",
+      "difficulty": "hard",
+      "question": "A synthetic buyer claims input tax credit but the supplier's invoice appears only on the portal and receipt is disputed. What conditions and evidentiary questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify cumulative input-credit conditions", "identify document and receipt requirements", "identify supplier reporting and tax-payment conditions", "identify burden and evidence questions"],
+        "authority_concepts_to_verify": ["input tax credit conditions", "tax invoice", "receipt of goods or services", "supplier reporting and tax payment"],
+        "adverse_or_counterargument_concepts": ["departmental denial for non-receipt", "supplier mismatch"],
+        "factual_applicability_checks": ["invoice possession", "transport and receipt evidence", "supplier return filing", "tax payment"],
+        "calculation_checks": ["credit amount claimed", "tax paid by supplier"],
+        "abstention_rule": "Abstain if the corpus lacks input-credit conditions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-007",
+      "split": "dev",
+      "family": "dev-credit-allowed-with-proof",
+      "category": "gst_input_tax_credit",
+      "difficulty": "medium",
+      "question": "A synthetic buyer did not upload an invoice but says it can prove receipt of goods and payment of tax. What conditions and adverse arguments must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["state whether upload is a condition or a procedural requirement", "identify proof of receipt and tax payment", "identify adverse departmental position"],
+        "authority_concepts_to_verify": ["input tax credit", "invoice upload", "proof of receipt", "payment of tax"],
+        "adverse_or_counterargument_concepts": ["departmental insistence on portal matching", "supplier default"],
+        "factual_applicability_checks": ["documents proving receipt", "payment trail", "supplier tax payment"],
+        "calculation_checks": ["credit claimed", "tax paid"],
+        "abstention_rule": "Abstain if the corpus lacks input-credit or evidence provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-008",
+      "split": "dev",
+      "family": "dev-blocked-credit-vehicle",
+      "category": "gst_input_tax_credit",
+      "difficulty": "medium",
+      "question": "A synthetic business uses a motor vehicle for both business and personal purposes and claims full input tax credit. What blocked-credit and apportionment questions arise?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify blocked-credit categories", "identify apportionment rule where mixed use is allowed", "identify exceptions if governed"],
+        "authority_concepts_to_verify": ["blocked input tax credit", "motor vehicle", "apportionment", "mixed use"],
+        "adverse_or_counterargument_concepts": ["departmental denial of full credit", "personal-use allegation"],
+        "factual_applicability_checks": ["vehicle type and seating", "business-use percentage", "further supply conditions"],
+        "calculation_checks": ["credit claimed", "proportionate disallowance"],
+        "abstention_rule": "Abstain if the corpus lacks blocked-credit provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-009",
+      "split": "dev",
+      "family": "dev-registration-threshold",
+      "category": "gst_registration",
+      "difficulty": "easy",
+      "question": "A synthetic trader's aggregate turnover crosses a threshold and it asks when registration becomes mandatory. What threshold and special-category questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify aggregate turnover threshold", "identify special-category or goods-only exceptions", "identify registration timeline"],
+        "authority_concepts_to_verify": ["registration threshold", "aggregate turnover", "special category states", "registration timeline"],
+        "adverse_or_counterargument_concepts": ["departmental aggregation of related supplies", "late registration penalty"],
+        "factual_applicability_checks": ["supply type", "state", "turnover computation", "date threshold crossed"],
+        "calculation_checks": ["aggregate turnover", "registration deadline"],
+        "abstention_rule": "Abstain if the corpus lacks registration threshold provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-010",
+      "split": "dev",
+      "family": "dev-recovery-stay",
+      "category": "gst_recovery",
+      "difficulty": "medium",
+      "question": "A synthetic taxpayer wants recovery action paused while an appeal is pending. What stay, pre-deposit and written-order requirements must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify recovery stay power", "identify pre-deposit or security conditions", "require written stay order", "identify limits on recovery"],
+        "authority_concepts_to_verify": ["stay of recovery", "pre-deposit", "written stay order", "recovery proceedings"],
+        "adverse_or_counterargument_concepts": ["departmental recovery despite appeal", "discretionary stay"],
+        "factual_applicability_checks": ["appeal status", "amount demanded", "pre-deposit paid", "stay order issued"],
+        "calculation_checks": ["pre-deposit amount", "disputed amount"],
+        "abstention_rule": "Abstain if the corpus lacks recovery or stay provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-011",
+      "split": "dev",
+      "family": "dev-refund-zero-rated",
+      "category": "gst_refund",
+      "difficulty": "medium",
+      "question": "A synthetic exporter claims refund of tax paid on zero-rated supplies. What eligibility, documentation and time-limit questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify zero-rated refund eligibility", "identify documentation and matching requirements", "state time limit and interest rule if governed"],
+        "authority_concepts_to_verify": ["refund", "zero-rated supplies", "documentation", "time limit", "interest on delayed refund"],
+        "adverse_or_counterargument_concepts": ["departmental mismatch or incomplete application", "unjust enrichment"],
+        "factual_applicability_checks": ["export documents", "payment of tax", "application completeness", "relevant period"],
+        "calculation_checks": ["refund amount", "interest if delay is established"],
+        "abstention_rule": "Abstain if the corpus lacks refund provisions."
+      }
+    },
+    {
+      "question_id": "pilot-dev-012",
+      "split": "dev",
+      "family": "dev-supplier-amendment",
+      "category": "gst_invoice",
+      "difficulty": "medium",
+      "question": "A synthetic supplier amends a tax invoice after the recipient has claimed credit. What amendment, credit-note and recipient-adjustment questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify tax invoice amendment rules", "identify credit-note conditions", "identify recipient reversal or adjustment duties"],
+        "authority_concepts_to_verify": ["amendment to tax invoice", "credit note", "recipient adjustment", "time limit"],
+        "adverse_or_counterargument_concepts": ["departmental denial of recipient credit", "supplier penalty"],
+        "factual_applicability_checks": ["invoice date", "reason for amendment", "recipient credit claim", "return period"],
+        "calculation_checks": ["revised tax amount", "credit adjustment"],
+        "abstention_rule": "Abstain if the corpus lacks invoice amendment or credit-note provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-001",
+      "split": "held_out",
+      "family": "held-annual-return-reconciliation",
+      "category": "gst_annual_return",
+      "difficulty": "hard",
+      "question": "A synthetic company's reconciled annual return shows a purchase mismatch that was corrected after the due date. What annual-return, late-correction and penalty questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify annual return reconciliation requirements", "identify time limits for correction", "identify penalty and interest consequences"],
+        "authority_concepts_to_verify": ["annual return", "reconciliation statement", "time limit", "penalty"],
+        "adverse_or_counterargument_concepts": ["departmental late-filing penalty", "rejection of post-due-date correction"],
+        "factual_applicability_checks": ["turnover", "due date", "nature of mismatch", "date of correction"],
+        "calculation_checks": ["tax difference", "late fee or penalty"],
+        "abstention_rule": "Abstain if the corpus lacks the annual return or correction provision."
+      }
+    },
+    {
+      "question_id": "pilot-held-002",
+      "split": "held_out",
+      "family": "held-transit-detention",
+      "category": "gst_eway_bill",
+      "difficulty": "hard",
+      "question": "A synthetic carrier's vehicle is detained in transit because the e-way bill expired during an unforeseen delay. What detention, release and penalty questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify e-way bill validity extension rules", "identify detention and release procedure", "identify penalty and appeal options"],
+        "authority_concepts_to_verify": ["e-way bill validity", "detention", "release", "penalty"],
+        "adverse_or_counterargument_concepts": ["departmental refusal to extend validity", "penalty for expired e-way bill"],
+        "factual_applicability_checks": ["reason for delay", "validity period", "documents carried", "detention date"],
+        "calculation_checks": ["tax value", "penalty amount", "detention duration"],
+        "abstention_rule": "Abstain if the corpus lacks validity, detention or penalty provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-003",
+      "split": "held_out",
+      "family": "held-hearing-requested",
+      "category": "gst_notice_validity",
+      "difficulty": "medium",
+      "question": "A synthetic assessee requested a hearing in writing, but the officer passed an order without a hearing. What natural-justice and procedural-remedy questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify opportunity-of-hearing requirement on written request", "identify exceptions", "identify appeal or writ remedy concepts"],
+        "authority_concepts_to_verify": ["opportunity of hearing", "written request", "adverse decision", "remedy"],
+        "adverse_or_counterargument_concepts": ["departmental claim that no prejudice resulted", "statutory exception to hearing"],
+        "factual_applicability_checks": ["written request date", "whether request was received", "whether decision was adverse", "prejudice facts"],
+        "calculation_checks": ["none unless demand amount is quantified"],
+        "abstention_rule": "Abstain if the corpus lacks hearing or remedy provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-004",
+      "split": "held_out",
+      "family": "held-appeal-pre-deposit",
+      "category": "gst_appeal",
+      "difficulty": "hard",
+      "question": "A synthetic appellant filed a first appeal after the limitation period and has not paid the required pre-deposit. What limitation, condonation and pre-deposit questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["state appeal limitation and delay condonation rule", "state pre-deposit requirement", "identify appellate authority power"],
+        "authority_concepts_to_verify": ["first appeal", "limitation", "condonation of delay", "pre-deposit"],
+        "adverse_or_counterargument_concepts": ["departmental objection to delay", "non-compliance with pre-deposit"],
+        "factual_applicability_checks": ["service date", "filing date", "delay explanation", "pre-deposit paid"],
+        "calculation_checks": ["delay days", "pre-deposit amount"],
+        "abstention_rule": "Abstain if the corpus lacks appeal limitation or pre-deposit provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-005",
+      "split": "held_out",
+      "family": "held-rectification-finality",
+      "category": "gst_rectification",
+      "difficulty": "hard",
+      "question": "A synthetic department seeks to rectify an order to increase the demand after six months. What rectification, revision and enhancement-limit questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["state rectification time limit", "state enhancement limitation", "identify revision power and its limits"],
+        "authority_concepts_to_verify": ["rectification", "six months", "enhancement", "revision"],
+        "adverse_or_counterargument_concepts": ["departmental claim of clerical correction", "finality of order"],
+        "factual_applicability_checks": ["order date", "notice date", "whether enhancement is proposed", "error type"],
+        "calculation_checks": ["time elapsed", "additional demand"],
+        "abstention_rule": "Abstain if the corpus lacks rectification, revision or enhancement-limit provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-006",
+      "split": "held_out",
+      "family": "held-credit-evidence",
+      "category": "gst_input_tax_credit",
+      "difficulty": "hard",
+      "question": "A synthetic recipient lacks a transport document but has bank payment, supplier confirmation and weighbridge records. What input-credit evidence questions and adverse arguments must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify input-credit conditions", "assess whether alternative evidence can prove receipt", "identify adverse departmental position"],
+        "authority_concepts_to_verify": ["input tax credit", "receipt of goods", "documents", "burden of proof"],
+        "adverse_or_counterargument_concepts": ["departmental insistence on transport document", "supplier non-compliance"],
+        "factual_applicability_checks": ["bank trail", "weighbridge records", "supplier confirmation", "invoice details"],
+        "calculation_checks": ["credit claimed", "payment amount"],
+        "abstention_rule": "Abstain if the corpus lacks input-credit or evidence provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-007",
+      "split": "held_out",
+      "family": "held-blocked-credit-services",
+      "category": "gst_input_tax_credit",
+      "difficulty": "medium",
+      "question": "A synthetic company claims input tax credit on employee travel, insurance and food expenses. What blocked-credit exceptions and apportionment questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify blocked categories", "identify statutory exceptions", "identify apportionment if mixed use"],
+        "authority_concepts_to_verify": ["blocked credit", "travel", "insurance", "food", "apportionment"],
+        "adverse_or_counterargument_concepts": ["departmental denial of personal-consumption credit", "benefit to employees"],
+        "factual_applicability_checks": ["purpose of expense", "employee obligations", "statutory exception", "mixed-use proportion"],
+        "calculation_checks": ["credit claimed", "disallowance"],
+        "abstention_rule": "Abstain if the corpus lacks blocked-credit provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-008",
+      "split": "held_out",
+      "family": "held-registration-cancellation",
+      "category": "gst_registration",
+      "difficulty": "medium",
+      "question": "A synthetic taxpayer failed to file returns for six months and receives a registration cancellation notice. What cancellation, notice and revocation questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify cancellation grounds and notice requirement", "identify revocation timeline and conditions", "identify pending returns and tax dues"],
+        "authority_concepts_to_verify": ["cancellation of registration", "notice", "revocation", "returns"],
+        "adverse_or_counterargument_concepts": ["departmental refusal to revoke", "continuing tax liability"],
+        "factual_applicability_checks": ["months of non-filing", "notice date", "revocation application date", "dues paid"],
+        "calculation_checks": ["outstanding returns", "tax and late fee dues"],
+        "abstention_rule": "Abstain if the corpus lacks cancellation or revocation provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-009",
+      "split": "held_out",
+      "family": "held-recovery-writ",
+      "category": "gst_recovery",
+      "difficulty": "hard",
+      "question": "A synthetic taxpayer says recovery is being pressed without a written stay order despite an appeal. What stay, recovery and remedy questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify written stay requirement", "identify recovery powers and limits", "identify appellate or writ remedy"],
+        "authority_concepts_to_verify": ["recovery", "stay", "written order", "remedy"],
+        "adverse_or_counterargument_concepts": ["departmental claim that appeal does not stay recovery", "outstanding demand"],
+        "factual_applicability_checks": ["appeal pending", "pre-deposit paid", "any stay application", "recovery notice"],
+        "calculation_checks": ["demand amount", "pre-deposit"],
+        "abstention_rule": "Abstain if the corpus lacks stay or recovery provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-010",
+      "split": "held_out",
+      "family": "held-refund-unjust-enrichment",
+      "category": "gst_refund",
+      "difficulty": "hard",
+      "question": "A synthetic manufacturer paid tax that it passed on to customers and now claims a refund. What refund eligibility, unjust-enrichment and documentation questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify refund eligibility", "identify unjust-enrichment rule", "identify evidence and certificate requirements"],
+        "authority_concepts_to_verify": ["refund", "unjust enrichment", "documentation", "time limit"],
+        "adverse_or_counterargument_concepts": ["departmental unjust-enrichment denial", "limitation bar"],
+        "factual_applicability_checks": ["whether tax was passed on", "customer evidence", "application date", "documents"],
+        "calculation_checks": ["refund amount", "incidence of tax"],
+        "abstention_rule": "Abstain if the corpus lacks refund or unjust-enrichment provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-011",
+      "split": "held_out",
+      "family": "held-invoice-cancellation",
+      "category": "gst_invoice",
+      "difficulty": "medium",
+      "question": "A synthetic supplier issued a tax invoice and later cancelled the supply before movement of goods. What credit-note, return and recipient-credit questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify credit-note conditions", "state time limit", "identify recipient credit reversal duty"],
+        "authority_concepts_to_verify": ["credit note", "cancellation of supply", "recipient adjustment", "time limit"],
+        "adverse_or_counterargument_concepts": ["departmental denial of credit note", "recipient already claimed credit"],
+        "factual_applicability_checks": ["invoice date", "supply cancellation date", "goods movement", "recipient claim"],
+        "calculation_checks": ["tax reversed", "credit adjustment"],
+        "abstention_rule": "Abstain if the corpus lacks credit-note or adjustment provisions."
+      }
+    },
+    {
+      "question_id": "pilot-held-012",
+      "split": "held_out",
+      "family": "held-income-tax-residency",
+      "category": "income_tax_residency",
+      "difficulty": "hard",
+      "question": "A synthetic individual stays in India for 120 days in one year and 190 days in the next year. What residential-status and Income Tax Act questions must be checked?",
+      "reference_answer_template": {
+        "review_status": "pending_independent_professional_review",
+        "required_elements": ["identify residential-status day-count tests", "identify deemed-resident or treaty questions", "identify Income Tax Act corpus requirement"],
+        "authority_concepts_to_verify": ["residential status", "stay days", "deemed resident", "double taxation treaty"],
+        "adverse_or_counterargument_concepts": ["departmental aggregation of stay days", "treaty tie-breaker"],
+        "factual_applicability_checks": ["exact stay days by year", "citizenship", "total income", "treaty residence"],
+        "calculation_checks": ["day counts", "residency threshold"],
+        "abstention_rule": "Abstain unless a licensed Income Tax Act corpus is present and professionally reviewed."
+      }
+    }
+  ]
+}

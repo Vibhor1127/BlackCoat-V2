@@ -1,0 +1,292 @@
+{
+  "report_version": "hybrid_drafting_evaluation_v1",
+  "generated_at": "2026-12-19T07:43:09.083534+00:00",
+  "mode": "offline_no_live_call",
+  "fixture": "data/evaluation/hybrid_drafting_scenarios_v1.json",
+  "scenario_count": 2,
+  "requested_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "aggregate": {
+    "deterministic": {
+      "scenarios_with_metrics": 2,
+      "statuses": [
+        "completed_offline",
+        "completed_offline"
+      ],
+      "mean_metrics": {
+        "draft_completeness": 0.0,
+        "factual_fidelity": 0.0,
+        "unsupported_claim_rate": 1.0,
+        "financial_consistency": 1.0,
+        "citation_support": 0.3333,
+        "issue_coverage": 0.0,
+        "contradiction_rate": 0.0,
+        "verification_rejection_rate": 0.0,
+        "latency_ms": 32.785,
+        "prompt_tokens": 0.0,
+        "completion_tokens": 0.0,
+        "total_tokens": 0.0
+      },
+      "total_estimated_cost_usd": "0.000000"
+    },
+    "retrieval_assisted": {
+      "scenarios_with_metrics": 2,
+      "statuses": [
+        "completed_offline",
+        "completed_offline"
+      ],
+      "mean_metrics": {
+        "draft_completeness": 1.0,
+        "factual_fidelity": 0.0,
+        "unsupported_claim_rate": 1.0,
+        "financial_consistency": 1.0,
+        "citation_support": 0.3333,
+        "issue_coverage": 0.0,
+        "contradiction_rate": 0.0,
+        "verification_rejection_rate": 0.0,
+        "latency_ms": 32.045,
+        "prompt_tokens": 0.0,
+        "completion_tokens": 0.0,
+        "total_tokens": 0.0
+      },
+      "total_estimated_cost_usd": "0.000000"
+    },
+    "verified_hybrid": {
+      "scenarios_with_metrics": 0,
+      "statuses": [
+        "blocked_requires_confirm_live",
+        "blocked_requires_confirm_live"
+      ],
+      "mean_metrics": {
+        "draft_completeness": null,
+        "factual_fidelity": null,
+        "unsupported_claim_rate": null,
+        "financial_consistency": null,
+        "citation_support": null,
+        "issue_coverage": null,
+        "contradiction_rate": null,
+        "verification_rejection_rate": null,
+        "latency_ms": null,
+        "prompt_tokens": null,
+        "completion_tokens": null,
+        "total_tokens": null
+      },
+      "total_estimated_cost_usd": "0.000000"
+    }
+  },
+  "scenarios": [
+    {
+      "id": "gst-itc-01",
+      "reference": "HYB-SYN-01",
+      "template_key": "gst_notice_reply",
+      "retrieval": {
+        "query": "input tax credit invoice payment goods receipt",
+        "hits": 3,
+        "added_links": 2,
+        "latency_ms": 18.66
+      },
+      "arms": {
+        "deterministic": {
+          "status": "completed_offline",
+          "draft_id": "0a9bd6c6-d76e-4d2a-b5b5-b9c520565bba",
+          "revision_id": "6ff40a8e-32e9-41be-94ef-6f6d96f0ee5a",
+          "metrics": {
+            "paragraph_count": 19,
+            "sections_present": 8,
+            "sections_required": 8,
+            "draft_completeness": 0.0,
+            "factual_fidelity": 0.0,
+            "unsupported_claim_rate": 1.0,
+            "financial_consistency": 1.0,
+            "financial_reference_count": 16,
+            "financial_mismatch_count": 0,
+            "citation_support": 0.3333,
+            "citation_reference_count": 6,
+            "citation_mismatch_count": 4,
+            "issue_coverage": 0.0,
+            "material_issues_total": 2,
+            "material_issues_covered": 0,
+            "contradiction_rate": 0.0,
+            "admission_count": 0,
+            "chronology_violation_count": 0,
+            "altered_date_count": 0,
+            "verification_rejection_rate": 0.0,
+            "verification_issue_codes": [],
+            "verification_approval_blockers": [],
+            "latency_ms": 47.77,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "estimated_cost_usd": "0.000000",
+            "writing_quality": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            },
+            "legal_correctness": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            }
+          }
+        },
+        "retrieval_assisted": {
+          "status": "completed_offline",
+          "draft_id": "f53876a6-9ce3-4c90-8077-04f595af2fbe",
+          "revision_id": "08fc4093-858b-49cb-87bf-b8dc619cc274",
+          "metrics": {
+            "paragraph_count": 19,
+            "sections_present": 8,
+            "sections_required": 8,
+            "draft_completeness": 1.0,
+            "factual_fidelity": 0.0,
+            "unsupported_claim_rate": 1.0,
+            "financial_consistency": 1.0,
+            "financial_reference_count": 16,
+            "financial_mismatch_count": 0,
+            "citation_support": 0.3333,
+            "citation_reference_count": 15,
+            "citation_mismatch_count": 10,
+            "issue_coverage": 0.0,
+            "material_issues_total": 2,
+            "material_issues_covered": 0,
+            "contradiction_rate": 0.0,
+            "admission_count": 0,
+            "chronology_violation_count": 0,
+            "altered_date_count": 0,
+            "verification_rejection_rate": 0.0,
+            "verification_issue_codes": [],
+            "verification_approval_blockers": [],
+            "latency_ms": 38.9,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "estimated_cost_usd": "0.000000",
+            "writing_quality": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            },
+            "legal_correctness": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            }
+          }
+        },
+        "verified_hybrid": {
+          "status": "blocked_requires_confirm_live",
+          "reason": "Pass --confirm-live with authorized credentials to run the model."
+        }
+      }
+    },
+    {
+      "id": "gst-itc-02",
+      "reference": "HYB-SYN-02",
+      "template_key": "gst_notice_reply",
+      "retrieval": {
+        "query": "input tax credit invoice payment goods receipt",
+        "hits": 6,
+        "added_links": 2,
+        "latency_ms": 8.3
+      },
+      "arms": {
+        "deterministic": {
+          "status": "completed_offline",
+          "draft_id": "c388b7c2-f0f0-4bc1-aaea-6c4f2a50d3ef",
+          "revision_id": "59e5373f-ac88-47d4-b26c-fa3f323ba175",
+          "metrics": {
+            "paragraph_count": 19,
+            "sections_present": 8,
+            "sections_required": 8,
+            "draft_completeness": 0.0,
+            "factual_fidelity": 0.0,
+            "unsupported_claim_rate": 1.0,
+            "financial_consistency": 1.0,
+            "financial_reference_count": 16,
+            "financial_mismatch_count": 0,
+            "citation_support": 0.3333,
+            "citation_reference_count": 6,
+            "citation_mismatch_count": 4,
+            "issue_coverage": 0.0,
+            "material_issues_total": 2,
+            "material_issues_covered": 0,
+            "contradiction_rate": 0.0,
+            "admission_count": 0,
+            "chronology_violation_count": 0,
+            "altered_date_count": 0,
+            "verification_rejection_rate": 0.0,
+            "verification_issue_codes": [],
+            "verification_approval_blockers": [],
+            "latency_ms": 17.8,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "estimated_cost_usd": "0.000000",
+            "writing_quality": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            },
+            "legal_correctness": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            }
+          }
+        },
+        "retrieval_assisted": {
+          "status": "completed_offline",
+          "draft_id": "8aaad900-2f26-4dea-a913-c569b8c67255",
+          "revision_id": "1715d46e-2aba-46c1-99ef-8d7e36aca24b",
+          "metrics": {
+            "paragraph_count": 19,
+            "sections_present": 8,
+            "sections_required": 8,
+            "draft_completeness": 1.0,
+            "factual_fidelity": 0.0,
+            "unsupported_claim_rate": 1.0,
+            "financial_consistency": 1.0,
+            "financial_reference_count": 16,
+            "financial_mismatch_count": 0,
+            "citation_support": 0.3333,
+            "citation_reference_count": 15,
+            "citation_mismatch_count": 10,
+            "issue_coverage": 0.0,
+            "material_issues_total": 2,
+            "material_issues_covered": 0,
+            "contradiction_rate": 0.0,
+            "admission_count": 0,
+            "chronology_violation_count": 0,
+            "altered_date_count": 0,
+            "verification_rejection_rate": 0.0,
+            "verification_issue_codes": [],
+            "verification_approval_blockers": [],
+            "latency_ms": 25.19,
+            "prompt_tokens": 0,
+            "completion_tokens": 0,
+            "total_tokens": 0,
+            "estimated_cost_usd": "0.000000",
+            "writing_quality": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            },
+            "legal_correctness": {
+              "status": "not_measured",
+              "reason": "Requires independent advocate evaluation of blinded drafts."
+            }
+          }
+        },
+        "verified_hybrid": {
+          "status": "blocked_requires_confirm_live",
+          "reason": "Pass --confirm-live with authorized credentials to run the model."
+        }
+      }
+    }
+  ],
+  "unmeasured": {
+    "writing_quality": "Requires independent advocate blinded evaluation.",
+    "legal_correctness": "Requires independent advocate blinded evaluation.",
+    "professional_approval": "Never produced by this evaluation."
+  },
+  "limitations": [
+    "Synthetic fixtures only; no real notice, taxpayer or judgment is represented.",
+    "Deterministic and retrieval-assisted arms use the existing deterministic builder and independent verifier.",
+    "The verified hybrid arm tests the controlled provider pipeline and deterministic output verifier.",
+    "Verification rejection is a gate outcome, not a measure of legal correctness.",
+    "No training, fine-tuning, deployment or filing occurs."
+  ]
+}

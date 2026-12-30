@@ -1,0 +1,257 @@
+{
+  "status": "completed",
+  "checked_at": "2026-12-17T04:44:06.057159+00:00",
+  "base_url": "https://integrate.api.nvidia.com/v1",
+  "data_class": "synthetic",
+  "allowance_basis": "NVIDIA API Catalog free prototyping tier for testing and evaluation only; not production use.",
+  "results": {
+    "models": {
+      "status_code": 200,
+      "latency_ms": 306.2,
+      "error": null,
+      "count": 33,
+      "candidates": {
+        "nvidia/nemotron-3.5-super-vl-120b-a12b": true,
+        "nvidia/nemotron-3-ultra-550b-a55b": true,
+        "nvidia/nemotron-3.5-lightning-30b-a3b": true,
+        "nvidia/nemotron-3.5-embed-1b": true,
+        "nvidia/nemotron-3.5-embed-8b": true,
+        "nvidia/llama-3.2-nv-embedqa-1b-v1": true,
+        "nvidia/llama-3.1-nemotron-safety-guard-8b-v3": true,
+        "nvidia/riva-translate-4b-instruct-v2": true,
+        "fastino/gliner2-pii": true,
+        "nvidia/gliner2-pii": false,
+        "nvidia/gliner-pii": false
+      }
+    },
+    "text": {
+      "requested_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status_code": 200,
+      "latency_ms": 531.0,
+      "error": null,
+      "returned_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+      "content_preview": "pong",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 28,
+        "completion_tokens": 3,
+        "total_tokens": 31,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "reasoning_disabled": {
+      "requested_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status_code": 200,
+      "latency_ms": 648.8,
+      "error": null,
+      "returned_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+      "content_preview": "OK",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 2,
+        "total_tokens": 27,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "reasoning_enabled_low": {
+      "requested_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status_code": 200,
+      "latency_ms": 763.2,
+      "error": null,
+      "returned_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+      "content_preview": "OK",
+      "content_nonempty": true,
+      "has_reasoning_content": true,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 67,
+        "total_tokens": 92,
+        "completion_tokens_details": {
+          "reasoning_tokens": 64
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "structured_json": {
+      "requested_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status_code": 200,
+      "latency_ms": 509.4,
+      "error": null,
+      "returned_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+      "content_preview": "{\"status\": \"ok\", \"count\": 3}",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 40,
+        "completion_tokens": 13,
+        "total_tokens": 53,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "json_valid": true,
+      "schema_satisfied": true
+    },
+    "image_understanding": {
+      "requested_model": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+      "status_code": 200,
+      "latency_ms": 805.6,
+      "error": null,
+      "returned_model": "private/nvidia/nemotron-3.5-super-120b-a12b",
+      "content_preview": "742",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 306,
+        "completion_tokens": 4,
+        "total_tokens": 310,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      },
+      "expected_digits": "742",
+      "matched_expected": true
+    },
+    "embedding_1b": {
+      "requested_model": "nvidia/nemotron-3.5-embed-1b",
+      "status_code": 200,
+      "latency_ms": 542.2,
+      "error": null,
+      "input_type": "passage",
+      "returned_model": "nvidia/nemotron-3.5-embed-1b",
+      "dimensions": 2048,
+      "all_numeric": true,
+      "l2_norm": 0.999998,
+      "usage": {
+        "prompt_tokens": 18,
+        "total_tokens": 18
+      }
+    },
+    "embedding_8b": {
+      "requested_model": "nvidia/nemotron-3.5-embed-8b",
+      "status_code": 200,
+      "latency_ms": 814.2,
+      "error": null,
+      "input_type": "passage",
+      "returned_model": "nvidia/nemotron-3.5-embed-8b",
+      "dimensions": 4096,
+      "all_numeric": true,
+      "l2_norm": 1.000006,
+      "usage": {
+        "prompt_tokens": 18,
+        "total_tokens": 18
+      }
+    },
+    "embedding_llama_v1": {
+      "requested_model": "nvidia/llama-3.2-nv-embedqa-1b-v1",
+      "status_code": 404,
+      "latency_ms": 94.7,
+      "error": null,
+      "input_type": "passage",
+      "returned_model": null
+    },
+    "ultra": {
+      "requested_model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "status_code": 200,
+      "latency_ms": 668.6,
+      "error": null,
+      "returned_model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "content_preview": "OK",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 2,
+        "total_tokens": 27,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "lightning": {
+      "requested_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "status_code": 200,
+      "latency_ms": 415.1,
+      "error": null,
+      "returned_model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "content_preview": "OK",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 25,
+        "completion_tokens": 2,
+        "total_tokens": 27,
+        "completion_tokens_details": {
+          "reasoning_tokens": 0
+        },
+        "prompt_tokens_details": {
+          "cached_tokens": 0
+        }
+      }
+    },
+    "safety_guard": {
+      "requested_model": "nvidia/llama-3.1-nemotron-safety-guard-8b-v3",
+      "status_code": 404,
+      "latency_ms": 47.6,
+      "error": null,
+      "returned_model": null
+    },
+    "translate": {
+      "requested_model": "nvidia/riva-translate-4b-instruct-v2",
+      "status_code": 200,
+      "latency_ms": 356.6,
+      "error": null,
+      "returned_model": "nvidia/riva-translate-4b-instruct-v2",
+      "content_preview": "\u0905\u0928\u0941\u092e\u0924\u093f \u092a\u0924\u094d\u0930 \u091c\u093e\u0930\u0940 \u0915\u093f\u092f\u093e \u0917\u092f\u093e \u0925\u093e\u0964",
+      "content_nonempty": true,
+      "has_reasoning_content": false,
+      "finish_reason": "stop",
+      "usage": {
+        "prompt_tokens": 28,
+        "completion_tokens": 12,
+        "total_tokens": 40,
+        "prompt_tokens_details": null
+      }
+    }
+  },
+  "summary": {
+    "requests": 13,
+    "known_token_usage": {
+      "prompt_tokens": 538,
+      "completion_tokens": 105,
+      "total_tokens": 643
+    },
+    "note": "Token counts come from provider usage fields where supplied. No raw reasoning transcript is stored."
+  }
+}

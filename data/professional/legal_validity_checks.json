@@ -1,0 +1,86 @@
+{
+  "version": "1.0",
+  "captured_on": "2026-12-14",
+  "authority": "professional_experience",
+  "source": "Advocate Subodh Kumar Srivastava's office procedure: examine legal validity before substantive liability.",
+  "notice": "A potential defect is not a declaration that a proceeding is void. Each check records what was examined, and only an authorised advocate may approve a conclusion.",
+  "checks": [
+    {
+      "code": "notice_authenticity",
+      "title": "Notice authenticity",
+      "category": "procedural",
+      "question": "Is the notice genuine, complete and issued on the document it claims to be?",
+      "required_evidence": ["notice copy", "DIN or reference", "signature and seal page"]
+    },
+    {
+      "code": "competent_authority",
+      "title": "Competent authority",
+      "category": "procedural",
+      "question": "Was the notice issued by an officer competent to issue it?",
+      "required_evidence": ["notice", "jurisdiction notification", "officer designation"]
+    },
+    {
+      "code": "jurisdiction",
+      "title": "Jurisdiction",
+      "category": "procedural",
+      "question": "Does the officer have territorial and subject jurisdiction over this person and period?",
+      "required_evidence": ["registration details", "place of business", "jurisdiction notification"]
+    },
+    {
+      "code": "limitation",
+      "title": "Limitation",
+      "category": "procedural",
+      "question": "Was the notice or order issued within the period the statute allows?",
+      "required_evidence": ["notice date", "service date", "governed provision version"]
+    },
+    {
+      "code": "statutory_authorization",
+      "title": "Statutory authorisation",
+      "category": "procedural",
+      "question": "Does a statutory provision authorise this proceeding at all?",
+      "required_evidence": ["governed provision passage", "notice paragraph"]
+    },
+    {
+      "code": "required_approvals",
+      "title": "Required approvals",
+      "category": "procedural",
+      "question": "Were the internal approvals the statute requires recorded before issue?",
+      "required_evidence": ["approval record", "notice", "governed provision version"]
+    },
+    {
+      "code": "notice_service",
+      "title": "Notice service",
+      "category": "procedural",
+      "question": "Was the notice served in the mode the statute permits, and when?",
+      "required_evidence": ["dispatch proof", "acknowledgement", "portal record"]
+    },
+    {
+      "code": "opportunity_of_hearing",
+      "title": "Opportunity of hearing",
+      "category": "procedural",
+      "question": "Was the client given a real opportunity to be heard before the adverse finding?",
+      "required_evidence": ["hearing notices", "adjournment requests", "order"]
+    },
+    {
+      "code": "procedural_compliance",
+      "title": "Procedural compliance",
+      "category": "procedural",
+      "question": "Were the prescribed steps and forms followed?",
+      "required_evidence": ["notice", "order", "correspondence"]
+    },
+    {
+      "code": "correct_statutory_provisions",
+      "title": "Correct statutory provisions",
+      "category": "substantive",
+      "question": "Were the correct provisions invoked for the period and the allegation?",
+      "required_evidence": ["governed provision version", "notice paragraphs"]
+    },
+    {
+      "code": "relevant_legal_period",
+      "title": "Relevant legal period",
+      "category": "substantive",
+      "question": "Do the provisions in force for this period match the ones applied?",
+      "required_evidence": ["tax period", "governed provision effective dates"]
+    }
+  ]
+}

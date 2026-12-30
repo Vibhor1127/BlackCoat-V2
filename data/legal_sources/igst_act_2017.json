@@ -1,0 +1,23 @@
+{
+  "source_key": "in:parliament:igst-act:2017",
+  "source_type": "statute",
+  "title": "The Integrated Goods and Services Tax Act, 2017",
+  "short_title": "IGST Act, 2017",
+  "issuing_authority": "Parliament of India",
+  "jurisdiction": "India (Central)",
+  "citation": "IGST Act, 2017",
+  "canonical_url": "https://www.indiacode.nic.in/handle/123456789/2251",
+  "source_url": "https://indiacode.gov.in/server/api/core/bitstreams/c34dadd9-0609-4cd5-89c5-2f6750daa70b/content",
+  "version_label": "India Code as on 2026-09-01",
+  "sha256": "a4bf7a7a5068f2f5b76e550f501ce9f0e490a83af14acfb5a286a15daeb79ba9",
+  "retrieved_at": "2026-12-12T00:00:00Z",
+  "published_at": "2017-04-12T00:00:00Z",
+  "effective_from": "2017-07-01T00:00:00Z",
+  "amended_at": null,
+  "expected_sections": 25,
+  "required_schedules": [],
+  "license_status": "official_publication_review_pending",
+  "reuse_allowed": false,
+  "acquisition_method": "official_download",
+  "act_label": "IGST Act, 2017"
+}

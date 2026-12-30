@@ -1,0 +1,19 @@
+{
+  "generated_at": "2026-12-18T06:54:19.090268+00:00",
+  "dataset_path": "data\\evaluation\\ltr_judged_dataset.json",
+  "dataset_present": false,
+  "professionally_reviewed_pairs": 0,
+  "training_status": "blocked",
+  "blockers": [
+    "explicit owner approval is required before training",
+    "need at least 50 professionally reviewed pairs; have 0",
+    "a held-out split is required"
+  ],
+  "deterministic_metric_smoke": {
+    "purpose": "metric_code_smoke_only_not_a_research_result",
+    "mrr": 1.0,
+    "queries": 1,
+    "real_judgments": 0
+  },
+  "notice": "No supervised training was run. No fabricated professional labels were used."
+}

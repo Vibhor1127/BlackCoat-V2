@@ -1,0 +1,36 @@
+{
+  "version": "1.0",
+  "authority": "professional_experience",
+  "notice": "Questionnaires follow the advocate's office procedure. They are prompts for a human interview, not law and not a substitute for the notice.",
+  "gst": [
+    { "code": "gst.notice_identity", "category": "notice_identity", "prompt": "What is the notice or order reference, date, issuing authority and response deadline?" },
+    { "code": "gst.service", "category": "notice_identity", "prompt": "When and how was it served? Which email, portal or address was used?" },
+    { "code": "gst.allegations", "category": "allegations", "prompt": "Which allegations and amounts does the notice state, allegation by allegation?" },
+    { "code": "gst.provisions", "category": "allegations", "prompt": "Which statutory provisions and rules does the notice invoke for each allegation?" },
+    { "code": "gst.transaction_nature", "category": "transaction", "prompt": "For each disputed transaction, who supplied what, when, for what value and to which place of supply?" },
+    { "code": "gst.documents_held", "category": "documents", "prompt": "Which documents exist for each transaction: purchase communication, quotation, invoice, payment, e-way bill, goods receipt, return entries, supplier amendments?" },
+    { "code": "gst.missing_documents", "category": "documents", "prompt": "Which of these documents are missing, and why?" },
+    { "code": "gst.discrepancy_reason", "category": "discrepancy_reason", "prompt": "Why does the reported figure differ from the department's figure? Is it timing, clerical error, supplier reporting or a genuine omission?" },
+    { "code": "gst.compliance_reason", "category": "compliance_reason", "prompt": "If a deadline or filing was missed, what happened, and is there a document that shows it?" },
+    { "code": "gst.supplier_issue", "category": "supplier_issue", "prompt": "Did the supplier report, amend or fail to report the invoice? What did the supplier communicate?" },
+    { "code": "gst.bona_fide", "category": "bona_fide", "prompt": "What objective facts show a genuine mistake rather than wilful non-compliance?" },
+    { "code": "gst.staff_observation", "category": "staff_observation", "prompt": "What did staff observe in the records that the client's account does not explain?" },
+    { "code": "gst.follow_up", "category": "follow_up", "prompt": "What must be asked again or obtained before the facts are settled?" }
+  ],
+  "income_tax": [
+    { "code": "it.notice_identity", "category": "notice_identity", "prompt": "What is the notice or order reference, section, date, issuing authority and response deadline?" },
+    { "code": "it.service", "category": "notice_identity", "prompt": "When and how was it served, and which e-filing account received it?" },
+    { "code": "it.allegations", "category": "allegations", "prompt": "Which additions, disallowances or allegations does the notice state, with amounts?" },
+    { "code": "it.provisions", "category": "allegations", "prompt": "Which provisions and assessment year does each allegation invoke?" },
+    { "code": "it.source_of_receipts", "category": "transaction", "prompt": "For each large bank credit, what was the source: business receipt, loan, capital, own-account transfer, refund or reversal?" },
+    { "code": "it.transaction_nature", "category": "transaction", "prompt": "For each disputed transaction, who were the parties, what was the purpose, and how was it settled?" },
+    { "code": "it.documents_held", "category": "documents", "prompt": "Which documents exist: bank statements, ledger, cash book, loan confirmations, agreements, returns, AIS, Form 26AS?" },
+    { "code": "it.missing_documents", "category": "documents", "prompt": "Which documents are missing, and can a bank or counterparty copy be obtained?" },
+    { "code": "it.discrepancy_reason", "category": "discrepancy_reason", "prompt": "Why does the returned income differ from the department's information? Is it a receipt, a transfer, a timing difference or an omission?" },
+    { "code": "it.compliance_reason", "category": "compliance_reason", "prompt": "If a notice or filing was missed, what were the circumstances, and what documents support them?" },
+    { "code": "it.third_party", "category": "supplier_issue", "prompt": "Did a bank, employer or counterparty report incorrectly? What did they confirm in writing?" },
+    { "code": "it.bona_fide", "category": "bona_fide", "prompt": "What objective facts show a genuine mistake, illness, overseas residence or third-party error?" },
+    { "code": "it.staff_observation", "category": "staff_observation", "prompt": "What did staff observe that the client's account does not explain?" },
+    { "code": "it.follow_up", "category": "follow_up", "prompt": "What must be asked again or obtained before the facts are settled?" }
+  ]
+}

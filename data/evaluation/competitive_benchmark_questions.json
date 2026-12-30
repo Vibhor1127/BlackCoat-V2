@@ -1,0 +1,165 @@
+{
+  "version": "0.1-development-draft",
+  "status": "development_seed_not_professionally_reviewed",
+  "notice": "Draft development questions only. No reference answers, no legal holdings and no expert labels are recorded yet. They must be reviewed and expanded progressively toward at least 200 independently reviewed questions. Final held-out questions are not included.",
+  "target_question_count": 200,
+  "splits": {
+    "dev": "draft seed questions for framework testing only",
+    "validation": "reserved for reviewed validation questions",
+    "held_out": "reserved for independently reviewed final comparison; never used for tuning"
+  },
+  "systems": [
+    "lexical_retrieval",
+    "semantic_retrieval",
+    "hybrid_rag",
+    "applicability_ranked_retrieval",
+    "verifier_guided_legal_answers",
+    "future_trained_ranking_models",
+    "taxonation_ai_authorized_usage"
+  ],
+  "questions": [
+    {
+      "question_id": "dev-001",
+      "category": "gst_reconciliation_clerical",
+      "difficulty": "easy",
+      "split": "dev",
+      "family": "draft-family-001",
+      "question": "Synthetic draft prompt: a GSTR-9 annual-return summary differs from a synthetic GSTR-1 total by a small clerical amount. What facts and records decide whether the discrepancy is material?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-002",
+      "category": "itc_mismatch",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-002",
+      "question": "Synthetic draft prompt: a synthetic buyer's input-credit ledger does not match a synthetic supplier's filed return. Which statutory conditions and evidence determine the next procedural step?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-003",
+      "category": "supplier_amendments",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-003",
+      "question": "Synthetic draft prompt: a synthetic supplier amends an invoice after the recipient has taken credit. What period, form and evidence issues arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-004",
+      "category": "blocked_credit",
+      "difficulty": "hard",
+      "split": "dev",
+      "family": "draft-family-004",
+      "question": "Synthetic draft prompt: a synthetic department notice denies credit for a stated category of spending. How should the reply distinguish a statutory block from an invoice-level defect?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-005",
+      "category": "eway_bill",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-005",
+      "question": "Synthetic draft prompt: goods moved under a synthetic e-way bill are detained for a minor clerical mismatch. What statutory power and exception issues must the reply address?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-006",
+      "category": "notice_validity",
+      "difficulty": "hard",
+      "split": "dev",
+      "family": "draft-family-006",
+      "question": "Synthetic draft prompt: a synthetic notice omits a stated particular and is signed by an officer. What validity, jurisdiction and natural-justice questions arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-007",
+      "category": "appeal_limitation",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-007",
+      "question": "Synthetic draft prompt: a synthetic order was served on a date and an appeal is contemplated after the ordinary period. What limitation, condonation and remedy issues arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-008",
+      "category": "income_tax_scrutiny_reassessment",
+      "difficulty": "hard",
+      "split": "dev",
+      "family": "draft-family-008",
+      "question": "Synthetic draft prompt: a synthetic Income Tax scrutiny notice seeks documents for a stated assessment year. What jurisdiction, approval and reply-record issues arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-009",
+      "category": "natural_justice",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-009",
+      "question": "Synthetic draft prompt: a synthetic order was passed without a requested hearing. What opportunity-of-hearing facts and authorities must be checked?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-010",
+      "category": "rectification",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-010",
+      "question": "Synthetic draft prompt: a synthetic order contains an apparent arithmetic error. What rectification period, forum and procedural limits arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-011",
+      "category": "recovery_stay",
+      "difficulty": "hard",
+      "split": "dev",
+      "family": "draft-family-011",
+      "question": "Synthetic draft prompt: a synthetic demand is under appeal while recovery is proposed. What stay, deposit and recovery-limitation issues must be considered?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-012",
+      "category": "penalty_interest",
+      "difficulty": "medium",
+      "split": "dev",
+      "family": "draft-family-012",
+      "question": "Synthetic draft prompt: a synthetic notice proposes penalty and interest on a disputed credit. What statutory elements, period calculations and defences arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    },
+    {
+      "question_id": "dev-013",
+      "category": "nri_taxation",
+      "difficulty": "hard",
+      "split": "dev",
+      "family": "draft-family-013",
+      "question": "Synthetic draft prompt: a synthetic non-resident receives income connected to a synthetic transaction in India. What residential status, source and treaty-record questions arise?",
+      "expert_reviewed": false,
+      "reference_answer": "",
+      "reviewer_ids": []
+    }
+  ]
+}
